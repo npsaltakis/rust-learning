@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 6 – Σαββατοκύριακο: Το Task tracker με γραφικό περιβάλλον 🖥️</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week06/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week06/quiz/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 6 – Σαββατοκύριακο: Το Task tracker με γραφικό περιβάλλον 🖥️</h1>
+<p>Το Task tracker έχει ήδη καθαρό πυρήνα (<code>TaskList</code>, <code>JsonStore</code>, <code>TaskError</code> στο <code>lib.rs</code>) και ένα CLI. Σήμερα το κάνεις cargo <strong>workspace</strong> με τρία crates, και φτιάχνεις ένα παράθυρο με egui που χρησιμοποιεί <strong>τον ίδιο</strong> πυρήνα και το ίδιο <code>tasks.json</code> με το CLI. Είναι η ίδια ιδέα που θα εφαρμόσεις στις «Ταινίες»: λογική μία φορά, πολλά UI.</p>
+<p><strong>Χρόνος:</strong> 1 ώρα.</p>
+<h2>Τι φτιάχνεις</h2>
+<pre><code class="hljs">projects/task-tracker/
+├── Cargo.toml          ← [workspace]: members = core, cli, gui
+├── Cargo.lock          ← ένα για όλα
+├── tasks.json          ← κοινό για CLI και GUI (στο .gitignore)
+├── core/               ← package &quot;task-tracker-core&quot; (lib): το παλιό src/lib.rs + tests/
+├── cli/                ← package &quot;task-tracker-cli&quot; (bin &quot;task-tracker&quot;): το παλιό src/main.rs
+└── gui/                ← package &quot;task-tracker-gui&quot; (bin): ΝΕΟ, με eframe
+</code></pre><p>Γιατί workspace και όχι τρία ξεχωριστά projects; Ένα <code>Cargo.lock</code> (ίδιες εκδόσεις παντού), ένα <code>cargo test</code> για όλα, και το <code>core</code> δεν χρειάζεται να δημοσιευτεί πουθενά: τα άλλα δύο το βρίσκουν με <code>path</code>.</p>
+<h2>Βήματα</h2>
+<h3>1. Μετακίνηση αρχείων</h3>
+<p>Μέσα στο <code>projects/task-tracker</code> (κάνε πρώτα commit, για να έχεις πού να γυρίσεις):</p>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">New-Item</span> <span class="hljs-literal">-ItemType</span> Directory core, <span class="hljs-built_in">cli</span>
+<span class="hljs-built_in">Move-Item</span> Cargo.toml core/Cargo.toml
+<span class="hljs-built_in">Move-Item</span> src core/src
+<span class="hljs-built_in">Move-Item</span> tests core/tests
+<span class="hljs-built_in">New-Item</span> <span class="hljs-literal">-ItemType</span> Directory <span class="hljs-built_in">cli</span>/src
+<span class="hljs-built_in">Move-Item</span> core/src/main.rs <span class="hljs-built_in">cli</span>/src/main.rs
+</code></pre><p>Το <code>Cargo.lock</code>, το <code>tasks.json</code> και το <code>.gitignore</code> μένουν στη ρίζα του project.</p>
+<h3>2. Το root <code>Cargo.toml</code></h3>
+<p>Φτιάξε νέο <code>projects/task-tracker/Cargo.toml</code>:</p>
+<pre><code class="hljs language-toml"><span class="hljs-section">[workspace]</span>
+<span class="hljs-attr">resolver</span> = <span class="hljs-string">&quot;3&quot;</span>
+<span class="hljs-attr">members</span> = [<span class="hljs-string">&quot;core&quot;</span>, <span class="hljs-string">&quot;cli&quot;</span>]
+</code></pre><p>(Το <code>gui</code> θα το προσθέσει μόνο του το <code>cargo new</code> στο βήμα 5.)</p>
+<h3>3. Το <code>core</code></h3>
+<p>Στο <code>core/Cargo.toml</code> άλλαξε το <code>name = &quot;task-tracker&quot;</code> σε <code>name = &quot;task-tracker-core&quot;</code>. Μετά, μέσα στο <code>core/</code>, βγάλε ό,τι ανήκει μόνο στο CLI:</p>
+<pre><code class="hljs language-powershell">cargo remove clap anyhow
+</code></pre><p>Το όνομα του crate στον κώδικα γίνεται <code>task_tracker_core</code>. Αντικατάστησε το <code>task_tracker::</code> με <code>task_tracker_core::</code> στο doc test του <code>core/src/lib.rs</code> και στο <code>use</code> του <code>core/tests/store.rs</code>.</p>
+<p>Και μια μικρή προσθήκη που θα χρειαστεί το GUI (ένα checkbox πρέπει να μπορεί και να «ξε-τσεκάρει»). Στο <code>impl TaskList</code>:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">set_done</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, id: <span class="hljs-type">u32</span>, done: <span class="hljs-type">bool</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;()&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">task</span> = <span class="hljs-keyword">self</span>
+        .tasks
+        .<span class="hljs-title function_ invoke__">iter_mut</span>()
+        .<span class="hljs-title function_ invoke__">find</span>(|t| t.id == id)
+        .<span class="hljs-title function_ invoke__">ok_or</span>(TaskError::<span class="hljs-title function_ invoke__">NotFound</span>(id))?;
+    task.done = done;
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">complete</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, id: <span class="hljs-type">u32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;()&gt; {
+    <span class="hljs-keyword">self</span>.<span class="hljs-title function_ invoke__">set_done</span>(id, <span class="hljs-literal">true</span>)
+}
+</code></pre><p>Πρόσθεσε κι ένα unit test <code>set_done_false_reopens_task</code> (ολοκλήρωσε, ξανάνοιξε, έλεγξε ότι εμφανίζεται στο <code>pending()</code>).</p>
+<h3>4. Το <code>cli</code></h3>
+<p>Φτιάξε <code>cli/Cargo.toml</code>:</p>
+<pre><code class="hljs language-toml"><span class="hljs-section">[package]</span>
+<span class="hljs-attr">name</span> = <span class="hljs-string">&quot;task-tracker-cli&quot;</span>
+<span class="hljs-attr">version</span> = <span class="hljs-string">&quot;0.1.0&quot;</span>
+<span class="hljs-attr">edition</span> = <span class="hljs-string">&quot;2024&quot;</span>
+
+<span class="hljs-section">[[bin]]</span>
+<span class="hljs-attr">name</span> = <span class="hljs-string">&quot;task-tracker&quot;</span>     <span class="hljs-comment"># το .exe κρατάει το παλιό του όνομα</span>
+<span class="hljs-attr">path</span> = <span class="hljs-string">&quot;src/main.rs&quot;</span>
+
+<span class="hljs-section">[dependencies]</span>
+</code></pre><p>Μέσα στο <code>cli/</code>:</p>
+<pre><code class="hljs language-powershell">cargo add clap <span class="hljs-literal">--features</span> derive
+cargo add anyhow
+cargo add task<span class="hljs-literal">-tracker-core</span> <span class="hljs-literal">--path</span> ../core
+</code></pre><p>Στο <code>cli/src/main.rs</code> άλλαξε το <code>use task_tracker::JsonStore;</code> σε <code>use task_tracker_core::JsonStore;</code>. Από τη ρίζα του project: <code>cargo run -p task-tracker-cli -- list</code>. Αν δουλεύει, η μεταφορά πέτυχε.</p>
+<h3>5. Το <code>gui</code></h3>
+<p>Από τη ρίζα του project:</p>
+<pre><code class="hljs language-powershell">cargo new gui <span class="hljs-literal">--name</span> task<span class="hljs-literal">-tracker-gui</span>
+<span class="hljs-built_in">cd</span> gui
+cargo add eframe
+cargo add task<span class="hljs-literal">-tracker-core</span> <span class="hljs-literal">--path</span> ../core
+</code></pre><p>Το <code>cargo new</code> πρόσθεσε το <code>&quot;gui&quot;</code> στα <code>members</code> του root <code>Cargo.toml</code>: έλεγξέ το.</p>
+<h3>6. <code>gui/src/main.rs</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> eframe::egui;
+<span class="hljs-keyword">use</span> task_tracker_core::{JsonStore, TaskList};
+
+<span class="hljs-meta">#[derive(PartialEq, Clone, Copy)]</span>
+<span class="hljs-keyword">enum</span> <span class="hljs-title class_">Filter</span> {
+    All,
+    Pending,
+    Done,
+}
+
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">TaskApp</span> {
+    store: JsonStore,
+    list: TaskList,
+    new_title: <span class="hljs-type">String</span>,
+    filter: Filter,
+    error: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">String</span>&gt;,
+    read_only: <span class="hljs-type">bool</span>, <span class="hljs-comment">// αν το αρχείο δεν φορτώθηκε, ΔΕΝ το πατάμε με άδεια λίστα</span>
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">TaskApp</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">new</span>(store: JsonStore) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span> {
+        <span class="hljs-keyword">let</span> (list, error, read_only) = <span class="hljs-keyword">match</span> store.<span class="hljs-title function_ invoke__">load</span>() {
+            <span class="hljs-title function_ invoke__">Ok</span>(list) =&gt; (list, <span class="hljs-literal">None</span>, <span class="hljs-literal">false</span>),
+            <span class="hljs-title function_ invoke__">Err</span>(e) =&gt; (TaskList::<span class="hljs-title function_ invoke__">new</span>(), <span class="hljs-title function_ invoke__">Some</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;Δεν φορτώθηκε το tasks.json: {e}&quot;</span>)), <span class="hljs-literal">true</span>),
+        };
+        <span class="hljs-keyword">Self</span> { store, list, new_title: <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">new</span>(), filter: Filter::All, error, read_only }
+    }
+
+    <span class="hljs-comment">/// Τρέχει μια αλλαγή στη λίστα και αποθηκεύει, ή δείχνει το λάθος.</span>
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">apply</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, change: <span class="hljs-keyword">impl</span> <span class="hljs-title class_">FnOnce</span>(&amp;<span class="hljs-keyword">mut</span> TaskList) <span class="hljs-punctuation">-&gt;</span> task_tracker_core::<span class="hljs-type">Result</span>&lt;()&gt;) {
+        <span class="hljs-keyword">if</span> <span class="hljs-keyword">self</span>.read_only {
+            <span class="hljs-keyword">return</span>;
+        }
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">result</span> = <span class="hljs-title function_ invoke__">change</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.list).<span class="hljs-title function_ invoke__">and_then</span>(|()| <span class="hljs-keyword">self</span>.store.<span class="hljs-title function_ invoke__">save</span>(&amp;<span class="hljs-keyword">self</span>.list));
+        <span class="hljs-keyword">self</span>.error = result.<span class="hljs-title function_ invoke__">err</span>().<span class="hljs-title function_ invoke__">map</span>(|e| e.<span class="hljs-title function_ invoke__">to_string</span>());
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">add_task</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>) {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">title</span> = std::mem::<span class="hljs-title function_ invoke__">take</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.new_title);
+        <span class="hljs-keyword">self</span>.<span class="hljs-title function_ invoke__">apply</span>(|list| list.<span class="hljs-title function_ invoke__">add</span>(&amp;title).<span class="hljs-title function_ invoke__">map</span>(|_id| ()));
+    }
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">eframe</span>::App <span class="hljs-keyword">for</span> <span class="hljs-title class_">TaskApp</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">ui</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, ui: &amp;<span class="hljs-keyword">mut</span> egui::Ui, _frame: &amp;<span class="hljs-keyword">mut</span> eframe::Frame) {
+        egui::Panel::<span class="hljs-title function_ invoke__">top</span>(<span class="hljs-string">&quot;add&quot;</span>).<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+            ui.<span class="hljs-title function_ invoke__">add_space</span>(<span class="hljs-number">6.0</span>);
+            ui.<span class="hljs-title function_ invoke__">horizontal</span>(|ui| {
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">edit</span> = ui.<span class="hljs-title function_ invoke__">add_enabled</span>(
+                    !<span class="hljs-keyword">self</span>.read_only,
+                    egui::TextEdit::<span class="hljs-title function_ invoke__">singleline</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.new_title).<span class="hljs-title function_ invoke__">hint_text</span>(<span class="hljs-string">&quot;Νέα εργασία...&quot;</span>),
+                );
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">enter</span> = edit.<span class="hljs-title function_ invoke__">lost_focus</span>() &amp;&amp; ui.<span class="hljs-title function_ invoke__">input</span>(|i| i.<span class="hljs-title function_ invoke__">key_pressed</span>(egui::Key::Enter));
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">clicked</span> = ui.<span class="hljs-title function_ invoke__">add_enabled</span>(!<span class="hljs-keyword">self</span>.read_only, egui::Button::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-string">&quot;Προσθήκη&quot;</span>)).<span class="hljs-title function_ invoke__">clicked</span>();
+                <span class="hljs-keyword">if</span> clicked || enter {
+                    <span class="hljs-keyword">self</span>.<span class="hljs-title function_ invoke__">add_task</span>();
+                    edit.<span class="hljs-title function_ invoke__">request_focus</span>();
+                }
+            });
+            ui.<span class="hljs-title function_ invoke__">horizontal</span>(|ui| {
+                ui.<span class="hljs-title function_ invoke__">radio_value</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.filter, Filter::All, <span class="hljs-string">&quot;Όλες&quot;</span>);
+                ui.<span class="hljs-title function_ invoke__">radio_value</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.filter, Filter::Pending, <span class="hljs-string">&quot;Εκκρεμείς&quot;</span>);
+                ui.<span class="hljs-title function_ invoke__">radio_value</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.filter, Filter::Done, <span class="hljs-string">&quot;Ολοκληρωμένες&quot;</span>);
+            });
+            ui.<span class="hljs-title function_ invoke__">add_space</span>(<span class="hljs-number">6.0</span>);
+        });
+
+        egui::Panel::<span class="hljs-title function_ invoke__">bottom</span>(<span class="hljs-string">&quot;status&quot;</span>).<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+            <span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(err) = &amp;<span class="hljs-keyword">self</span>.error {
+                ui.<span class="hljs-title function_ invoke__">colored_label</span>(egui::Color32::RED, err.<span class="hljs-title function_ invoke__">as_str</span>());
+            } <span class="hljs-keyword">else</span> {
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">total</span> = <span class="hljs-keyword">self</span>.list.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">count</span>();
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">pending</span> = <span class="hljs-keyword">self</span>.list.<span class="hljs-title function_ invoke__">pending</span>().<span class="hljs-title function_ invoke__">count</span>();
+                ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;{total} εργασίες · {pending} εκκρεμείς&quot;</span>));
+            }
+        });
+
+        egui::CentralPanel::<span class="hljs-title function_ invoke__">default</span>().<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+            <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">toggle</span>: <span class="hljs-type">Option</span>&lt;(<span class="hljs-type">u32</span>, <span class="hljs-type">bool</span>)&gt; = <span class="hljs-literal">None</span>;
+            <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">delete</span>: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">u32</span>&gt; = <span class="hljs-literal">None</span>;
+
+            egui::ScrollArea::<span class="hljs-title function_ invoke__">vertical</span>().<span class="hljs-title function_ invoke__">auto_shrink</span>(<span class="hljs-literal">false</span>).<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">visible</span> = <span class="hljs-keyword">self</span>.list.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">filter</span>(|t| <span class="hljs-keyword">match</span> <span class="hljs-keyword">self</span>.filter {
+                    Filter::All =&gt; <span class="hljs-literal">true</span>,
+                    Filter::Pending =&gt; !t.done,
+                    Filter::Done =&gt; t.done,
+                });
+                <span class="hljs-keyword">for</span> <span class="hljs-variable">task</span> <span class="hljs-keyword">in</span> visible {
+                    ui.<span class="hljs-title function_ invoke__">horizontal</span>(|ui| {
+                        <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">done</span> = task.done;
+                        <span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">checkbox</span>(&amp;<span class="hljs-keyword">mut</span> done, task.title.<span class="hljs-title function_ invoke__">as_str</span>()).<span class="hljs-title function_ invoke__">changed</span>() {
+                            toggle = <span class="hljs-title function_ invoke__">Some</span>((task.id, done));
+                        }
+                        <span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">small_button</span>(<span class="hljs-string">&quot;Σβήσε&quot;</span>).<span class="hljs-title function_ invoke__">clicked</span>() {
+                            delete = <span class="hljs-title function_ invoke__">Some</span>(task.id);
+                        }
+                    });
+                }
+            });
+
+            <span class="hljs-comment">// Οι αλλαγές ΜΕΤΑ το loop: τώρα κανείς δεν δανείζεται τη λίστα.</span>
+            <span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>((id, done)) = toggle {
+                <span class="hljs-keyword">self</span>.<span class="hljs-title function_ invoke__">apply</span>(|list| list.<span class="hljs-title function_ invoke__">set_done</span>(id, done));
+            }
+            <span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(id) = delete {
+                <span class="hljs-keyword">self</span>.<span class="hljs-title function_ invoke__">apply</span>(|list| list.<span class="hljs-title function_ invoke__">remove</span>(id).<span class="hljs-title function_ invoke__">map</span>(|_task| ()));
+            }
+        });
+    }
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() <span class="hljs-punctuation">-&gt;</span> eframe::<span class="hljs-type">Result</span> {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">options</span> = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::<span class="hljs-title function_ invoke__">default</span>()
+            .<span class="hljs-title function_ invoke__">with_title</span>(<span class="hljs-string">&quot;Task tracker&quot;</span>)
+            .<span class="hljs-title function_ invoke__">with_inner_size</span>([<span class="hljs-number">420.0</span>, <span class="hljs-number">520.0</span>])
+            .<span class="hljs-title function_ invoke__">with_min_inner_size</span>([<span class="hljs-number">320.0</span>, <span class="hljs-number">300.0</span>]),
+        ..<span class="hljs-built_in">Default</span>::<span class="hljs-title function_ invoke__">default</span>()
+    };
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">store</span> = JsonStore::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-string">&quot;tasks.json&quot;</span>);
+    eframe::<span class="hljs-title function_ invoke__">run_native</span>(
+        <span class="hljs-string">&quot;task-tracker-gui&quot;</span>,
+        options,
+        <span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(|_cc| <span class="hljs-title function_ invoke__">Ok</span>(<span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(TaskApp::<span class="hljs-title function_ invoke__">new</span>(store)))),
+    )
+}
+</code></pre><p>Από τη ρίζα του project: <code>cargo run -p task-tracker-gui</code>. Πρόσθεσε μια εργασία από το GUI, κλείσε το, και τρέξε <code>cargo run -p task-tracker-cli -- list</code>: θα τη δεις.</p>
+<p>Τρία σημεία που αξίζει να προσέξεις:</p>
+<ul>
+<li>Το <code>apply</code> δέχεται ένα <strong>closure</strong> με την αλλαγή. Έτσι η αποθήκευση και ο χειρισμός λάθους γράφονται μία φορά, όχι σε κάθε κουμπί.</li>
+<li>Το <code>read_only</code>: αν το <code>tasks.json</code> είναι χαλασμένο, το GUI δείχνει το λάθος και <strong>δεν</strong> το αντικαθιστά με άδεια λίστα. Ένα UI που «τρώει» δεδομένα σιωπηλά είναι χειρότερο από ένα που δεν ανοίγει.</li>
+<li>Το <code>std::mem::take(&amp;mut self.new_title)</code> παίρνει το <code>String</code> και αφήνει άδειο στη θέση του: καθαρίζει το πεδίο και μας δίνει τον τίτλο με μία κίνηση.</li>
+</ul>
+<h3>7. CI</h3>
+<p>Το workflow της εβδ. 4 τρέχει ήδη στο <code>projects/task-tracker</code>, που τώρα είναι η ρίζα του workspace. Σε virtual manifest, <code>cargo test</code> / <code>cargo clippy</code> τρέχουν για <strong>όλα</strong> τα members. Το <code>gui</code> όμως στο Linux χρειάζεται βιβλιοθήκες συστήματος. Πρόσθεσε πριν το «Clippy» το βήμα που προτείνει το <a href="https://github.com/emilk/egui#demo">README του egui</a>:</p>
+<pre><code class="hljs language-yaml">      <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">Linux</span> <span class="hljs-string">dependencies</span> <span class="hljs-string">για</span> <span class="hljs-string">eframe</span>
+        <span class="hljs-attr">run:</span> <span class="hljs-string">sudo</span> <span class="hljs-string">apt-get</span> <span class="hljs-string">update</span> <span class="hljs-string">&amp;&amp;</span> <span class="hljs-string">sudo</span> <span class="hljs-string">apt-get</span> <span class="hljs-string">install</span> <span class="hljs-string">-y</span> <span class="hljs-string">libclang-dev</span> <span class="hljs-string">libgtk-3-dev</span> <span class="hljs-string">libxcb-render0-dev</span> <span class="hljs-string">libxcb-shape0-dev</span> <span class="hljs-string">libxcb-xfixes0-dev</span> <span class="hljs-string">libxkbcommon-dev</span> <span class="hljs-string">libssl-dev</span>
+</code></pre><p>Το <code>Swatinem/rust-cache</code> με <code>workspaces: &quot;projects/task-tracker -&gt; ../../target&quot;</code> μένει όπως ήταν.</p>
+<h2>Κριτήρια επιτυχίας</h2>
+<ul>
+<li><input disabled="" type="checkbox"> <code>cargo test</code> στο <code>projects/task-tracker</code> τρέχει τα tests του <code>core</code> (unit, integration, doc) και περνάει</li>
+<li><input disabled="" type="checkbox"> <code>cargo run -p task-tracker-cli -- add &quot;Από CLI&quot;</code> και <code>cargo run -p task-tracker-gui</code> δείχνουν τις ίδιες εργασίες</li>
+<li><input disabled="" type="checkbox"> Το checkbox ολοκληρώνει <strong>και</strong> ξανανοίγει εργασία· η αλλαγή φαίνεται στο CLI</li>
+<li><input disabled="" type="checkbox"> Το φίλτρο «Εκκρεμείς / Ολοκληρωμένες» δουλεύει</li>
+<li><input disabled="" type="checkbox"> Κενός τίτλος δείχνει «ο τίτλος δεν μπορεί να είναι κενός» στο κάτω panel</li>
+<li><input disabled="" type="checkbox"> Χαλασμένο <code>tasks.json</code>: το GUI ανοίγει, δείχνει το λάθος, και το αρχείο <strong>δεν</strong> αλλάζει</li>
+<li><input disabled="" type="checkbox"> Το <code>core</code> δεν έχει ούτε <code>clap</code> ούτε <code>eframe</code> στις dependencies του</li>
+<li><input disabled="" type="checkbox"> <code>cargo clippy --all-targets -- -D warnings</code> χωρίς λάθη, και το workflow στο GitHub είναι πράσινο ✅</li>
+</ul>
+<h2>Bonus</h2>
+<ul>
+<li>Διπλό κλικ στον τίτλο για επεξεργασία επιτόπου (θέλει <code>rename</code> στο <code>core</code>, με test).</li>
+<li>Αποθήκευση του φίλτρου και του μεγέθους παραθύρου με το feature <code>persistence</code> (Μ4).</li>
+<li>Μενού «Αρχείο → Άνοιγμα...» με το crate <code>rfd</code> (native διάλογος αρχείων) για να διαλέγεις άλλο <code>.json</code>.</li>
+<li>Επιβεβαίωση πριν τη διαγραφή με <code>egui::Window</code> (Μ3).</li>
+</ul>
+<h2>Κλείσιμο της εβδομάδας</h2>
+<p>Τσέκαρε το Σ/Κ και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 6 – Σ/Κ&quot;</code>, <code>git push</code>. Μετά λύσε το κουίζ της εβδομάδας: immediate mode, layout, persistence και background εργασίες σε 12 ερωτήσεις. Την επόμενη εβδομάδα: Tauri 2 και οι «Ταινίες» με React.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week06/weekend/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week06/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week06/quiz/index.html">Επόμενη →</a></footer>
+</body>
+</html>

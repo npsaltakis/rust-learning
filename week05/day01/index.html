@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 5 – Μέρα 1: Threads, move closures, channels 🧵</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week04/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week05/day02/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 5 – Μέρα 1: Threads, <code>move</code> closures, channels 🧵</h1>
+<p>Στην PHP κάθε request τρέχει μόνο του και σπάνια σκέφτεσαι threads. Σε μια desktop ή mobile εφαρμογή όμως, ό,τι αργό (δίκτυο, δίσκος, υπολογισμοί) πρέπει να φύγει από το «κύριο» thread, αλλιώς το UI παγώνει. Η Rust σού δίνει πραγματικά threads του λειτουργικού και ο compiler σε προστατεύει από <strong>data races</strong>.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Το πρώτο thread: <code>std::thread::spawn</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::thread;
+<span class="hljs-keyword">use</span> std::time::Duration;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">handle</span> = thread::<span class="hljs-title function_ invoke__">spawn</span>(|| {
+        <span class="hljs-keyword">for</span> <span class="hljs-variable">i</span> <span class="hljs-keyword">in</span> <span class="hljs-number">1</span>..=<span class="hljs-number">3</span> {
+            <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;worker: {i}&quot;</span>);
+            thread::<span class="hljs-title function_ invoke__">sleep</span>(Duration::<span class="hljs-title function_ invoke__">from_millis</span>(<span class="hljs-number">100</span>));
+        }
+    });
+
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;main: περιμένω...&quot;</span>);
+    handle.<span class="hljs-title function_ invoke__">join</span>().<span class="hljs-title function_ invoke__">unwrap</span>(); <span class="hljs-comment">// περιμένει να τελειώσει το thread</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;main: τέλος&quot;</span>);
+}
+</code></pre><ul>
+<li>Το <code>spawn</code> παίρνει ένα closure και επιστρέφει <code>JoinHandle&lt;T&gt;</code>.</li>
+<li>Το <code>join()</code> μπλοκάρει μέχρι να τελειώσει το thread. Επιστρέφει <code>Result</code>: <code>Err</code> αν το thread έκανε <code>panic!</code>.</li>
+<li>Αν το <code>main</code> τελειώσει, το πρόγραμμα κλείνει <strong>και σκοτώνει</strong> όσα threads τρέχουν ακόμα. Γι&#39; αυτό κάνουμε <code>join</code>.</li>
+</ul>
+<h3>2. Τιμή επιστροφής από thread</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">handle</span> = thread::<span class="hljs-title function_ invoke__">spawn</span>(|| (<span class="hljs-number">1</span>..=<span class="hljs-number">1_000_000u64</span>).sum::&lt;<span class="hljs-type">u64</span>&gt;());
+<span class="hljs-keyword">let</span> <span class="hljs-variable">total</span>: <span class="hljs-type">u64</span> = handle.<span class="hljs-title function_ invoke__">join</span>().<span class="hljs-title function_ invoke__">unwrap</span>();
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{total}&quot;</span>);
+</code></pre><p>Σαν ένα <code>Promise</code> στο TypeScript που το <code>await</code>-άρεις με <code>join()</code>, μόνο που εδώ υπάρχει πραγματικό δεύτερο thread.</p>
+<h3>3. <code>move</code> closures</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">names</span> = <span class="hljs-built_in">vec!</span>[<span class="hljs-string">&quot;Άννα&quot;</span>, <span class="hljs-string">&quot;Βασίλης&quot;</span>];
+<span class="hljs-keyword">let</span> <span class="hljs-variable">handle</span> = thread::<span class="hljs-title function_ invoke__">spawn</span>(<span class="hljs-keyword">move</span> || {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{names:?}&quot;</span>); <span class="hljs-comment">// το thread έχει πλέον το names</span>
+});
+handle.<span class="hljs-title function_ invoke__">join</span>().<span class="hljs-title function_ invoke__">unwrap</span>();
+<span class="hljs-comment">// println!(&quot;{names:?}&quot;); // ❌ error[E0382]: borrow of moved value</span>
+</code></pre><p>Χωρίς <code>move</code> ο compiler διαμαρτύρεται: «closure may outlive the current function, but it borrows <code>names</code>». Το thread μπορεί να ζήσει περισσότερο από τη function που το ξεκίνησε, άρα δεν επιτρέπεται να <strong>δανειστεί</strong> τοπικές μεταβλητές. Με <code>move</code> του δίνεις την <strong>ιδιοκτησία</strong> (ownership).</p>
+<p>💡 Αν θες να κρατήσεις και εσύ αντίγραφο: <code>let names2 = names.clone();</code> πριν το <code>spawn</code>, και <code>move</code> το αντίγραφο.</p>
+<h3>4. Channels: «μην μοιράζεσαι μνήμη, στείλε μηνύματα»</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::sync::mpsc;
+<span class="hljs-keyword">use</span> std::thread;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> (tx, rx) = mpsc::channel::&lt;<span class="hljs-type">String</span>&gt;();
+
+    thread::<span class="hljs-title function_ invoke__">spawn</span>(<span class="hljs-keyword">move</span> || {
+        <span class="hljs-keyword">for</span> <span class="hljs-variable">word</span> <span class="hljs-keyword">in</span> [<span class="hljs-string">&quot;ένα&quot;</span>, <span class="hljs-string">&quot;δύο&quot;</span>, <span class="hljs-string">&quot;τρία&quot;</span>] {
+            tx.<span class="hljs-title function_ invoke__">send</span>(word.<span class="hljs-title function_ invoke__">to_string</span>()).<span class="hljs-title function_ invoke__">unwrap</span>();
+        }
+        <span class="hljs-comment">// εδώ το tx γίνεται drop → το κανάλι κλείνει</span>
+    });
+
+    <span class="hljs-keyword">for</span> <span class="hljs-variable">msg</span> <span class="hljs-keyword">in</span> rx {           <span class="hljs-comment">// επαναλαμβάνει μέχρι να κλείσει το κανάλι</span>
+        <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;πήρα: {msg}&quot;</span>);
+    }
+}
+</code></pre><p><code>mpsc</code> = <strong>m</strong>ultiple <strong>p</strong>roducer, <strong>s</strong>ingle <strong>c</strong>onsumer. Πολλοί αποστολείς (<code>Sender</code>), ένας παραλήπτης (<code>Receiver</code>). Αν σου θυμίζει ουρά εργασιών (queue) σε Laravel, είναι η ίδια ιδέα μέσα στο ίδιο process.</p>
+<h3>5. Πολλοί αποστολείς</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> (tx, rx) = mpsc::<span class="hljs-title function_ invoke__">channel</span>();
+<span class="hljs-keyword">for</span> <span class="hljs-variable">id</span> <span class="hljs-keyword">in</span> <span class="hljs-number">0</span>..<span class="hljs-number">3</span> {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">tx</span> = tx.<span class="hljs-title function_ invoke__">clone</span>();                 <span class="hljs-comment">// κάθε thread το δικό του Sender</span>
+    thread::<span class="hljs-title function_ invoke__">spawn</span>(<span class="hljs-keyword">move</span> || tx.<span class="hljs-title function_ invoke__">send</span>(id * <span class="hljs-number">10</span>).<span class="hljs-title function_ invoke__">unwrap</span>());
+}
+<span class="hljs-title function_ invoke__">drop</span>(tx); <span class="hljs-comment">// ⚠️ αλλιώς το for από κάτω δεν τελειώνει ποτέ</span>
+<span class="hljs-keyword">for</span> <span class="hljs-variable">n</span> <span class="hljs-keyword">in</span> rx {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{n}&quot;</span>);
+}
+</code></pre><p>⚠️ Το <code>for n in rx</code> τελειώνει μόνο όταν γίνουν drop <strong>όλα</strong> τα <code>Sender</code>. Ξεχασμένο <code>tx</code> στο <code>main</code> = πρόγραμμα που κρέμεται.</p>
+<h3>6. Μέθοδοι του <code>Receiver</code></h3>
+<table>
+<thead>
+<tr>
+<th>Μέθοδος</th>
+<th>Συμπεριφορά</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>recv()</code></td>
+<td>μπλοκάρει μέχρι να έρθει μήνυμα· <code>Err</code> αν έκλεισε το κανάλι</td>
+</tr>
+<tr>
+<td><code>try_recv()</code></td>
+<td><strong>δεν</strong> μπλοκάρει· <code>Err(TryRecvError::Empty)</code> αν δεν υπάρχει τίποτα</td>
+</tr>
+<tr>
+<td><code>recv_timeout(d)</code></td>
+<td>περιμένει το πολύ <code>d</code></td>
+</tr>
+<tr>
+<td><code>for x in rx</code> / <code>rx.iter()</code></td>
+<td>όλα τα μηνύματα μέχρι να κλείσει</td>
+</tr>
+</tbody></table>
+<p>✅ <strong>Καλή πρακτική:</strong> σε GUI (εβδ. 6) θα χρησιμοποιήσουμε <code>try_recv()</code> σε κάθε frame: το UI ρωτάει «ήρθε κάτι;» χωρίς να περιμένει ποτέ.</p>
+<h3>7. Γιατί η Rust εδώ είναι αλλιώτικη</h3>
+<p>Σε C++ ή Java μπορείς να γράψεις κώδικα όπου δύο threads αλλάζουν το ίδιο <code>Vec</code> ταυτόχρονα, και να το μάθεις στην παραγωγή. Στη Rust <strong>δεν κάνει compile</strong>. Οι κανόνες του ownership («ένας ιδιοκτήτης» και «ή πολλά <code>&amp;</code> ή ένα <code>&amp;mut</code>») ισχύουν και ανάμεσα σε threads. Αύριο βλέπουμε πώς μοιράζεσαι κατάσταση με ασφάλεια.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Από τη ρίζα του repo: <code>cargo new week05/day01/exercise --name w05d01</code>.</li>
+<li>Γράψε <code>fn slow_square(n: u64) -&gt; u64</code> που κάνει <code>thread::sleep(Duration::from_millis(200))</code> και επιστρέφει <code>n * n</code>.</li>
+<li>Στο <code>main</code> ξεκίνα 5 threads (ένα για κάθε αριθμό 1..=5), μάζεψε τα <code>JoinHandle</code> σε <code>Vec</code> και κάνε <code>join</code> όλα. Τύπωσε το άθροισμα.</li>
+<li>Μέτρησε τον χρόνο με <code>std::time::Instant::now()</code> και <code>elapsed()</code>. Σύγκρινε με το να καλείς <code>slow_square</code> πέντε φορές στη σειρά (θα δεις ~200ms έναντι ~1s).</li>
+<li>Ξαναγράψε το βήμα 3 με <strong>channel</strong>: κάθε thread κάνει <code>tx.send((n, slow_square(n)))</code>, και το <code>main</code> τυπώνει τα αποτελέσματα με τη σειρά που φτάνουν.</li>
+<li>Βγάλε το <code>drop(tx)</code> και δες ότι το πρόγραμμα κρέμεται (<code>Ctrl+C</code>). Εξήγησε γιατί σε ένα σχόλιο και ξαναβάλ&#39; το.</li>
+<li>Δοκίμασε να χρησιμοποιήσεις ένα <code>Vec</code> μέσα σε thread <strong>χωρίς</strong> <code>move</code>. Διάβασε ολόκληρο το μήνυμα λάθους και διόρθωσέ το.</li>
+<li><strong>Bonus:</strong> φτιάξε ένα «progress» thread που στέλνει <code>0, 10, 20, ... 100</code> κάθε 100ms, και στο <code>main</code> χρησιμοποίησε <code>try_recv()</code> μέσα σε <code>loop</code> που τυπώνει <code>.</code> όταν δεν έχει έρθει τίποτα (με μικρό <code>sleep</code>).</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week05/day01/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 5 – Μέρα 1&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week05/day01/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week04/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week05/day02/index.html">Επόμενη →</a></footer>
+</body>
+</html>

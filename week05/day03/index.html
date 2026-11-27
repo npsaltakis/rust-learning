@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 5 – Μέρα 3: async / await και tokio ⚡</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week05/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week05/day04/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 5 – Μέρα 3: <code>async</code> / <code>await</code> και <code>tokio</code> ⚡</h1>
+<p>Αν έχεις γράψει <code>async function</code> και <code>await fetch(...)</code> στο TypeScript, ξέρεις ήδη την ιδέα. Η Rust έχει την ίδια σύνταξη, με μια μεγάλη διαφορά: <strong>δεν έχει ενσωματωμένο runtime</strong>. Το διαλέγεις εσύ, και σχεδόν πάντα είναι το <code>tokio</code>. Αύριο θα το χρειαστούμε για HTTP, και το Tauri (εβδ. 7) τρέχει πάνω σε αυτό.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Threads ή async;</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Threads (<code>std::thread</code>)</th>
+<th>Async (<code>tokio</code>)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Κατάλληλο για</td>
+<td>υπολογισμούς (CPU)</td>
+<td>αναμονή (δίκτυο, αρχεία, timers)</td>
+</tr>
+<tr>
+<td>Κόστος ανά εργασία</td>
+<td>ένα thread του OS (MB stack)</td>
+<td>ένα μικρό <code>Future</code> (bytes)</td>
+</tr>
+<tr>
+<td>10.000 ταυτόχρονες αιτήσεις</td>
+<td>δύσκολο</td>
+<td>εύκολο</td>
+</tr>
+<tr>
+<td>Αντίστοιχο που ξέρεις</td>
+<td><code>pcntl_fork</code>, workers</td>
+<td>το event loop του Node</td>
+</tr>
+</tbody></table>
+<h3>2. Τι είναι ένα <code>Future</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">hello</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> {
+    <span class="hljs-string">&quot;γεια&quot;</span>.<span class="hljs-title function_ invoke__">to_string</span>()
+}
+</code></pre><p>Το <code>async fn</code> <strong>δεν τρέχει</strong> όταν το καλείς. Επιστρέφει ένα <code>Future&lt;Output = String&gt;</code>, μια «συνταγή» που κάποιος πρέπει να εκτελέσει. Αυτός ο «κάποιος» είναι ο <strong>executor</strong> (runtime).</p>
+<p>🆕 Διαφορά από το JS: ένα <code>Promise</code> ξεκινάει αμέσως. Ένα Rust <code>Future</code> είναι <strong>lazy</strong>: αν δεν κάνεις <code>.await</code> (ή <code>spawn</code>), δεν τρέχει ποτέ. Ο compiler σού δίνει warning <code>unused implementer of Future that must be used</code>.</p>
+<h3>3. Στήσιμο του <code>tokio</code></h3>
+<pre><code class="hljs language-powershell">cargo add tokio <span class="hljs-literal">--features</span> full
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::time::Duration;
+
+<span class="hljs-meta">#[tokio::main]</span>
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;ξεκινάω&quot;</span>);
+    tokio::time::<span class="hljs-title function_ invoke__">sleep</span>(Duration::<span class="hljs-title function_ invoke__">from_millis</span>(<span class="hljs-number">500</span>)).<span class="hljs-keyword">await</span>;
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;μετά από μισό δευτερόλεπτο&quot;</span>);
+}
+</code></pre><p>Το <code>#[tokio::main]</code> είναι macro που μετατρέπει το <code>async fn main</code> σε κανονικό <code>fn main</code> που φτιάχνει ένα runtime και τρέχει μέσα του το future σου. Το feature <code>full</code> ενεργοποιεί τα πάντα (timers, I/O, macros, multi-thread runtime). Σε βιβλιοθήκες προτιμάμε μόνο όσα features χρειαζόμαστε.</p>
+<p>⚠️ Μέσα σε <code>async</code> κώδικα <strong>μη</strong> χρησιμοποιείς <code>std::thread::sleep</code>: μπλοκάρει ολόκληρο το thread του runtime. Χρησιμοποίησε <code>tokio::time::sleep(...).await</code>.</p>
+<h3>4. Σειριακά ή ταυτόχρονα: <code>join!</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">fetch</span>(name: &amp;<span class="hljs-type">str</span>, ms: <span class="hljs-type">u64</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> {
+    tokio::time::<span class="hljs-title function_ invoke__">sleep</span>(Duration::<span class="hljs-title function_ invoke__">from_millis</span>(ms)).<span class="hljs-keyword">await</span>;
+    <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;{name} έτοιμο&quot;</span>)
+}
+
+<span class="hljs-meta">#[tokio::main]</span>
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-comment">// σειριακά: ~300ms</span>
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">a</span> = <span class="hljs-title function_ invoke__">fetch</span>(<span class="hljs-string">&quot;A&quot;</span>, <span class="hljs-number">100</span>).<span class="hljs-keyword">await</span>;
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">b</span> = <span class="hljs-title function_ invoke__">fetch</span>(<span class="hljs-string">&quot;B&quot;</span>, <span class="hljs-number">200</span>).<span class="hljs-keyword">await</span>;
+
+    <span class="hljs-comment">// ταυτόχρονα: ~200ms, σαν Promise.all</span>
+    <span class="hljs-keyword">let</span> (c, d) = tokio::join!(<span class="hljs-title function_ invoke__">fetch</span>(<span class="hljs-string">&quot;C&quot;</span>, <span class="hljs-number">100</span>), <span class="hljs-title function_ invoke__">fetch</span>(<span class="hljs-string">&quot;D&quot;</span>, <span class="hljs-number">200</span>));
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{a} {b} {c} {d}&quot;</span>);
+}
+</code></pre><h3>5. <code>tokio::spawn</code>: εργασίες στο παρασκήνιο</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">handle</span> = tokio::<span class="hljs-title function_ invoke__">spawn</span>(<span class="hljs-keyword">async</span> {
+    <span class="hljs-title function_ invoke__">fetch</span>(<span class="hljs-string">&quot;E&quot;</span>, <span class="hljs-number">100</span>).<span class="hljs-keyword">await</span>
+});
+<span class="hljs-comment">// ... άλλη δουλειά εδώ ...</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">result</span>: <span class="hljs-type">String</span> = handle.<span class="hljs-keyword">await</span>.<span class="hljs-title function_ invoke__">unwrap</span>(); <span class="hljs-comment">// JoinHandle&lt;String&gt;</span>
+</code></pre><p>Το <code>tokio::spawn</code> είναι το async αντίστοιχο του <code>thread::spawn</code>: ζητάει future που είναι <code>Send + &#39;static</code>, άρα συχνά χρειάζεται <code>async move { ... }</code>. Το <code>.await</code> στο handle δίνει <code>Result</code> (<code>Err</code> αν η εργασία έκανε panic ή ακυρώθηκε).</p>
+<h3>6. <code>select!</code>: όποιο τελειώσει πρώτο</h3>
+<pre><code class="hljs language-rust">tokio::<span class="hljs-built_in">select!</span> {
+    r = <span class="hljs-title function_ invoke__">fetch</span>(<span class="hljs-string">&quot;αργό&quot;</span>, <span class="hljs-number">5_000</span>) =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{r}&quot;</span>),
+    _ = tokio::time::<span class="hljs-title function_ invoke__">sleep</span>(Duration::<span class="hljs-title function_ invoke__">from_secs</span>(<span class="hljs-number">1</span>)) =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;timeout!&quot;</span>),
+}
+</code></pre><p>Σαν <code>Promise.race</code>. Το future που «χάνει» γίνεται drop, δηλαδή ακυρώνεται. Για απλό timeout υπάρχει και έτοιμο: <code>tokio::time::timeout(dur, fut).await</code> που δίνει <code>Result</code>.</p>
+<h3>7. Async και errors</h3>
+<p>Το <code>?</code> δουλεύει κανονικά μέσα σε <code>async fn</code>, και το <code>main</code> μπορεί να επιστρέφει <code>Result</code>:</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[tokio::main]</span>
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), <span class="hljs-type">Box</span>&lt;<span class="hljs-keyword">dyn</span> std::error::Error&gt;&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">text</span> = tokio::fs::<span class="hljs-title function_ invoke__">read_to_string</span>(<span class="hljs-string">&quot;Cargo.toml&quot;</span>).<span class="hljs-keyword">await</span>?;
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{} γραμμές&quot;</span>, text.<span class="hljs-title function_ invoke__">lines</span>().<span class="hljs-title function_ invoke__">count</span>());
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+</code></pre><h3>8. Βαρύς υπολογισμός μέσα σε async</h3>
+<p>Αν πρέπει να τρέξεις κάτι που «τρώει» CPU ή μπλοκάρει (π.χ. SQLite), βάλ&#39; το σε <code>tokio::task::spawn_blocking(|| ...)</code>. Τρέχει σε ξεχωριστή «δεξαμενή» threads και δεν καθυστερεί τα υπόλοιπα futures.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> async για I/O, threads για CPU. Μην τα κάνεις όλα async «επειδή είναι μοντέρνο»: στο Σ/Κ η βάση θα μείνει <strong>sync</strong> και μόνο το HTTP θα είναι async.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week05/day03/exercise --name w05d03</code> και <code>cargo add tokio --features full</code>.</li>
+<li>Γράψε <code>async fn download(name: &amp;str, ms: u64) -&gt; usize</code> που κάνει <code>sleep</code> για <code>ms</code> και επιστρέφει <code>name.len()</code>.</li>
+<li>Κάλεσέ τη 3 φορές σειριακά (100, 200, 300ms) και μέτρησε με <code>Instant</code> (~600ms).</li>
+<li>Κάν&#39; το ίδιο με <code>tokio::join!</code> (~300ms).</li>
+<li>Ξεκίνα 10 εργασίες με <code>tokio::spawn</code> σε <code>for</code>, μάζεψε τα <code>JoinHandle</code> σε <code>Vec</code>, κάνε <code>.await</code> το καθένα και άθροισε τα αποτελέσματα.</li>
+<li>Με <code>tokio::select!</code> βάλε «αγώνα» ανάμεσα σε ένα <code>download</code> 2 δευτερολέπτων και ένα <code>sleep</code> 1 δευτερολέπτου. Τύπωσε ποιο κέρδισε.</li>
+<li>Γράψε το ίδιο με <code>tokio::time::timeout</code> και χειρίσου το <code>Err(_)</code> με μήνυμα «άργησε».</li>
+<li>Κάλεσε <code>download(&quot;x&quot;, 100);</code> <strong>χωρίς</strong> <code>.await</code>. Διάβασε το warning και εξήγησε σε σχόλιο γιατί δεν τυπώθηκε τίποτα.</li>
+<li><strong>Bonus:</strong> κάνε το <code>main</code> να επιστρέφει <code>Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt;</code>, διάβασε το <code>Cargo.toml</code> με <code>tokio::fs::read_to_string</code> και τύπωσε πόσες dependencies έχει (γραμμές μετά το <code>[dependencies]</code>).</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week05/day03/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 5 – Μέρα 3&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week05/day03/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week05/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week05/day04/index.html">Επόμενη →</a></footer>
+</body>
+</html>

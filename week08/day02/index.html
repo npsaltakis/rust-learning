@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 8 – Μέρα 2: Bundling: MSI / NSIS, .dmg, AppImage / .deb, εικονίδια 📦</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week08/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week08/day03/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 8 – Μέρα 2: Bundling: MSI / NSIS, <code>.dmg</code>, AppImage / <code>.deb</code>, εικονίδια 📦</h1>
+<p>Μέχρι τώρα έτρεχες <code>tauri dev</code>. Ο χρήστης σου όμως θέλει ένα αρχείο που κάνει διπλό κλικ και εγκαθίσταται. Σήμερα φτιάχνεις <strong>installers</strong>: τι μορφές υπάρχουν, πού βγαίνουν, πώς ρυθμίζονται, και πώς βάζεις το δικό σου εικονίδιο.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. <code>tauri build</code></h3>
+<pre><code class="hljs language-powershell">npm run tauri build
+</code></pre><p>Τι κάνει, με τη σειρά:</p>
+<ol>
+<li>Τρέχει το <code>beforeBuildCommand</code> (<code>npm run build</code> → Vite βγάζει το <code>dist/</code>).</li>
+<li>Κάνει <code>cargo build --release</code> και ενσωματώνει το <code>dist/</code> μέσα στο εκτελέσιμο.</li>
+<li>Φτιάχνει τα <strong>bundles</strong> (installers) για την τρέχουσα πλατφόρμα.</li>
+</ol>
+<p>Τα αποτελέσματα πάνε στο <code>target/release/bundle/&lt;μορφή&gt;/</code>. Στο repo μας ο <code>target/</code> είναι ο κοινός στη ρίζα (<code>.cargo/config.toml</code>), άρα ψάξε στο <code>target/release/bundle/</code> της ρίζας.</p>
+<h3>2. Μορφές ανά πλατφόρμα</h3>
+<table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Μορφή</th>
+<th>Τι είναι</th>
+<th>Φτιάχνεται σε</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Windows</td>
+<td><code>nsis</code></td>
+<td><code>…-setup.exe</code>, ελαφρύ, εγκατάσταση ανά χρήστη χωρίς admin</td>
+<td>Windows (και πειραματικά από Linux/macOS)</td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>msi</code></td>
+<td>Windows Installer (WiX), αγαπητό στα IT τμήματα (GPO, Intune)</td>
+<td><strong>μόνο</strong> Windows</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td><code>app</code> / <code>dmg</code></td>
+<td><code>.app</code> bundle, και <code>.dmg</code> «σύρε στο Applications»</td>
+<td><strong>μόνο</strong> macOS</td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>deb</code> / <code>rpm</code></td>
+<td>πακέτα για Debian/Ubuntu και Fedora</td>
+<td>Linux</td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>appimage</code></td>
+<td>ένα εκτελέσιμο αρχείο που τρέχει σχεδόν παντού</td>
+<td>Linux</td>
+</tr>
+</tbody></table>
+<p>⚠️ Δεν υπάρχει πρακτικό cross-compile για όλα. Για installers και των τριών OS χρησιμοποιείς <strong>CI</strong> με runners για κάθε OS (Μέρα 4).</p>
+<p>💡 Για MSI χρειάζεται το optional feature <strong>VBSCRIPT</strong> των Windows (Settings → Apps → Optional features → More Windows features). Αν λείπει, παίρνεις error από το <code>light.exe</code>.</p>
+<h3>3. Ρύθμιση στο <code>tauri.conf.json</code></h3>
+<pre><code class="hljs language-json"><span class="hljs-attr">&quot;bundle&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;active&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;targets&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;nsis&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;msi&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;publisher&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Το όνομά σου&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;copyright&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;© 2026&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;shortDescription&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Αναζήτηση ταινιών και αγαπημένα&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;icon&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;icons/32x32.png&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;icons/128x128.png&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;icons/128x128@2x.png&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;icons/icon.icns&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;icons/icon.ico&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;windows&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;nsis&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;installMode&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;currentUser&quot;</span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;webviewInstallMode&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;downloadBootstrapper&quot;</span> <span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span>
+</code></pre><ul>
+<li><code>&quot;targets&quot;: &quot;all&quot;</code> (default) φτιάχνει ό,τι υποστηρίζει η πλατφόρμα. Μια λίστα περιορίζει. Από τη γραμμή εντολών: <code>npm run tauri build -- --bundles nsis</code>.</li>
+<li>Η <strong>έκδοση</strong> έρχεται από το <code>version</code> του <code>tauri.conf.json</code> (αν λείπει, από το <code>Cargo.toml</code>). Τα MSI θέλουν έκδοση της μορφής <code>major.minor.patch</code>.</li>
+</ul>
+<h3>4. WebView2 στον installer</h3>
+<p>Σε Windows 10/11 το WebView2 υπάρχει ήδη. Για παλιά ή offline μηχανήματα διαλέγεις τι κάνει ο installer:</p>
+<table>
+<thead>
+<tr>
+<th><code>webviewInstallMode.type</code></th>
+<th>Internet;</th>
+<th>Επιπλέον μέγεθος</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>downloadBootstrapper</code> (default)</td>
+<td>ναι</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>embedBootstrapper</code></td>
+<td>ναι</td>
+<td>~1.8 MB</td>
+</tr>
+<tr>
+<td><code>offlineInstaller</code></td>
+<td>όχι</td>
+<td>~127 MB</td>
+</tr>
+<tr>
+<td><code>fixedVersion</code></td>
+<td>όχι</td>
+<td>~180 MB, τα updates τα κάνεις εσύ</td>
+</tr>
+<tr>
+<td><code>skip</code></td>
+<td>όχι</td>
+<td>0, και το app <strong>δεν</strong> τρέχει αν λείπει</td>
+</tr>
+</tbody></table>
+<h3>5. NSIS: <code>installMode</code></h3>
+<table>
+<thead>
+<tr>
+<th>Τιμή</th>
+<th>Πού εγκαθίσταται</th>
+<th>Admin;</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>currentUser</code> (default)</td>
+<td><code>%LOCALAPPDATA%</code></td>
+<td>όχι</td>
+</tr>
+<tr>
+<td><code>perMachine</code></td>
+<td><code>C:\Program Files</code></td>
+<td>ναι</td>
+</tr>
+<tr>
+<td><code>both</code></td>
+<td>ρωτά τον χρήστη</td>
+<td>ναι</td>
+</tr>
+</tbody></table>
+<p>✅ <strong>Καλή πρακτική:</strong> για εσωτερικά εργαλεία που μοιράζει το IT, MSI + <code>perMachine</code>. Για app που κατεβάζει ο ίδιος ο χρήστης, NSIS + <code>currentUser</code> (δεν χρειάζεται admin, ούτε για τα updates).</p>
+<h3>6. Εικονίδια: <code>tauri icon</code></h3>
+<p>Φτιάξε <strong>ένα</strong> τετράγωνο PNG (ή SVG) με διαφάνεια, π.χ. 1024×1024, και άφησε το CLI να βγάλει όλα τα μεγέθη:</p>
+<pre><code class="hljs language-powershell">npm run tauri icon ./app<span class="hljs-literal">-icon</span>.png
+</code></pre><p>Γράφει στο <code>src-tauri/icons/</code>: <code>icon.ico</code> (Windows), <code>icon.icns</code> (macOS), PNG διάφορων μεγεθών (Linux, tray), και εικονίδια για Android/iOS όταν υπάρχουν τα αντίστοιχα projects. Τα αρχεία που χρησιμοποιεί το build δηλώνονται στο <code>bundle.icon</code>.</p>
+<h3>7. Release build: μικρότερο και γρηγορότερο</h3>
+<p>Στο <code>Cargo.toml</code> του <strong>workspace</strong> (<code>projects/movies/Cargo.toml</code>):</p>
+<pre><code class="hljs language-toml"><span class="hljs-section">[profile.release]</span>
+<span class="hljs-attr">codegen-units</span> = <span class="hljs-number">1</span>   <span class="hljs-comment"># καλύτερη βελτιστοποίηση, πιο αργό compile</span>
+<span class="hljs-attr">lto</span> = <span class="hljs-literal">true</span>          <span class="hljs-comment"># link-time optimization</span>
+<span class="hljs-attr">opt-level</span> = <span class="hljs-string">&quot;s&quot;</span>     <span class="hljs-comment"># προτίμησε μικρό μέγεθος</span>
+<span class="hljs-attr">panic</span> = <span class="hljs-string">&quot;abort&quot;</span>     <span class="hljs-comment"># χωρίς unwinding</span>
+<span class="hljs-attr">strip</span> = <span class="hljs-literal">true</span>        <span class="hljs-comment"># χωρίς debug symbols</span>
+</code></pre><p>💡 Το <code>#![cfg_attr(not(debug_assertions), windows_subsystem = &quot;windows&quot;)]</code> του <code>main.rs</code> είναι αυτό που κρύβει το μαύρο παράθυρο κονσόλας στο release build.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p>Στο <code>projects/movies/movies-desktop</code>:</p>
+<ol>
+<li>Ενεργοποίησε το VBSCRIPT (αν θες MSI) και τρέξε <code>npm run tauri build</code>. Μέτρησε τον χρόνο.</li>
+<li>Βρες τα <code>.msi</code> και <code>-setup.exe</code> στο <code>target/release/bundle/</code> της ρίζας. Σημείωσε τα μεγέθη τους.</li>
+<li>Φτιάξε ένα εικονίδιο 1024×1024 PNG (π.χ. 🎬 σε στρογγυλεμένο τετράγωνο, σε οποιοδήποτε εργαλείο) ως <code>app-icon.png</code> και τρέξε <code>npm run tauri icon ./app-icon.png</code>. Δες τι γράφτηκε στο <code>src-tauri/icons/</code>.</li>
+<li>Συμπλήρωσε <code>productName: &quot;Ταινίες&quot;</code>, <code>version: &quot;0.9.0&quot;</code>, <code>publisher</code>, <code>shortDescription</code> και <code>targets: [&quot;nsis&quot;, &quot;msi&quot;]</code>.</li>
+<li>Πρόσθεσε το <code>[profile.release]</code> στο Cargo.toml του workspace και ξαναχτίσε. Σύγκρινε μεγέθη πριν/μετά.</li>
+<li>Εγκατάστησε το NSIS setup. Βρες το app στο Start menu, άνοιξέ το και δοκίμασε την ειδοποίηση της Μέρας 1: τώρα φαίνεται με το δικό σου όνομα και εικονίδιο;</li>
+<li>⚠️ Το εγκατεστημένο app δεν βρίσκει <code>.env</code>. Τι κάνει τώρα χωρίς <code>TMDB_API_KEY</code>; Σημείωσέ το, θα το λύσουμε στο Σ/Κ. Για τώρα, όρισε τη μεταβλητή στον λογαριασμό σου (<code>[Environment]::SetEnvironmentVariable(&quot;TMDB_API_KEY&quot;, &quot;&lt;το key σου&gt;&quot;, &quot;User&quot;)</code>), άνοιξε ξανά το app και δοκίμασε.</li>
+<li>Απεγκατάστησε από τα Settings → Apps. Μένει ο φάκελος <code>%APPDATA%\com.example.movies</code>; Γιατί αυτό είναι λογικό (δεδομένα χρήστη);</li>
+<li><strong>Bonus:</strong> δοκίμασε <code>npm run tauri build -- --debug --bundles nsis</code>. Τι διαφέρει; (DevTools, κονσόλα, μέγεθος.)</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri build</code> μέσα στο <code>projects/movies/movies-desktop</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 8 – Μέρα 2&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week08/day02/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week08/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week08/day03/index.html">Επόμενη →</a></footer>
+</body>
+</html>

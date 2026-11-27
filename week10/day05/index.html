@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 10 – Μέρα 5: iOS: XCFramework, bindings σε Swift, SwiftUI 🍎</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week10/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week10/weekend/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 10 – Μέρα 5: iOS: XCFramework, bindings σε Swift, SwiftUI 🍎</h1>
+<p>Το ίδιο <code>movies-ffi</code>, χωρίς ούτε μία αλλαγή, γίνεται βιβλιοθήκη για iPhone. Σήμερα βλέπεις την πλευρά του iOS: static libraries, <strong>XCFramework</strong>, Swift bindings και μια οθόνη SwiftUI. Όπως και στην εβδ. 9, το build θέλει <strong>Mac με Xcode</strong>· χωρίς Mac κάνεις την εναλλακτική άσκηση, που τρέχει κανονικά στα Windows.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Android vs iOS: τι αλλάζει</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Android</th>
+<th>iOS</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Βιβλιοθήκη</td>
+<td><code>libmovies_ffi.so</code> (<code>cdylib</code>)</td>
+<td><code>libmovies_ffi.a</code> (<code>staticlib</code>)</td>
+</tr>
+<tr>
+<td>Πακετάρισμα</td>
+<td>φάκελος <code>jniLibs/&lt;abi&gt;/</code></td>
+<td><strong>XCFramework</strong></td>
+</tr>
+<tr>
+<td>Γέφυρα</td>
+<td>JNA (runtime)</td>
+<td>C header + module map (compile time)</td>
+</tr>
+<tr>
+<td>Bindings</td>
+<td><code>movies_ffi.kt</code></td>
+<td><code>movies_ffi.swift</code></td>
+</tr>
+<tr>
+<td>Εργαλείο build</td>
+<td><code>cargo-ndk</code></td>
+<td><code>cargo build --target ...</code> + <code>xcodebuild</code></td>
+</tr>
+<tr>
+<td>Λειτουργικό για build</td>
+<td>Windows / macOS / Linux</td>
+<td><strong>μόνο macOS</strong></td>
+</tr>
+</tbody></table>
+<p>Το iOS δεν επιτρέπει σε apps να φορτώνουν δικά τους <code>.so</code> στο runtime όπως το Android. Η Rust μπαίνει <strong>μέσα</strong> στο εκτελέσιμο της app στο link, γι&#39; αυτό <code>staticlib</code>.</p>
+<h3>2. Build για συσκευή και simulator</h3>
+<p>Σε Mac, από το <code>projects/movies/movies-ffi</code>:</p>
+<pre><code class="hljs language-bash">rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+cargo build --release --target aarch64-apple-ios       <span class="hljs-comment"># iPhone</span>
+cargo build --release --target aarch64-apple-ios-sim   <span class="hljs-comment"># simulator σε Apple Silicon</span>
+cargo build --release                                  <span class="hljs-comment"># για το Mac, μόνο για το bindgen</span>
+</code></pre><p>💡 Mac με Intel: ο simulator θέλει <code>x86_64-apple-ios</code>. Αν θες και τα δύο είδη simulator σε ένα αρχείο, τα ενώνεις με <code>lipo -create</code> πριν το XCFramework.</p>
+<h3>3. Swift bindings</h3>
+<pre><code class="hljs language-bash">cargo run --bin uniffi-bindgen generate \
+  --library ../../../target/release/libmovies_ffi.dylib \
+  --language swift \
+  --out-dir ../../movies-ios/Generated
+</code></pre><p>Παράγονται τρία αρχεία:</p>
+<table>
+<thead>
+<tr>
+<th>Αρχείο</th>
+<th>Ρόλος</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>movies_ffi.swift</code></td>
+<td>οι Swift τύποι: <code>struct FfiMovie</code>, <code>enum SortOrder</code>, <code>class MoviesApp</code>...</td>
+</tr>
+<tr>
+<td><code>movies_ffiFFI.h</code></td>
+<td>το C header με τις χαμηλού επιπέδου συναρτήσεις</td>
+</tr>
+<tr>
+<td><code>movies_ffiFFI.modulemap</code></td>
+<td>λέει στη Swift «αυτό το header είναι το module <code>movies_ffiFFI</code>»</td>
+</tr>
+</tbody></table>
+<h3>4. XCFramework</h3>
+<p>Ένα <strong>XCFramework</strong> είναι ένας φάκελος που περιέχει την ίδια βιβλιοθήκη για πολλές «πλατφόρμες» (συσκευή, simulator) μαζί με τα headers. Το Xcode διαλέγει μόνο του τη σωστή. Το module map πρέπει να λέγεται <code>module.modulemap</code>:</p>
+<pre><code class="hljs language-bash">GEN=../../movies-ios/Generated
+<span class="hljs-built_in">mkdir</span> -p <span class="hljs-variable">$GEN</span>/headers
+<span class="hljs-built_in">cp</span> <span class="hljs-variable">$GEN</span>/movies_ffiFFI.h <span class="hljs-variable">$GEN</span>/headers/
+<span class="hljs-built_in">cp</span> <span class="hljs-variable">$GEN</span>/movies_ffiFFI.modulemap <span class="hljs-variable">$GEN</span>/headers/module.modulemap
+
+xcodebuild -create-xcframework \
+  -library ../../../target/aarch64-apple-ios/release/libmovies_ffi.a -headers <span class="hljs-variable">$GEN</span>/headers \
+  -library ../../../target/aarch64-apple-ios-sim/release/libmovies_ffi.a -headers <span class="hljs-variable">$GEN</span>/headers \
+  -output ../../movies-ios/MoviesFFI.xcframework
+</code></pre><p>Στο Xcode: σύρε το <code>MoviesFFI.xcframework</code> στο <em>Frameworks, Libraries, and Embedded Content</em> του target, και πρόσθεσε το <code>movies_ffi.swift</code> στα αρχεία του project. Τίποτα άλλο: το <code>.swift</code> κάνει μόνο του <code>import movies_ffiFFI</code>.</p>
+<p>⚠️ Αν το Xcode δείξει undefined symbols από system libraries (π.χ. για δίκτυο/TLS), πρόσθεσε στο <em>Link Binary With Libraries</em> ό,τι ζητάει το μήνυμα (συχνά <code>SystemConfiguration.framework</code>). Εξαρτάται από τα crates του <code>movies-core</code>.</p>
+<h3>5. Swift και SwiftUI</h3>
+<p>Ίδιο API, Swift ονόματα: labels στα ορίσματα, <code>throws</code> αντί για <code>Result</code>.</p>
+<pre><code class="hljs language-swift"><span class="hljs-keyword">import</span> SwiftUI
+
+<span class="hljs-meta">@MainActor</span>
+<span class="hljs-keyword">final</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">SearchModel</span>: <span class="hljs-title class_ inherited__">ObservableObject</span> {
+    <span class="hljs-meta">@Published</span> <span class="hljs-keyword">var</span> query <span class="hljs-operator">=</span> <span class="hljs-string">&quot;&quot;</span>
+    <span class="hljs-meta">@Published</span> <span class="hljs-keyword">var</span> results: [<span class="hljs-type">FfiMovie</span>] <span class="hljs-operator">=</span> []
+    <span class="hljs-meta">@Published</span> <span class="hljs-keyword">var</span> loading <span class="hljs-operator">=</span> <span class="hljs-literal">false</span>
+    <span class="hljs-meta">@Published</span> <span class="hljs-keyword">var</span> errorText: <span class="hljs-type">String</span>?
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">let</span> core: <span class="hljs-type">MoviesApp</span>
+
+    <span class="hljs-keyword">init</span>() {
+        <span class="hljs-keyword">let</span> dir <span class="hljs-operator">=</span> <span class="hljs-type">FileManager</span>.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[<span class="hljs-number">0</span>]
+        <span class="hljs-keyword">try?</span> <span class="hljs-type">FileManager</span>.default.createDirectory(at: dir, withIntermediateDirectories: <span class="hljs-literal">true</span>)
+        core <span class="hljs-operator">=</span> <span class="hljs-keyword">try!</span> <span class="hljs-type">MoviesApp</span>(dbPath: dir.appendingPathComponent(<span class="hljs-string">&quot;movies.db&quot;</span>).path, apiKey: <span class="hljs-literal">nil</span>)
+    }
+
+    <span class="hljs-keyword">func</span> <span class="hljs-title function_">search</span>() <span class="hljs-keyword">async</span> {
+        <span class="hljs-keyword">let</span> q <span class="hljs-operator">=</span> query
+        <span class="hljs-keyword">let</span> core <span class="hljs-operator">=</span> <span class="hljs-keyword">self</span>.core
+        loading <span class="hljs-operator">=</span> <span class="hljs-literal">true</span>
+        errorText <span class="hljs-operator">=</span> <span class="hljs-literal">nil</span>
+        <span class="hljs-keyword">defer</span> { loading <span class="hljs-operator">=</span> <span class="hljs-literal">false</span> }
+        <span class="hljs-keyword">do</span> {
+            <span class="hljs-comment">// εκτός main thread, όπως το Dispatchers.IO της Kotlin</span>
+            results <span class="hljs-operator">=</span> <span class="hljs-keyword">try</span> <span class="hljs-keyword">await</span> <span class="hljs-type">Task</span>.detached { <span class="hljs-keyword">try</span> core.search(query: q) }.value
+        } <span class="hljs-keyword">catch</span> {
+            errorText <span class="hljs-operator">=</span> <span class="hljs-string">&quot;<span class="hljs-subst">\(error)</span>&quot;</span>
+        }
+    }
+}
+
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">SearchView</span>: <span class="hljs-title class_ inherited__">View</span> {
+    <span class="hljs-meta">@StateObject</span> <span class="hljs-keyword">private</span> <span class="hljs-keyword">var</span> model <span class="hljs-operator">=</span> <span class="hljs-type">SearchModel</span>()
+
+    <span class="hljs-keyword">var</span> body: <span class="hljs-keyword">some</span> <span class="hljs-type">View</span> {
+        <span class="hljs-type">NavigationStack</span> {
+            <span class="hljs-type">List</span>(model.results, id: \.id) { movie <span class="hljs-keyword">in</span>
+                <span class="hljs-type">VStack</span>(alignment: .leading) {
+                    <span class="hljs-type">Text</span>(movie.title).font(.headline)
+                    <span class="hljs-type">Text</span>(<span class="hljs-type">String</span>(format: <span class="hljs-string">&quot;★ %.1f&quot;</span>, movie.voteAverage))
+                }
+            }
+            .overlay { <span class="hljs-keyword">if</span> model.loading { <span class="hljs-type">ProgressView</span>() } }
+            .searchable(text: <span class="hljs-variable">$model</span>.query)
+            .onSubmit(of: .search) { <span class="hljs-type">Task</span> { <span class="hljs-keyword">await</span> model.search() } }
+            .navigationTitle(<span class="hljs-string">&quot;Ταινίες&quot;</span>)
+        }
+    }
+}
+</code></pre><table>
+<thead>
+<tr>
+<th>Kotlin / Compose</th>
+<th>Swift / SwiftUI</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ViewModel</code> + <code>StateFlow</code></td>
+<td><code>ObservableObject</code> + <code>@Published</code></td>
+</tr>
+<tr>
+<td><code>viewModel()</code></td>
+<td><code>@StateObject</code></td>
+</tr>
+<tr>
+<td><code>withContext(Dispatchers.IO)</code></td>
+<td><code>Task.detached { ... }.value</code></td>
+</tr>
+<tr>
+<td><code>LazyColumn</code></td>
+<td><code>List</code></td>
+</tr>
+<tr>
+<td><code>close()</code> / <code>use {}</code></td>
+<td>αυτόματο (ARC της Swift)</td>
+</tr>
+</tbody></table>
+<p>💡 Αν το project είναι σε Swift 6 language mode και το Xcode παραπονεθεί για <code>Sendable</code> στο <code>Task.detached</code>, έλεγξε την έκδοση του UniFFI σου (οι νεότερες σημειώνουν τα objects ως thread-safe) ή γύρνα το target σε Swift 5 mode για αρχή.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p><strong>Με Mac:</strong></p>
+<ol>
+<li>Κάνε τα 3 builds της ενότητας 2.</li>
+<li>Παρήγαγε τα Swift bindings και φτιάξε το <code>MoviesFFI.xcframework</code> (ενότητες 3–4). Γράψ&#39; τα όλα σε <code>projects/movies-ios/build-rust.sh</code>.</li>
+<li>Στο Xcode: <em>New Project → iOS App</em> (SwiftUI), όνομα <code>MoviesIOS</code>, αποθήκευση στο <code>projects/movies-ios</code>.</li>
+<li>Πρόσθεσε το XCFramework και το <code>movies_ffi.swift</code>. Κάνε build (⌘B).</li>
+<li>Γράψε το <code>SearchModel</code> και το <code>SearchView</code> και βάλε το <code>SearchView()</code> στο <code>ContentView</code>.</li>
+<li>Δώσε το key από ένα <code>SecureField</code> σε μια απλή οθόνη ρυθμίσεων που καλεί <code>core.setApiKey(key:)</code>. Τρέξε στον simulator.</li>
+</ol>
+<p><strong>Χωρίς Mac (εναλλακτική, σε Windows):</strong></p>
+<ol>
+<li>Το library mode διαβάζει τα metadata από <strong>οποιοδήποτε</strong> build. Από το <code>projects/movies/movies-ffi</code> παρήγαγε Swift από το Android <code>.so</code>:</li>
+</ol>
+<pre><code class="hljs language-powershell">cargo run <span class="hljs-literal">--bin</span> uniffi<span class="hljs-literal">-bindgen</span> generate `
+  <span class="hljs-literal">--library</span> ../../../target/aarch64<span class="hljs-literal">-linux-android</span>/release/libmovies_ffi.so `
+  <span class="hljs-literal">--language</span> swift <span class="hljs-literal">--out-dir</span> ../../movies<span class="hljs-literal">-ios</span>/Generated
+</code></pre><ol start="2">
+<li>Άνοιξε το <code>movies_ffi.swift</code> και βρες: το <code>struct FfiMovie</code>, τον constructor του <code>MoviesApp</code> (με ποια labels;), τη μέθοδο <code>search</code> (<code>throws</code>;) και πώς έγινε το <code>FfiError</code>.</li>
+<li>Σύγκρινε με το <code>movies_ffi.kt</code>: γράψε στο <code>projects/movies-ios/README.md</code> έναν πίνακα «Rust → Kotlin → Swift» για 6 τύπους/συναρτήσεις.</li>
+<li>Γράψε το <code>SearchView.swift</code> της θεωρίας μέσα στο <code>projects/movies-ios/</code> και τα βήματα 1–4 της άσκησης Mac ως checklist στο <code>README.md</code>, ώστε να είναι έτοιμα όταν βρεθεί Mac (ή για τον macOS runner της εβδ. 12).</li>
+<li>Πρόσθεσε <code>Generated/</code> και <code>*.xcframework</code> στο <code>projects/movies-ios/.gitignore</code>.</li>
+</ol>
+<p><strong>Bonus:</strong> σε Mac, πρόσθεσε και το <code>x86_64-apple-ios</code>, ένωσέ το με το <code>aarch64-apple-ios-sim</code> με <code>lipo -create -output ...</code> και φτιάξε XCFramework που τρέχει σε simulators και των δύο ειδών Mac.</p>
+<p>Τρέξιμο: <code>./build-rust.sh</code> και ⌘R στο Xcode (Mac) ή <code>cargo run --bin uniffi-bindgen ...</code> (εναλλακτική), μέσα στο <code>projects/movies/movies-ffi</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 10 – Μέρα 5&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week10/day05/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week10/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week10/weekend/index.html">Επόμενη →</a></footer>
+</body>
+</html>

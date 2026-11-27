@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 1 – Μέρα 3: Functions, expressions vs statements, σχόλια 🧩</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week01/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week01/day04/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 1 – Μέρα 3: Functions, expressions vs statements, σχόλια 🧩</h1>
+<p>Οι functions της Rust μοιάζουν με της PHP με strict types, με μία μεγάλη διαφορά: <strong>σχεδόν τα πάντα είναι expression</strong> και επιστρέφουν τιμή. Αυτό εξηγεί γιατί πολλές functions δεν έχουν <code>return</code> και γιατί ένα <code>;</code> μπορεί να σπάσει το compile.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Η σύνταξη</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-title function_ invoke__">greet</span>(<span class="hljs-string">&quot;Μαρία&quot;</span>);
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">total</span> = <span class="hljs-title function_ invoke__">add</span>(<span class="hljs-number">2</span>, <span class="hljs-number">3</span>);
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{total}&quot;</span>);
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">greet</span>(name: &amp;<span class="hljs-type">str</span>) {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Γεια σου, {name}!&quot;</span>);
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">add</span>(a: <span class="hljs-type">i32</span>, b: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span> {
+    a + b
+}
+</code></pre><ul>
+<li>Ονόματα σε <code>snake_case</code> (ο compiler βγάζει warning αλλιώς).</li>
+<li>Οι παράμετροι <strong>πρέπει</strong> να έχουν τύπο. Ο τύπος επιστροφής μπαίνει μετά το <code>-&gt;</code>.</li>
+<li>Η σειρά δεν παίζει ρόλο: η <code>add</code> μπορεί να είναι κάτω από τη <code>main</code>.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>PHP</th>
+<th>TypeScript</th>
+<th>Rust</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>function add(int $a, int $b): int</code></td>
+<td><code>function add(a: number, b: number): number</code></td>
+<td><code>fn add(a: i32, b: i32) -&gt; i32</code></td>
+</tr>
+<tr>
+<td><code>: void</code></td>
+<td><code>: void</code></td>
+<td>(τίποτα) ή <code>-&gt; ()</code></td>
+</tr>
+</tbody></table>
+<h3>2. Statements και expressions</h3>
+<ul>
+<li><strong>Statement</strong>: κάνει κάτι, <strong>δεν</strong> επιστρέφει τιμή. Π.χ. <code>let x = 5;</code>.</li>
+<li><strong>Expression</strong>: υπολογίζεται σε τιμή. Π.χ. <code>5</code>, <code>a + b</code>, μια κλήση function, ένα block <code>{ }</code>, ένα <code>if</code>.</li>
+</ul>
+<pre><code class="hljs language-rust"><span class="hljs-comment">// let y = (let x = 5);   ❌ το `let` είναι statement, δεν έχει τιμή</span>
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">y</span> = {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">x</span> = <span class="hljs-number">3</span>;
+    x + <span class="hljs-number">1</span>          <span class="hljs-comment">// χωρίς `;`: αυτή είναι η τιμή του block</span>
+};
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{y}&quot;</span>);   <span class="hljs-comment">// 4</span>
+</code></pre><p>Στην PHP το <code>$a = $b = 5;</code> δουλεύει γιατί η ανάθεση είναι expression. Στη Rust δεν είναι.</p>
+<h3>3. Η τελευταία expression είναι η τιμή επιστροφής</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">square</span>(n: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span> {
+    n * n           <span class="hljs-comment">// επιστρέφεται</span>
+}
+</code></pre><p>Αν βάλεις <code>;</code> στο τέλος, η γραμμή γίνεται statement και η function επιστρέφει <code>()</code> (unit, «τίποτα»):</p>
+<pre><code class="hljs">error[E0308]: mismatched types
+  |
+1 | fn square(n: i32) -&gt; i32 {
+  |    ------            ^^^ expected `i32`, found `()`
+2 |     n * n;
+  |          - help: remove this semicolon to return this value
+</code></pre><p>✅ <strong>Καλή πρακτική:</strong> η τελευταία γραμμή χωρίς <code>;</code> είναι το ιδιωματικό στυλ. Το <code>return</code> κράτα το για <strong>πρόωρη</strong> έξοδο.</p>
+<h3>4. Πρόωρο <code>return</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">safe_divide</span>(a: <span class="hljs-type">f64</span>, b: <span class="hljs-type">f64</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">f64</span> {
+    <span class="hljs-keyword">if</span> b == <span class="hljs-number">0.0</span> {
+        <span class="hljs-keyword">return</span> <span class="hljs-number">0.0</span>;    <span class="hljs-comment">// έξοδος νωρίς</span>
+    }
+    a / b              <span class="hljs-comment">// η «κανονική» τιμή</span>
+}
+</code></pre><p>(Το <code>0.0</code> για διαίρεση με μηδέν είναι απλοϊκό· την εβδ. 3 θα επιστρέφουμε <code>Result</code>.)</p>
+<h3>5. Το unit type <code>()</code></h3>
+<p>Function χωρίς <code>-&gt;</code> επιστρέφει <code>()</code>, ένα «κενό» tuple. Είναι το <code>void</code>, αλλά είναι κανονική τιμή:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">log</span>(msg: &amp;<span class="hljs-type">str</span>) {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;[log] {msg}&quot;</span>);
+}
+<span class="hljs-keyword">let</span> <span class="hljs-variable">nothing</span> = <span class="hljs-title function_ invoke__">log</span>(<span class="hljs-string">&quot;γεια&quot;</span>);   <span class="hljs-comment">// nothing: ()</span>
+</code></pre><h3>6. Τι ΔΕΝ έχει η Rust (και τι κάνεις αντί γι&#39; αυτό)</h3>
+<table>
+<thead>
+<tr>
+<th>Από PHP/TS</th>
+<th>Στη Rust</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>default τιμές (<code>$x = 10</code>)</td>
+<td>δεύτερη function (<code>new</code> / <code>with_capacity</code>) ή <code>Option</code> (εβδ. 2)</td>
+</tr>
+<tr>
+<td>named arguments</td>
+<td>struct με πεδία (εβδ. 2)</td>
+</tr>
+<tr>
+<td>overloading (ίδιο όνομα, άλλα ορίσματα)</td>
+<td>διαφορετικά ονόματα: <code>from_str</code>, <code>from_bytes</code></td>
+</tr>
+<tr>
+<td>πολλές τιμές επιστροφής</td>
+<td>tuple: <code>-&gt; (i32, i32)</code> (Μέρα 5)</td>
+</tr>
+</tbody></table>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">min_max</span>(a: <span class="hljs-type">i32</span>, b: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> (<span class="hljs-type">i32</span>, <span class="hljs-type">i32</span>) {
+    <span class="hljs-keyword">if</span> a &lt; b { (a, b) } <span class="hljs-keyword">else</span> { (b, a) }
+}
+<span class="hljs-keyword">let</span> (lo, hi) = <span class="hljs-title function_ invoke__">min_max</span>(<span class="hljs-number">8</span>, <span class="hljs-number">3</span>);   <span class="hljs-comment">// lo = 3, hi = 8</span>
+</code></pre><h3>7. Σχόλια</h3>
+<pre><code class="hljs language-rust"><span class="hljs-comment">// Σχόλιο μίας γραμμής</span>
+<span class="hljs-comment">/* Σχόλιο πολλών γραμμών (σπάνιο στην πράξη) */</span>
+
+<span class="hljs-comment">/// Doc comment: τεκμηρίωση για το στοιχείο ΑΠΟ ΚΑΤΩ. Γράφεται σε Markdown.</span>
+<span class="hljs-comment">///</span>
+<span class="hljs-comment">/// Επιστρέφει το διπλάσιο του `n`, π.χ. `double(4)` δίνει `8`.</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">double</span>(n: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span> {
+    n * <span class="hljs-number">2</span>
+}
+</code></pre><ul>
+<li><code>///</code> γίνεται HTML με <code>cargo doc --open</code>, σαν PHPDoc / JSDoc, αλλά <strong>χωρίς</strong> <code>@param int</code>: οι τύποι είναι ήδη στην υπογραφή.</li>
+<li><code>//!</code> γράφεται στην αρχή αρχείου και περιγράφει ολόκληρο το crate ή module.</li>
+<li>Σε library crate, τα code blocks μέσα σε doc comments γίνονται <strong>tests</strong> (doc tests, εβδ. 4).</li>
+</ul>
+<p>💡 Το rust-analyzer δείχνει το doc comment όταν περνάς το ποντίκι πάνω από μια κλήση.</p>
+<h3>8. Μεταβλητές που δεν χρησιμοποιείς</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">handler</span>(_request: <span class="hljs-type">i32</span>) { }   <span class="hljs-comment">// το `_` μπροστά σβήνει το warning «unused variable»</span>
+</code></pre><h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Από τη ρίζα: <code>cargo new week01/day03/exercise --name w01d03</code>.</li>
+<li>Γράψε <code>fn celsius_to_fahrenheit(c: f64) -&gt; f64</code> (τύπος: <code>c * 9.0 / 5.0 + 32.0</code>) και τύπωσε τα 0, 37 και 100 °C με 1 δεκαδικό.</li>
+<li>Γράψε <code>fn is_even(n: i32) -&gt; bool</code> <strong>χωρίς</strong> <code>return</code> και <strong>χωρίς</strong> <code>if</code> (σκέψου: τι τύπο έχει το <code>n % 2 == 0</code>;).</li>
+<li>Γράψε <code>fn circle_area(r: f64) -&gt; f64</code> με το <code>std::f64::consts::PI</code>.</li>
+<li>Γράψε <code>fn max_of_three(a: i32, b: i32, c: i32) -&gt; i32</code> που καλεί μια βοηθητική <code>fn max_of_two(a: i32, b: i32) -&gt; i32</code>.</li>
+<li>Βάλε επίτηδες <code>;</code> στο τέλος της <code>circle_area</code>. Τρέξε <code>cargo check</code> και διάβασε το <code>help:</code>. Διόρθωσέ το.</li>
+<li>Γράψε <code>let grade = { let score = 87; score / 10 };</code> και τύπωσε το <code>grade</code>. Τι τύπο έχει; (Πέρνα το ποντίκι πάνω του στο VS Code.)</li>
+<li>Γράψε <code>fn min_max(a: i32, b: i32) -&gt; (i32, i32)</code> και κάνε destructuring στο αποτέλεσμα.</li>
+<li><strong>Bonus:</strong> βάλε <code>///</code> σε όλες τις functions και τρέξε <code>cargo doc --open</code>. (Σε binary crate τα private items τεκμηριώνονται συνήθως από μόνα τους· αν δεν τα δεις, τρέξε <code>cargo doc --document-private-items --open</code>.)</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week01/day03/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 1 – Μέρα 3&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week01/day03/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week01/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week01/day04/index.html">Επόμενη →</a></footer>
+</body>
+</html>

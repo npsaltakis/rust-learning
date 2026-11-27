@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 4 – Μέρα 1: Lifetimes χωρίς φόβο ⏳</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week03/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/day02/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 4 – Μέρα 1: Lifetimes χωρίς φόβο ⏳</h1>
+<p>Τα lifetimes έχουν τη φήμη του πιο δύσκολου κομματιού της Rust. Στην πράξη είναι απλά: είναι <strong>ετικέτες</strong> που λένε στον compiler «αυτή η reference ζει όσο εκείνη». Τις περισσότερες φορές ο compiler τις βάζει μόνος του. Σήμερα μαθαίνεις πότε δεν μπορεί, και τι να γράψεις τότε.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Το πρόβλημα: dangling references</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">r</span>;
+    {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;γεια&quot;</span>);
+        r = &amp;s;
+    }                        <span class="hljs-comment">// εδώ το `s` καταστρέφεται</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{r}&quot;</span>);         <span class="hljs-comment">// ❌ error[E0597]: `s` does not live long enough</span>
+}
+</code></pre><p>Σε C αυτό θα διάβαζε σκουπίδια από τη μνήμη. Στην PHP/JS δεν υπάρχει το πρόβλημα γιατί ο garbage collector κρατά το <code>s</code> ζωντανό όσο κάποιος το δείχνει. Η Rust δεν έχει GC, οπότε ο <strong>borrow checker</strong> ελέγχει την ώρα του compile ότι καμία reference δεν ζει περισσότερο από αυτό που δείχνει.</p>
+<p>Κάθε reference έχει ένα <strong>lifetime</strong>: το κομμάτι του κώδικα όπου είναι έγκυρη. Συνήθως ο compiler το υπολογίζει μόνος του.</p>
+<h3>2. Πότε χρειάζεται να γράψεις lifetime</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">longest</span>(a: &amp;<span class="hljs-type">str</span>, b: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-type">str</span> {      <span class="hljs-comment">// ❌ missing lifetime specifier</span>
+    <span class="hljs-keyword">if</span> a.<span class="hljs-title function_ invoke__">len</span>() &gt; b.<span class="hljs-title function_ invoke__">len</span>() { a } <span class="hljs-keyword">else</span> { b }
+}
+</code></pre><p>Ο compiler βλέπει μια reference στην έξοδο και ρωτά: «από ποια είσοδο προέρχεται; από το <code>a</code> ή από το <code>b</code>;». Δεν κοιτάζει το σώμα της function για να το μαντέψει. Του το λες εσύ:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">longest</span>&lt;<span class="hljs-symbol">&#x27;a</span>&gt;(a: &amp;<span class="hljs-symbol">&#x27;a</span> <span class="hljs-type">str</span>, b: &amp;<span class="hljs-symbol">&#x27;a</span> <span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-symbol">&#x27;a</span> <span class="hljs-type">str</span> {
+    <span class="hljs-keyword">if</span> a.<span class="hljs-title function_ invoke__">len</span>() &gt; b.<span class="hljs-title function_ invoke__">len</span>() { a } <span class="hljs-keyword">else</span> { b }
+}
+</code></pre><p>Διαβάζεται: «υπάρχει ένα διάστημα <code>&#39;a</code> όπου ζουν <strong>και</strong> τα δύο ορίσματα· το αποτέλεσμα ζει μέσα σε αυτό». Το <code>&#39;a</code> δεν αλλάζει πόσο ζει κάτι. Απλώς <strong>περιγράφει</strong> μια σχέση, για να μπορεί ο compiler να ελέγξει τον κώδικα που καλεί τη function.</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">s1</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;μακρύ κείμενο&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">result</span>;
+{
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">s2</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;μικρό&quot;</span>);
+    result = <span class="hljs-title function_ invoke__">longest</span>(&amp;s1, &amp;s2);
+}
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{result}&quot;</span>);    <span class="hljs-comment">// ❌ το s2 πέθανε, και το result ίσως δείχνει σε αυτό</span>
+</code></pre><h3>3. Οι κανόνες elision: γιατί συνήθως δεν γράφεις τίποτα</h3>
+<p>Ο compiler συμπληρώνει μόνος του lifetimes με τρεις κανόνες:</p>
+<ol>
+<li>Κάθε reference-όρισμα παίρνει δικό του lifetime.</li>
+<li>Αν υπάρχει <strong>ακριβώς ένα</strong> reference-όρισμα, η έξοδος παίρνει το lifetime του.</li>
+<li>Αν υπάρχει <code>&amp;self</code> ή <code>&amp;mut self</code>, η έξοδος παίρνει το lifetime του <code>self</code>.</li>
+</ol>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">first_word</span>(s: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-type">str</span> { ... }          <span class="hljs-comment">// κανόνας 2: ΟΚ χωρίς &#x27;a</span>
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">Task</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">title</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-type">str</span> { &amp;<span class="hljs-keyword">self</span>.title }     <span class="hljs-comment">// κανόνας 3: ΟΚ χωρίς &#x27;a</span>
+}
+</code></pre><p>Γράφεις lifetimes μόνο όταν οι κανόνες δεν φτάνουν, όπως στο <code>longest</code> με δύο ορίσματα.</p>
+<h3>4. Structs που κρατούν references</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">struct</span> <span class="hljs-title class_">Excerpt</span>&lt;<span class="hljs-symbol">&#x27;a</span>&gt; {
+    text: &amp;<span class="hljs-symbol">&#x27;a</span> <span class="hljs-type">str</span>,
+}
+
+<span class="hljs-keyword">impl</span>&lt;<span class="hljs-symbol">&#x27;a</span>&gt; Excerpt&lt;<span class="hljs-symbol">&#x27;a</span>&gt; {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">first_sentence</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-symbol">&#x27;a</span> <span class="hljs-type">str</span> {
+        <span class="hljs-keyword">self</span>.text.<span class="hljs-title function_ invoke__">split</span>(<span class="hljs-string">&#x27;.&#x27;</span>).<span class="hljs-title function_ invoke__">next</span>().<span class="hljs-title function_ invoke__">unwrap_or</span>(<span class="hljs-string">&quot;&quot;</span>)
+    }
+}
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">book</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;Ήταν μια φορά. Και μια άλλη.&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">ex</span> = Excerpt { text: &amp;book };
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, ex.<span class="hljs-title function_ invoke__">first_sentence</span>());   <span class="hljs-comment">// Ήταν μια φορά</span>
+</code></pre><p>Το <code>&lt;&#39;a&gt;</code> λέει: «ένα <code>Excerpt</code> δεν μπορεί να ζήσει περισσότερο από το κείμενο που δείχνει». Αν το <code>book</code> καταστραφεί πριν από το <code>ex</code>, δεν κάνει compile.</p>
+<h3>5. <code>&#39;static</code></h3>
+<p>Το <code>&#39;static</code> σημαίνει «ζει για όλη τη διάρκεια του προγράμματος». Κάθε string literal είναι <code>&amp;&#39;static str</code>, γιατί είναι γραμμένο μέσα στο εκτελέσιμο:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">const</span> APP_NAME: &amp;<span class="hljs-type">str</span> = <span class="hljs-string">&quot;Task tracker&quot;</span>;         <span class="hljs-comment">// &amp;&#x27;static str</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">greeting</span>() <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-symbol">&#x27;static</span> <span class="hljs-type">str</span> { <span class="hljs-string">&quot;Γεια!&quot;</span> }
+</code></pre><p>⚠️ Αν ο compiler προτείνει <code>&#39;static</code> για να «σωπάσει» ένα λάθος, σχεδόν πάντα η σωστή λύση είναι άλλη (συνήθως owned τύπος).</p>
+<h3>6. Η πρακτική λύση: owned τύποι</h3>
+<p>Τα περισσότερα lifetime προβλήματα σε εφαρμογές λύνονται αν το struct <strong>κατέχει</strong> τα δεδομένα του:</p>
+<table>
+<thead>
+<tr>
+<th>Αντί για</th>
+<th>Γράψε</th>
+<th>Κόστος</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>struct Task&lt;&#39;a&gt; { title: &amp;&#39;a str }</code></td>
+<td><code>struct Task { title: String }</code></td>
+<td>μία αντιγραφή</td>
+</tr>
+<tr>
+<td><code>fn get(&amp;self) -&gt; &amp;&#39;a str</code></td>
+<td><code>fn get(&amp;self) -&gt; String</code></td>
+<td>μία αντιγραφή</td>
+</tr>
+</tbody></table>
+<p>✅ <strong>Καλή πρακτική:</strong> σε structs εφαρμογής (μοντέλα, DTOs, state) χρησιμοποίησε <code>String</code>, <code>Vec&lt;T&gt;</code> κ.λπ. Κράτα references για functions που απλώς διαβάζουν, και για structs με μικρή ζωή, όπως ένας parser πάνω σε ένα κείμενο. Η αντιγραφή ενός μικρού string κοστίζει ελάχιστα· η ώρα σου όχι.</p>
+<p>💡 Το μήνυμα λάθους του compiler συνήθως δείχνει <strong>ακριβώς</strong> πού ζει και πού πεθαίνει κάθε τιμή. Διάβαζέ το σαν διάγραμμα.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week04/day01/exercise --name w04d01</code>.</li>
+<li>Γράψε το παράδειγμα της ενότητας 1, δες το λάθος <code>E0597</code> και τρέξε <code>rustc --explain E0597</code>. Διόρθωσέ το μεταφέροντας το <code>println!</code> μέσα στο block.</li>
+<li>Γράψε τη <code>longest</code> χωρίς lifetimes, διάβασε το λάθος, και πρόσθεσε το <code>&#39;a</code> όπως προτείνει ο compiler.</li>
+<li>Γράψε το παράδειγμα με το <code>s2</code> στο εσωτερικό block και δες γιατί απορρίπτεται. Μετά φτιάξε μια παραλλαγή όπου το <code>result</code> χρησιμοποιείται <strong>μέσα</strong> στο block: τώρα κάνει compile.</li>
+<li>Γράψε <code>fn first_word(s: &amp;str) -&gt; &amp;str</code> χωρίς lifetimes και εξήγησε σε σχόλιο ποιος κανόνας elision εφαρμόζεται.</li>
+<li>Γράψε <code>struct Excerpt&lt;&#39;a&gt;</code> με <code>first_sentence</code> και <code>word_count(&amp;self) -&gt; usize</code>. Δοκίμασε να επιστρέψεις ένα <code>Excerpt</code> από μια function που φτιάχνει το <code>String</code> τοπικά. Γιατί δεν γίνεται;</li>
+<li>Γράψε <code>struct Parser&lt;&#39;a&gt; { input: &amp;&#39;a str, pos: usize }</code> με <code>fn next_word(&amp;mut self) -&gt; Option&lt;&amp;&#39;a str&gt;</code> που επιστρέφει τις λέξεις μία-μία (ψάξε το επόμενο κενό με <code>self.input[self.pos..].find(&#39; &#39;)</code>).</li>
+<li>Ξαναγράψε το <code>Excerpt</code> ως <code>struct OwnedExcerpt { text: String }</code>. Τι άλλαξε στη χρήση;</li>
+<li><strong>Bonus:</strong> γράψε <code>fn longest_with&lt;&#39;a, &#39;b&gt;(a: &amp;&#39;a str, b: &amp;&#39;b str) -&gt; &amp;&#39;a str</code> που επιστρέφει πάντα το <code>a</code>. Γιατί εδώ χρειάζονται δύο διαφορετικά lifetimes για να περάσει το παράδειγμα του βήματος 4;</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week04/day01/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 4 – Μέρα 1&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week04/day01/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week03/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/day02/index.html">Επόμενη →</a></footer>
+</body>
+</html>

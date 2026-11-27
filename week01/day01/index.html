@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 1 – Μέρα 1: Εγκατάσταση, rustup, cargo, το πρώτο πρόγραμμα 🦀</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><span></span><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week01/day02/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 1 – Μέρα 1: Εγκατάσταση, <code>rustup</code>, <code>cargo</code>, το πρώτο πρόγραμμα 🦀</h1>
+<p>Η Rust είναι γλώσσα <strong>χωρίς garbage collector</strong> και <strong>χωρίς null</strong>, που σε προστατεύει από ολόκληρες κατηγορίες bugs (use-after-free, data races) <strong>την ώρα του compile</strong>. Βγάζει ένα γρήγορο, αυτόνομο εκτελέσιμο, και τρέχει από microcontrollers μέχρι Windows, Android και iOS. Σήμερα στήνουμε το περιβάλλον και τρέχουμε το πρώτο πρόγραμμα.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Τα εργαλεία</h3>
+<table>
+<thead>
+<tr>
+<th>Εργαλείο</th>
+<th>Τι κάνει</th>
+<th>Αντίστοιχο που ξέρεις</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>rustup</code></td>
+<td>εγκαθιστά και ενημερώνει τη Rust, προσθέτει targets (π.χ. Android)</td>
+<td><code>nvm</code></td>
+</tr>
+<tr>
+<td><code>rustc</code></td>
+<td>ο compiler</td>
+<td><code>tsc</code></td>
+</tr>
+<tr>
+<td><code>cargo</code></td>
+<td>build, run, test, dependencies</td>
+<td><code>npm</code> + <code>composer</code></td>
+</tr>
+<tr>
+<td>crates.io</td>
+<td>το registry με τις βιβλιοθήκες (crates)</td>
+<td>npmjs / Packagist</td>
+</tr>
+</tbody></table>
+<h3>2. Εγκατάσταση στα Windows</h3>
+<ol>
+<li>Κατέβασε το <strong>rustup-init.exe</strong> από το <a href="https://rustup.rs">rustup.rs</a>.</li>
+<li>Αν σου ζητήσει <strong>Visual Studio Build Tools</strong>, άφησέ το να τα εγκαταστήσει (θέλει το <em>Desktop development with C++</em>). Η Rust στα Windows χρησιμοποιεί τον linker της Microsoft (target <code>x86_64-pc-windows-msvc</code>).</li>
+<li>Άνοιξε <strong>νέο</strong> τερματικό:</li>
+</ol>
+<pre><code class="hljs language-powershell">rustc <span class="hljs-literal">--version</span>      <span class="hljs-comment"># rustc 1.xx.x (...)</span>
+cargo <span class="hljs-literal">--version</span>
+rustup update        <span class="hljs-comment"># ενημέρωση όποτε θες</span>
+</code></pre><p>Στο VS Code βάλε το extension <strong>rust-analyzer</strong>: autocomplete, τύποι πάνω από κάθε μεταβλητή, λάθη την ώρα που γράφεις.</p>
+<h3>3. Το πρώτο project</h3>
+<pre><code class="hljs language-powershell">cargo new week01/day01/exercise <span class="hljs-literal">--name</span> w01d01
+<span class="hljs-built_in">cd</span> week01/day01/exercise
+cargo run
+</code></pre><pre><code class="hljs">exercise/
+├── Cargo.toml      ← όνομα, έκδοση, edition, dependencies (σαν package.json)
+└── src/
+    └── main.rs     ← το σημείο εκκίνησης
+</code></pre><pre><code class="hljs language-toml"><span class="hljs-section">[package]</span>
+<span class="hljs-attr">name</span> = <span class="hljs-string">&quot;w01d01&quot;</span>
+<span class="hljs-attr">version</span> = <span class="hljs-string">&quot;0.1.0&quot;</span>
+<span class="hljs-attr">edition</span> = <span class="hljs-string">&quot;2024&quot;</span>
+
+<span class="hljs-section">[dependencies]</span>
+</code></pre><p>Το <code>edition = &quot;2024&quot;</code> είναι η τρέχουσα «έκδοση» της γλώσσας (θέλει Rust 1.85+). Οι editions αλλάζουν μικρές λεπτομέρειες χωρίς να σπάνε τον παλιό κώδικα.</p>
+<p>💡 Στο repo υπάρχει το <code>.cargo/config.toml</code> που βάζει <strong>όλα</strong> τα builds σε έναν κοινό φάκελο <code>target/</code> στη ρίζα. Έτσι ένα crate όπως το <code>tokio</code> γίνεται compile μία φορά και όχι σε κάθε μέρα.</p>
+<h3>4. <code>main.rs</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Γεια σου, κόσμε!&quot;</span>);
+}
+</code></pre><ul>
+<li><code>fn main()</code> είναι το σημείο εκκίνησης.</li>
+<li>Το <code>println!</code> έχει <strong>θαυμαστικό</strong> γιατί είναι <strong>macro</strong>, όχι function. Τα macros γράφουν κώδικα την ώρα του compile (π.χ. ελέγχουν ότι τα <code>{}</code> ταιριάζουν με τα ορίσματα).</li>
+<li>Κάθε εντολή τελειώνει με <code>;</code>.</li>
+</ul>
+<h3>5. Formatting με <code>{}</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">name</span> = <span class="hljs-string">&quot;Νίκος&quot;</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">year</span> = <span class="hljs-number">2026</span>;
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Γεια, {name}! Είναι {year}.&quot;</span>);       <span class="hljs-comment">// μεταβλητές μέσα στο string</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{} + {} = {}&quot;</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>, <span class="hljs-number">2</span> + <span class="hljs-number">3</span>);           <span class="hljs-comment">// με τη σειρά</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:?}&quot;</span>, (<span class="hljs-number">1</span>, <span class="hljs-string">&quot;δύο&quot;</span>));                    <span class="hljs-comment">// Debug μορφή: (1, &quot;δύο&quot;)</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:.2}&quot;</span>, <span class="hljs-number">3.14159</span>);                      <span class="hljs-comment">// 3.14</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;[{:&gt;6}]&quot;</span>, <span class="hljs-string">&quot;ok&quot;</span>);                       <span class="hljs-comment">// [    ok] (στοίχιση δεξιά)</span>
+<span class="hljs-built_in">eprintln!</span>(<span class="hljs-string">&quot;Αυτό πάει στο stderr&quot;</span>);
+</code></pre><h3>6. Οι εντολές του <code>cargo</code> που θα τρέχεις κάθε μέρα</h3>
+<table>
+<thead>
+<tr>
+<th>Εντολή</th>
+<th>Τι κάνει</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>cargo run</code></td>
+<td>compile + εκτέλεση (debug)</td>
+</tr>
+<tr>
+<td><code>cargo check</code></td>
+<td>μόνο έλεγχος, <strong>πολύ</strong> γρηγορότερο από build</td>
+</tr>
+<tr>
+<td><code>cargo build --release</code></td>
+<td>βελτιστοποιημένο εκτελέσιμο στο <code>target/release/</code></td>
+</tr>
+<tr>
+<td><code>cargo fmt</code></td>
+<td>μορφοποίηση κώδικα</td>
+</tr>
+<tr>
+<td><code>cargo clippy</code></td>
+<td>linter με εκατοντάδες συμβουλές</td>
+</tr>
+<tr>
+<td><code>cargo add serde</code></td>
+<td>προσθήκη dependency (παίρνει την τελευταία έκδοση)</td>
+</tr>
+</tbody></table>
+<h3>7. Ο compiler είναι ο δάσκαλός σου</h3>
+<p>Τα μηνύματα λάθους της Rust είναι από τα καλύτερα σε οποιαδήποτε γλώσσα: δείχνουν <strong>πού</strong>, <strong>γιατί</strong> και συχνά <strong>πώς</strong> να το διορθώσεις.</p>
+<pre><code class="hljs">error[E0384]: cannot assign twice to immutable variable `x`
+  |
+2 |     let x = 5;
+  |         - first assignment to `x`
+3 |     x = 6;
+  |     ^^^^^ cannot assign twice to immutable variable
+help: consider making this binding mutable: `mut x`
+</code></pre><p>✅ <strong>Καλή πρακτική:</strong> διάβαζε <strong>ολόκληρο</strong> το μήνυμα, μαζί με το <code>help:</code>. Για εξήγηση με παραδείγματα: <code>rustc --explain E0384</code>.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Εγκατάστησε Rust και rust-analyzer. Τρέξε <code>rustc --version</code> και <code>cargo --version</code>.</li>
+<li>Από τη ρίζα του repo: <code>cargo new week01/day01/exercise --name w01d01</code>.</li>
+<li>Στο <code>main.rs</code> τύπωσε μια «κάρτα» με το όνομά σου, την πόλη σου και τη χρονιά, στοιχισμένη με <code>{:&lt;12}</code> (π.χ. <code>Όνομα:      Νίκος</code>).</li>
+<li>Τύπωσε <code>(10, 3.5, &quot;Rust&quot;)</code> με <code>{:?}</code> και το <code>22.0 / 7.0</code> με 4 δεκαδικά.</li>
+<li>Γράψε <code>let x = 5;</code> και μετά <code>x = 6;</code>. Τρέξε <code>cargo check</code>, διάβασε το λάθος, τρέξε <code>rustc --explain E0384</code> και διόρθωσέ το όπως προτείνει.</li>
+<li>Τρέξε <code>cargo build --release</code> και βρες το <code>.exe</code> στον φάκελο <code>target/release/</code> της ρίζας. Τρέξ&#39; το απευθείας από το τερματικό. Δες το μέγεθός του.</li>
+<li>Τρέξε <code>cargo fmt</code> και <code>cargo clippy</code>. Χάλασε επίτηδες τις εσοχές και ξανατρέξε <code>cargo fmt</code>.</li>
+<li><strong>Bonus:</strong> τρέξε <code>rustup target list --installed</code>. Θα δεις μόνο το <code>x86_64-pc-windows-msvc</code>. Στην εβδομάδα 9 θα προσθέσουμε τα targets για Android και iOS.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week01/day01/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 1 – Μέρα 1&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week01/day01/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><span></span><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week01/day02/index.html">Επόμενη →</a></footer>
+</body>
+</html>

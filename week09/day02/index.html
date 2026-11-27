@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 9 – Μέρα 2: Setup Android: Android Studio, SDK, NDK, tauri android init 🤖</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week09/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week09/day03/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 9 – Μέρα 2: Setup Android: Android Studio, SDK, NDK, <code>tauri android init</code> 🤖</h1>
+<p>Σήμερα στήνουμε όλη την αλυσίδα για Android στα Windows και βλέπουμε μια Tauri app να ανοίγει σε emulator ή στο κινητό σου. Είναι η πιο «βαρετή» μέρα της εβδομάδας, αλλά γίνεται μία φορά.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Τι εγκαθιστούμε και γιατί</h3>
+<table>
+<thead>
+<tr>
+<th>Κομμάτι</th>
+<th>Γιατί</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Android Studio</strong></td>
+<td>IDE, emulator, SDK Manager και ένα έτοιμο JDK (<code>jbr</code>) για το Gradle</td>
+</tr>
+<tr>
+<td>Android SDK Platform</td>
+<td>τα APIs του Android για compile</td>
+</tr>
+<tr>
+<td>Platform-Tools</td>
+<td>το <code>adb</code>: μιλάει με emulator και κινητό</td>
+</tr>
+<tr>
+<td>Build-Tools</td>
+<td>εργαλεία πακεταρίσματος APK</td>
+</tr>
+<tr>
+<td><strong>NDK (Side by side)</strong></td>
+<td>clang/linkers για να γίνει η Rust <code>.so</code> (μάθημα 1)</td>
+</tr>
+<tr>
+<td>Command-line Tools</td>
+<td><code>sdkmanager</code> κ.λπ. από τερματικό</td>
+</tr>
+</tbody></table>
+<p>Στο Android Studio: <strong>More Actions → SDK Manager</strong>. Στην καρτέλα <em>SDK Platforms</em> τσέκαρε μια πρόσφατη έκδοση Android. Στην καρτέλα <em>SDK Tools</em> τσέκαρε <strong>Android SDK Build-Tools</strong>, <strong>NDK (Side by side)</strong>, <strong>Android SDK Command-line Tools</strong>, <strong>Android SDK Platform-Tools</strong>.</p>
+<h3>2. Μεταβλητές περιβάλλοντος (PowerShell)</h3>
+<p>Οι εντολές είναι αυτές των <a href="https://v2.tauri.app/start/prerequisites/">επίσημων docs του Tauri</a>. Τις γράφουν μόνιμα για τον χρήστη σου:</p>
+<pre><code class="hljs language-powershell">[<span class="hljs-type">System.Environment</span>]::SetEnvironmentVariable(<span class="hljs-string">&quot;JAVA_HOME&quot;</span>, <span class="hljs-string">&quot;C:\Program Files\Android\Android Studio\jbr&quot;</span>, <span class="hljs-string">&quot;User&quot;</span>)
+[<span class="hljs-type">System.Environment</span>]::SetEnvironmentVariable(<span class="hljs-string">&quot;ANDROID_HOME&quot;</span>, <span class="hljs-string">&quot;<span class="hljs-variable">$env:LocalAppData</span>\Android\Sdk&quot;</span>, <span class="hljs-string">&quot;User&quot;</span>)
+
+<span class="hljs-variable">$VERSION</span> = <span class="hljs-built_in">Get-ChildItem</span> <span class="hljs-literal">-Name</span> <span class="hljs-string">&quot;<span class="hljs-variable">$env:LocalAppData</span>\Android\Sdk\ndk&quot;</span> | <span class="hljs-built_in">Select-Object</span> <span class="hljs-literal">-Last</span> <span class="hljs-number">1</span>
+[<span class="hljs-type">System.Environment</span>]::SetEnvironmentVariable(<span class="hljs-string">&quot;NDK_HOME&quot;</span>, <span class="hljs-string">&quot;<span class="hljs-variable">$env:LocalAppData</span>\Android\Sdk\ndk\<span class="hljs-variable">$VERSION</span>&quot;</span>, <span class="hljs-string">&quot;User&quot;</span>)
+</code></pre><ul>
+<li><code>JAVA_HOME</code>: το JDK που φέρνει το Android Studio (<code>jbr</code> = JetBrains Runtime). Δεν χρειάζεσαι άλλη Java.</li>
+<li><code>ANDROID_HOME</code>: πού είναι το SDK.</li>
+<li><code>NDK_HOME</code>: η <strong>τελευταία</strong> εγκατεστημένη έκδοση NDK.</li>
+</ul>
+<p>⚠️ Οι νέες μεταβλητές δεν φαίνονται σε ήδη ανοιχτά προγράμματα. Κλείσε και ξανάνοιξε <strong>τερματικό και VS Code</strong>. Έλεγχος:</p>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">echo</span> <span class="hljs-variable">$env:JAVA_HOME</span>; <span class="hljs-built_in">echo</span> <span class="hljs-variable">$env:ANDROID_HOME</span>; <span class="hljs-built_in">echo</span> <span class="hljs-variable">$env:NDK_HOME</span>
+</code></pre><h3>3. Rust targets</h3>
+<pre><code class="hljs language-powershell">rustup target add aarch64<span class="hljs-literal">-linux-android</span> armv7<span class="hljs-literal">-linux-androideabi</span> i686<span class="hljs-literal">-linux-android</span> x86_64<span class="hljs-literal">-linux-android</span>
+</code></pre><p>(Αν τα πρόσθεσες χθες, απλώς θα πει ότι υπάρχουν ήδη.)</p>
+<h3>4. <code>tauri android init</code></h3>
+<p>Μέσα σε ένα Tauri 2 project:</p>
+<pre><code class="hljs language-powershell">npm run tauri android init
+</code></pre><p>Δημιουργεί το <code>src-tauri/gen/android/</code>: ένα κανονικό Gradle project που «τυλίγει» τη Rust lib και το WebView. Μπορείς να το ανοίξεις στο Android Studio.</p>
+<p>💡 Το <code>identifier</code> στο <code>tauri.conf.json</code> (π.χ. <code>com.example.movies</code>) γίνεται το <strong>package name</strong> του Android. Χωρίς παύλες, γιατί τα package names της Java δεν τις δέχονται. Διάλεξέ το προσεκτικά: στο Google Play δεν αλλάζει μετά τη δημοσίευση.</p>
+<h3>5. <code>tauri android dev</code></h3>
+<pre><code class="hljs language-powershell">npm run tauri android dev            <span class="hljs-comment"># διαλέγει συνδεδεμένη συσκευή ή σε ρωτάει για emulator</span>
+npm run tauri android dev <span class="hljs-literal">--</span> <span class="hljs-literal">--open</span>  <span class="hljs-comment"># ανοίγει το Android Studio αντί για απευθείας deploy</span>
+</code></pre><p>Η πρώτη φορά αργεί (compile όλων των crates για ARM/x86_64 + Gradle). Οι επόμενες είναι πολύ πιο γρήγορες. Το hot reload του React δουλεύει κανονικά.</p>
+<p><strong>Γιατί το Vite πρέπει να ακούει στο δίκτυο:</strong> το WebView τρέχει <strong>μέσα</strong> στο κινητό. Το <code>localhost</code> εκεί είναι το κινητό, όχι το PC σου. Το Tauri CLI βάζει τη διεύθυνση του PC σου στη μεταβλητή <code>TAURI_DEV_HOST</code> και το Vite πρέπει να ακούει εκεί. Το template του <code>create-tauri-app</code> το έχει ήδη:</p>
+<pre><code class="hljs language-ts"><span class="hljs-comment">// vite.config.ts</span>
+<span class="hljs-keyword">const</span> host = process.<span class="hljs-property">env</span>.<span class="hljs-property">TAURI_DEV_HOST</span>;
+
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">default</span> <span class="hljs-title function_">defineConfig</span>(<span class="hljs-title function_">async</span> () =&gt; ({
+  <span class="hljs-attr">plugins</span>: [<span class="hljs-title function_">react</span>()],
+  <span class="hljs-attr">clearScreen</span>: <span class="hljs-literal">false</span>,
+  <span class="hljs-attr">server</span>: {
+    <span class="hljs-attr">port</span>: <span class="hljs-number">1420</span>,
+    <span class="hljs-attr">strictPort</span>: <span class="hljs-literal">true</span>,
+    <span class="hljs-attr">host</span>: host || <span class="hljs-literal">false</span>,
+    <span class="hljs-attr">hmr</span>: host ? { <span class="hljs-attr">protocol</span>: <span class="hljs-string">&quot;ws&quot;</span>, host, <span class="hljs-attr">port</span>: <span class="hljs-number">1421</span> } : <span class="hljs-literal">undefined</span>,
+    <span class="hljs-attr">watch</span>: { <span class="hljs-attr">ignored</span>: [<span class="hljs-string">&quot;**/src-tauri/**&quot;</span>] },
+  },
+}));
+</code></pre><p>⚠️ Ο dev server δεν έχει κρυπτογράφηση ούτε έλεγχο ταυτότητας. Δοκίμαζε σε δίκτυο που εμπιστεύεσαι (όχι Wi-Fi καφετέριας). Αν το Windows Firewall ρωτήσει για το Node, επίτρεψε <strong>μόνο</strong> «Private networks».</p>
+<h3>6. Emulator ή κινητό</h3>
+<ul>
+<li><strong>Emulator:</strong> Android Studio → <em>Device Manager</em> → <em>Create Device</em>, διάλεξε system image <strong>x86_64</strong> (το PC σου είναι x86_64, άρα τρέχει γρήγορα).</li>
+<li><strong>Κινητό:</strong> Ρυθμίσεις → Σχετικά με το τηλέφωνο → πάτα 7 φορές τον «Αριθμό έκδοσης» → <em>Developer options</em> → <strong>USB debugging</strong>. Σύνδεσε με καλώδιο και αποδέξου το μήνυμα στο κινητό.</li>
+</ul>
+<pre><code class="hljs language-powershell">&amp; <span class="hljs-string">&quot;<span class="hljs-variable">$env:ANDROID_HOME</span>\platform-tools\adb.exe&quot;</span> devices   <span class="hljs-comment"># πρέπει να δεις τη συσκευή ως &quot;device&quot;</span>
+</code></pre><p>💡 <strong>Debugging:</strong> άνοιξε <code>chrome://inspect</code> στον Chrome του PC. Βλέπεις το WebView της app σου με κανονικά DevTools (console, network). Τα logs της Rust βγαίνουν στο <em>Logcat</em> του Android Studio.</p>
+<p>⚠️ Αν δεις λάθος για <strong>symbolic link</strong> στα Windows, ενεργοποίησε το <em>Developer Mode</em> (Ρυθμίσεις → Σύστημα → Για προγραμματιστές). Το Tauri συνδέει το <code>.so</code> στο Gradle project με symlink.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Εγκατάστησε Android Studio και, από το SDK Manager, τα 5 κομμάτια της ενότητας 1.</li>
+<li>Όρισε <code>JAVA_HOME</code>, <code>ANDROID_HOME</code>, <code>NDK_HOME</code> με τις εντολές της ενότητας 2. Άνοιξε νέο τερματικό και έλεγξέ τες.</li>
+<li>Πρόσθεσε τα Android Rust targets.</li>
+<li>Στο <code>week09/day02/</code> τρέξε <code>npm create tauri-app@latest</code> και διάλεξε όνομα <code>exercise</code>, identifier <code>com.example.w09d02</code>, TypeScript, npm, React, TypeScript. Μετά <code>cd exercise</code> και <code>npm install</code>.</li>
+<li>Τρέξε <code>npm run tauri android init</code>. Άνοιξε τον φάκελο <code>src-tauri/gen/android/</code> και βρες το <code>app/build.gradle.kts</code>: πού εμφανίζεται το identifier σου;</li>
+<li>Φτιάξε emulator x86_64 στο Device Manager και τρέξε <code>npm run tauri android dev</code>.</li>
+<li>Άλλαξε ένα κείμενο στο <code>App.tsx</code> και δες το hot reload στον emulator. Άνοιξε <code>chrome://inspect</code> και γράψε <code>console.log(&quot;γεια από το κινητό&quot;)</code> στο console του WebView.</li>
+<li>Αν έχεις κινητό Android: ενεργοποίησε USB debugging, έλεγξε με <code>adb devices</code> και τρέξε ξανά το <code>dev</code> διαλέγοντας τη συσκευή.</li>
+<li><strong>Bonus:</strong> τρέξε <code>npm run tauri android build -- --apk</code> και βρες το APK μέσα στο <code>src-tauri/gen/android/app/build/outputs/</code>. Τι μέγεθος έχει;</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri android dev</code> μέσα στο <code>week09/day02/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 9 – Μέρα 2&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week09/day02/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week09/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week09/day03/index.html">Επόμενη →</a></footer>
+</body>
+</html>

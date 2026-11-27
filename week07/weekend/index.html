@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 7 – Σαββατοκύριακο: «Ταινίες» desktop app με Tauri + movies-core 🎬</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week07/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week07/quiz/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 7 – Σαββατοκύριακο: «Ταινίες» desktop app με Tauri + <code>movies-core</code> 🎬</h1>
+<p>Ενώνεις την εβδ. 5 με αυτή την εβδομάδα: το <code>movies-core</code> (SQLite + TMDB) γίνεται το backend ενός Tauri 2 app με React + TypeScript. Η Rust κάνει όλη τη δουλειά, το React μόνο δείχνει. Την ίδια app θα τη βγάλεις installer την εβδ. 8 και θα την τρέξεις σε Android την εβδ. 9.</p>
+<p><strong>Χρόνος:</strong> 1 ώρα.</p>
+<h2>Τι φτιάχνεις</h2>
+<ul>
+<li>Αναζήτηση ταινίας στο TMDB, με αφίσα, χρονιά και περίληψη.</li>
+<li>⭐ «Αγαπημένο» σε κάθε αποτέλεσμα και λίστα αγαπημένων με αφαίρεση.</li>
+<li>Η βάση SQLite στον φάκελο δεδομένων του app (<code>app_data_dir()</code>), όχι δίπλα στο <code>.exe</code>.</li>
+<li>Το TMDB key διαβάζεται από τη Rust στην εκκίνηση και <strong>δεν</strong> φτάνει ποτέ στο JS.</li>
+</ul>
+<pre><code class="hljs">projects/movies/
+├── Cargo.toml                 ← [workspace]: movies-core + movies-desktop/src-tauri
+├── .env                       ← TMDB_API_KEY=... (ΟΧΙ στο git, από την εβδ. 5)
+├── movies-core/               ← lib της εβδ. 5
+└── movies-desktop/            ← ΝΕΟ: Tauri app
+    ├── package.json, src/      ← React + TS
+    └── src-tauri/              ← crate movies-desktop, μέλος του workspace
+</code></pre><h2>Το «συμβόλαιο» με το <code>movies-core</code></h2>
+<p>Αυτά είναι όσα εκθέτει το <code>movies-core</code> της εβδ. 5 (απλοποιημένα, το <code>Result&lt;T&gt;</code> είναι <code>Result&lt;T, MoviesError&gt;</code>). Αν τα ονόματα στο δικό σου διαφέρουν, προσάρμοσε τις κλήσεις, όχι τη λογική.</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug, Clone, Serialize, Deserialize)]</span>   <span class="hljs-comment">// το Serialize/Deserialize ΧΡΕΙΑΖΕΤΑΙ για το Tauri</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">struct</span> <span class="hljs-title class_">Movie</span> { <span class="hljs-keyword">pub</span> id: <span class="hljs-type">i64</span>, <span class="hljs-keyword">pub</span> title: <span class="hljs-type">String</span>, <span class="hljs-keyword">pub</span> overview: <span class="hljs-type">String</span>,
+                   <span class="hljs-keyword">pub</span> release_date: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">String</span>&gt;, <span class="hljs-keyword">pub</span> poster_path: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">String</span>&gt;,
+                   <span class="hljs-keyword">pub</span> vote_average: <span class="hljs-type">f64</span> }
+
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">enum</span> <span class="hljs-title class_">MoviesError</span> { <span class="hljs-comment">/* thiserror */</span> }
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">MovieRepository</span> { <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">open</span>(path: <span class="hljs-keyword">impl</span> <span class="hljs-title class_">AsRef</span>&lt;Path&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-keyword">Self</span>, MoviesError&gt;;
+                       <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">add_favorite</span>(&amp;<span class="hljs-keyword">self</span>, m: &amp;Movie) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), MoviesError&gt;;
+                       <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">remove_favorite</span>(&amp;<span class="hljs-keyword">self</span>, id: <span class="hljs-type">i64</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">bool</span>, MoviesError&gt;; <span class="hljs-comment">// true αν υπήρχε</span>
+                       <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">list_favorites</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;Movie&gt;, MoviesError&gt;; }
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">TmdbClient</span> { <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">new</span>(api_key: <span class="hljs-keyword">impl</span> <span class="hljs-title class_">Into</span>&lt;<span class="hljs-type">String</span>&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span>;
+                  <span class="hljs-keyword">pub</span> <span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">search</span>(&amp;<span class="hljs-keyword">self</span>, query: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;Movie&gt;, MoviesError&gt;; }
+</code></pre><h2>Βήματα</h2>
+<h3>1. Δημιουργία και ένταξη στο workspace</h3>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> projects/movies
+npm create tauri<span class="hljs-literal">-app</span>@latest     <span class="hljs-comment"># name: movies-desktop, identifier: com<span class="hljs-doctag">.example</span>.movies, TS/JS, npm, React, TypeScript</span>
+</code></pre><p>Στο <code>projects/movies/Cargo.toml</code> πρόσθεσε το νέο crate:</p>
+<pre><code class="hljs language-toml"><span class="hljs-section">[workspace]</span>
+<span class="hljs-attr">resolver</span> = <span class="hljs-string">&quot;3&quot;</span>
+<span class="hljs-attr">members</span> = [<span class="hljs-string">&quot;movies-core&quot;</span>, <span class="hljs-string">&quot;movies-desktop/src-tauri&quot;</span>]
+</code></pre><p>Στο <code>movies-desktop/src-tauri/Cargo.toml</code> βάλε <code>edition = &quot;2024&quot;</code> (το template μπορεί να έχει παλιότερη). Κράτα το <code>[lib] name = &quot;movies_desktop_lib&quot;</code> που έφτιαξε το template.</p>
+<p>💡 Τώρα υπάρχει <strong>ένα</strong> <code>Cargo.lock</code> (στο <code>projects/movies/</code>) και τα builds πάνε στον κοινό <code>target/</code> του repo. Αν το template έφτιαξε <code>src-tauri/Cargo.lock</code>, σβήσ&#39; το. Τυχόν <code>[profile.*]</code> μπαίνουν μόνο στο <code>Cargo.toml</code> του workspace.</p>
+<h3>2. Dependencies</h3>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> movies<span class="hljs-literal">-desktop</span>/src<span class="hljs-literal">-tauri</span>
+cargo add movies<span class="hljs-literal">-core</span> <span class="hljs-literal">--path</span> ../../movies<span class="hljs-literal">-core</span>
+cargo add thiserror
+cargo add dotenvy
+<span class="hljs-built_in">cd</span> ..
+npm install
+</code></pre><h3>3. <code>src-tauri/src/error.rs</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug, thiserror::Error)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">enum</span> <span class="hljs-title class_">Error</span> {
+    <span class="hljs-meta">#[error(transparent)]</span>
+    <span class="hljs-title function_ invoke__">Core</span>(<span class="hljs-meta">#[from]</span> movies_core::MoviesError),
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;Εσωτερικό σφάλμα: η βάση δεν είναι διαθέσιμη&quot;</span>)]</span>
+    LockPoisoned,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">serde</span>::Serialize <span class="hljs-keyword">for</span> <span class="hljs-title class_">Error</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">serialize</span>&lt;S&gt;(&amp;<span class="hljs-keyword">self</span>, serializer: S) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;S::<span class="hljs-literal">Ok</span>, S::Error&gt;
+    <span class="hljs-keyword">where</span>
+        S: serde::Serializer,
+    {
+        serializer.<span class="hljs-title function_ invoke__">serialize_str</span>(&amp;<span class="hljs-keyword">self</span>.<span class="hljs-title function_ invoke__">to_string</span>())
+    }
+}
+</code></pre><h3>4. <code>src-tauri/src/lib.rs</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">mod</span> error;
+
+<span class="hljs-keyword">use</span> std::sync::Mutex;
+
+<span class="hljs-keyword">use</span> movies_core::{Movie, MovieRepository, TmdbClient};
+<span class="hljs-keyword">use</span> tauri::{Manager, State};
+
+<span class="hljs-keyword">use</span> error::Error;
+
+<span class="hljs-keyword">type</span> <span class="hljs-title class_">Repo</span> = Mutex&lt;MovieRepository&gt;;
+
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">search_movies</span>(query: <span class="hljs-type">String</span>, tmdb: State&lt;<span class="hljs-symbol">&#x27;_</span>, TmdbClient&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;Movie&gt;, Error&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">query</span> = query.<span class="hljs-title function_ invoke__">trim</span>();
+    <span class="hljs-keyword">if</span> query.<span class="hljs-title function_ invoke__">is_empty</span>() {
+        <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Ok</span>(<span class="hljs-type">Vec</span>::<span class="hljs-title function_ invoke__">new</span>());
+    }
+    <span class="hljs-title function_ invoke__">Ok</span>(tmdb.<span class="hljs-title function_ invoke__">search</span>(query).<span class="hljs-keyword">await</span>?)
+}
+
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">add_favorite</span>(movie: Movie, repo: State&lt;<span class="hljs-symbol">&#x27;_</span>, Repo&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), Error&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">repo</span> = repo.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">map_err</span>(|_| Error::LockPoisoned)?;
+    <span class="hljs-title function_ invoke__">Ok</span>(repo.<span class="hljs-title function_ invoke__">add_favorite</span>(&amp;movie)?)
+}
+
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">remove_favorite</span>(movie_id: <span class="hljs-type">i64</span>, repo: State&lt;<span class="hljs-symbol">&#x27;_</span>, Repo&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), Error&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">repo</span> = repo.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">map_err</span>(|_| Error::LockPoisoned)?;
+    repo.<span class="hljs-title function_ invoke__">remove_favorite</span>(movie_id)?; <span class="hljs-comment">// επιστρέφει bool (αν υπήρχε)· εδώ δεν μας νοιάζει</span>
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">list_favorites</span>(repo: State&lt;<span class="hljs-symbol">&#x27;_</span>, Repo&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;Movie&gt;, Error&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">repo</span> = repo.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">map_err</span>(|_| Error::LockPoisoned)?;
+    <span class="hljs-title function_ invoke__">Ok</span>(repo.<span class="hljs-title function_ invoke__">list_favorites</span>()?)
+}
+
+<span class="hljs-meta">#[cfg_attr(mobile, tauri::mobile_entry_point)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">run</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">_</span> = dotenvy::<span class="hljs-title function_ invoke__">dotenv</span>(); <span class="hljs-comment">// ψάχνει .env εδώ και στους γονικούς φακέλους (projects/movies/.env)</span>
+
+    tauri::Builder::<span class="hljs-title function_ invoke__">default</span>()
+        .<span class="hljs-title function_ invoke__">plugin</span>(tauri_plugin_opener::<span class="hljs-title function_ invoke__">init</span>())
+        .<span class="hljs-title function_ invoke__">setup</span>(|app| {
+            <span class="hljs-keyword">let</span> <span class="hljs-variable">data_dir</span> = app.<span class="hljs-title function_ invoke__">path</span>().<span class="hljs-title function_ invoke__">app_data_dir</span>()?;
+            std::fs::<span class="hljs-title function_ invoke__">create_dir_all</span>(&amp;data_dir)?;
+            <span class="hljs-keyword">let</span> <span class="hljs-variable">repo</span> = MovieRepository::<span class="hljs-title function_ invoke__">open</span>(&amp;data_dir.<span class="hljs-title function_ invoke__">join</span>(<span class="hljs-string">&quot;movies.db&quot;</span>))?;
+            app.manage::&lt;Repo&gt;(Mutex::<span class="hljs-title function_ invoke__">new</span>(repo));
+
+            <span class="hljs-keyword">let</span> <span class="hljs-variable">api_key</span> = std::env::<span class="hljs-title function_ invoke__">var</span>(<span class="hljs-string">&quot;TMDB_API_KEY&quot;</span>)
+                .<span class="hljs-title function_ invoke__">map_err</span>(|_| <span class="hljs-string">&quot;Λείπει η μεταβλητή περιβάλλοντος TMDB_API_KEY&quot;</span>)?;
+            app.<span class="hljs-title function_ invoke__">manage</span>(TmdbClient::<span class="hljs-title function_ invoke__">new</span>(api_key));
+            <span class="hljs-title function_ invoke__">Ok</span>(())
+        })
+        .<span class="hljs-title function_ invoke__">invoke_handler</span>(tauri::generate_handler![
+            search_movies,
+            add_favorite,
+            remove_favorite,
+            list_favorites
+        ])
+        .<span class="hljs-title function_ invoke__">run</span>(tauri::generate_context!())
+        .<span class="hljs-title function_ invoke__">expect</span>(<span class="hljs-string">&quot;error while running tauri application&quot;</span>);
+}
+</code></pre><ul>
+<li>Το <code>TmdbClient</code> (ένα <code>reqwest::Client</code> από μέσα) μπαίνει στο state <strong>χωρίς</strong> <code>Mutex</code>: είναι ήδη <code>Sync</code> και φτηνό στη χρήση.</li>
+<li>Το repository θέλει <code>Mutex</code>, γιατί η <code>rusqlite::Connection</code> δεν είναι <code>Sync</code>.</li>
+<li>Το <code>search_movies</code> είναι <code>async</code> και επιστρέφει <code>Result</code>, άρα επιτρέπεται το <code>State&lt;&#39;_, _&gt;</code>.</li>
+</ul>
+<h3>5. Frontend: <code>src/api.ts</code> και <code>src/App.tsx</code></h3>
+<pre><code class="hljs language-ts"><span class="hljs-comment">// src/api.ts</span>
+<span class="hljs-keyword">import</span> { invoke } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/api/core&quot;</span>;
+
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">type</span> <span class="hljs-title class_">Movie</span> = {
+  <span class="hljs-attr">id</span>: <span class="hljs-built_in">number</span>; <span class="hljs-attr">title</span>: <span class="hljs-built_in">string</span>; <span class="hljs-attr">overview</span>: <span class="hljs-built_in">string</span>;
+  <span class="hljs-attr">release_date</span>: <span class="hljs-built_in">string</span> | <span class="hljs-literal">null</span>; <span class="hljs-attr">poster_path</span>: <span class="hljs-built_in">string</span> | <span class="hljs-literal">null</span>;   <span class="hljs-comment">// ίδια ονόματα με το struct της Rust</span>
+};
+
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">const</span> <span class="hljs-title function_">searchMovies</span> = (<span class="hljs-params"><span class="hljs-attr">query</span>: <span class="hljs-built_in">string</span></span>) =&gt; invoke&lt;<span class="hljs-title class_">Movie</span>[]&gt;(<span class="hljs-string">&quot;search_movies&quot;</span>, { query });
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">const</span> <span class="hljs-title function_">addFavorite</span> = (<span class="hljs-params"><span class="hljs-attr">movie</span>: <span class="hljs-title class_">Movie</span></span>) =&gt; invoke&lt;<span class="hljs-built_in">void</span>&gt;(<span class="hljs-string">&quot;add_favorite&quot;</span>, { movie });
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">const</span> <span class="hljs-title function_">removeFavorite</span> = (<span class="hljs-params"><span class="hljs-attr">movieId</span>: <span class="hljs-built_in">number</span></span>) =&gt; invoke&lt;<span class="hljs-built_in">void</span>&gt;(<span class="hljs-string">&quot;remove_favorite&quot;</span>, { movieId });
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">const</span> <span class="hljs-title function_">listFavorites</span> = (<span class="hljs-params"></span>) =&gt; invoke&lt;<span class="hljs-title class_">Movie</span>[]&gt;(<span class="hljs-string">&quot;list_favorites&quot;</span>);
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">const</span> <span class="hljs-title function_">posterUrl</span> = (<span class="hljs-params"><span class="hljs-attr">m</span>: <span class="hljs-title class_">Movie</span></span>) =&gt; m.<span class="hljs-property">poster_path</span> ? <span class="hljs-string">`https://image.tmdb.org/t/p/w200<span class="hljs-subst">${m.poster_path}</span>`</span> : <span class="hljs-literal">null</span>;
+</code></pre><p>Στο <code>App.tsx</code>: ένα input με debounce ~400ms που καλεί <code>searchMovies</code>, λίστα αποτελεσμάτων με ⭐, και δεύτερη στήλη «Αγαπημένα» που φορτώνει με <code>listFavorites()</code> στο mount και μετά από κάθε προσθήκη/αφαίρεση. Τα errors (<code>catch (e)</code>) σε banner.</p>
+<p>💡 Το <code>movieId</code> στο <code>removeFavorite</code>: camelCase στο JS, <code>movie_id</code> στη Rust (Μέρα 2). Τα <strong>πεδία</strong> του <code>Movie</code> όμως μένουν snake_case, γιατί αυτά τα ορίζει το <code>serde</code> του struct.</p>
+<h3>6. Ασφάλεια</h3>
+<ul>
+<li><code>capabilities/default.json</code>: μόνο <code>core:default</code> (και <code>opener:default</code> αν το κρατάς). Τα δικά σου commands δεν χρειάζονται permission.</li>
+<li>CSP στο <code>tauri.conf.json</code>, με <code>img-src</code> που επιτρέπει το <code>https://image.tmdb.org</code>.</li>
+<li>Έλεγξε ότι το <code>.env</code> είναι στο <code>.gitignore</code> και ότι <strong>κανένα</strong> αρχείο του <code>src/</code> δεν αναφέρει <code>TMDB</code>.</li>
+</ul>
+<h3>7. Τρέξιμο</h3>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> projects/movies/movies<span class="hljs-literal">-desktop</span>
+npm run tauri dev
+</code></pre><p>Η βάση θα βρίσκεται στο <code>%APPDATA%\com.example.movies\movies.db</code>. Άνοιξέ τη με το <code>sqlite3</code> ή το DB Browser for SQLite για να δεις τα αγαπημένα.</p>
+<h2>Κριτήρια επιτυχίας</h2>
+<ul>
+<li><input disabled="" type="checkbox"> <code>cargo build</code> στο <code>projects/movies/</code> χτίζει <strong>και</strong> το <code>movies-core</code> <strong>και</strong> το <code>movies-desktop</code></li>
+<li><input disabled="" type="checkbox"> Η αναζήτηση φέρνει αποτελέσματα με αφίσες</li>
+<li><input disabled="" type="checkbox"> ⭐ προσθέτει στα αγαπημένα, ✕ αφαιρεί, και η λίστα μένει μετά από επανεκκίνηση</li>
+<li><input disabled="" type="checkbox"> Το <code>movies.db</code> είναι στο <code>app_data_dir()</code>, όχι στον φάκελο του project</li>
+<li><input disabled="" type="checkbox"> Χωρίς <code>TMDB_API_KEY</code> το app δεν ξεκινά και λέει καθαρά τι λείπει</li>
+<li><input disabled="" type="checkbox"> Κανένα secret στο frontend ή στο git (<code>git grep TMDB_API_KEY</code> δείχνει μόνο Rust και docs)</li>
+<li><input disabled="" type="checkbox"> CSP ενεργή, χωρίς errors στην console</li>
+<li><input disabled="" type="checkbox"> Τα errors της Rust εμφανίζονται ως ελληνικά μηνύματα στο UI</li>
+</ul>
+<h2>Bonus</h2>
+<ul>
+<li>Event <code>favorites-changed</code> από τη Rust (<code>app.emit</code>) αντί για ξαναφόρτωμα της λίστας από το React.</li>
+<li>Σελιδοποίηση αποτελεσμάτων (αν το <code>movies-core</code> υποστηρίζει <code>page</code>).</li>
+<li>Αποθήκευση του τελευταίου query στο <code>store</code> plugin, ώστε να εμφανίζεται στο επόμενο άνοιγμα.</li>
+</ul>
+<h2>Κλείσιμο της εβδομάδας</h2>
+<p>Τσέκαρε το Σ/Κ (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 7 – Σ/Κ&quot;</code>, <code>git push</code>. Μετά λύσε το κουίζ της εβδομάδας για να δεις αν «κάθισαν» τα commands, το state και τα permissions.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week07/weekend/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week07/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week07/quiz/index.html">Επόμενη →</a></footer>
+</body>
+</html>

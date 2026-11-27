@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 4 – Σαββατοκύριακο: Tests, clippy και CI (GitHub Actions) στο Task tracker 🛡️</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week04/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/quiz/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 4 – Σαββατοκύριακο: Tests, clippy και CI (GitHub Actions) στο Task tracker 🛡️</h1>
+<p>Το Task tracker της προηγούμενης εβδομάδας δουλεύει, αλλά όλα είναι στο <code>main.rs</code>, τα λάθη είναι <code>String</code>, και δεν έχει ούτε ένα test. Σήμερα το κάνεις <strong>επαγγελματικό</strong>: βιβλιοθήκη + εκτελέσιμο, error enum με <code>thiserror</code>, <code>anyhow</code> στο <code>main</code>, unit και integration tests, και ένα GitHub Actions workflow που τα ελέγχει σε κάθε push.</p>
+<p><strong>Χρόνος:</strong> 1 ώρα.</p>
+<h2>Τι φτιάχνεις</h2>
+<pre><code class="hljs">projects/task-tracker/
+├── Cargo.toml
+├── src/
+│   ├── lib.rs        ← Task, TaskList, JsonStore, TaskError (thiserror): ΟΛΗ η λογική
+│   └── main.rs       ← μόνο clap + anyhow: διαβάζει ορίσματα, καλεί τη βιβλιοθήκη, τυπώνει
+└── tests/
+    └── store.rs      ← integration tests με προσωρινό φάκελο
+.github/workflows/task-tracker.yml   ← στη ΡΙΖΑ του repo
+</code></pre><p>Ένα package με <code>lib.rs</code> <strong>και</strong> <code>main.rs</code> έχει δύο crates με το ίδιο όνομα: το <code>main.rs</code> χρησιμοποιεί τη βιβλιοθήκη ως <code>task_tracker::...</code> (με <code>_</code>), όπως θα τη χρησιμοποιούσε οποιοσδήποτε άλλος.</p>
+<p>💡 Στην εβδ. 6 το project θα γίνει cargo <strong>workspace</strong> με τρία crates, <code>core</code>, <code>cli</code> και <code>gui</code>: το σημερινό <code>lib.rs</code> θα γίνει το <code>core</code>, το <code>main.rs</code> το <code>cli</code>, και το GUI με egui θα χρησιμοποιεί τον ίδιο πυρήνα. Όσο πιο καθαρά τα χωρίσεις σήμερα, τόσο πιο εύκολη θα είναι η μεταφορά.</p>
+<h2>Βήματα</h2>
+<h3>1. Dependencies</h3>
+<p>Μέσα στο <code>projects/task-tracker</code>:</p>
+<pre><code class="hljs language-powershell">cargo add thiserror anyhow
+cargo add <span class="hljs-literal">--dev</span> tempfile
+</code></pre><p>Το <code>tempfile</code> είναι <strong>dev-dependency</strong>: χρησιμοποιείται μόνο στα tests και δεν μπαίνει στο τελικό εκτελέσιμο.</p>
+<h3>2. <code>src/lib.rs</code>: μοντέλο, λάθη, λογική</h3>
+<pre><code class="hljs language-rust"><span class="hljs-comment">//! Ο πυρήνας του Task tracker: εργασίες, λίστα και αποθήκευση σε JSON.</span>
+
+<span class="hljs-keyword">use</span> std::fs;
+<span class="hljs-keyword">use</span> std::path::PathBuf;
+
+<span class="hljs-keyword">use</span> serde::{Deserialize, Serialize};
+<span class="hljs-keyword">use</span> thiserror::Error;
+
+<span class="hljs-comment">/// Μια εργασία.</span>
+<span class="hljs-meta">#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">struct</span> <span class="hljs-title class_">Task</span> {
+    <span class="hljs-keyword">pub</span> id: <span class="hljs-type">u32</span>,
+    <span class="hljs-keyword">pub</span> title: <span class="hljs-type">String</span>,
+    <span class="hljs-keyword">pub</span> done: <span class="hljs-type">bool</span>,
+}
+
+<span class="hljs-comment">/// Όλα τα λάθη της βιβλιοθήκης.</span>
+<span class="hljs-meta">#[derive(Debug, Error)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">enum</span> <span class="hljs-title class_">TaskError</span> {
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;δεν υπάρχει εργασία #{0}&quot;</span>)]</span>
+    <span class="hljs-title function_ invoke__">NotFound</span>(<span class="hljs-type">u32</span>),
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;ο τίτλος δεν μπορεί να είναι κενός&quot;</span>)]</span>
+    EmptyTitle,
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;σφάλμα ανάγνωσης/εγγραφής αρχείου&quot;</span>)]</span>
+    <span class="hljs-title function_ invoke__">Io</span>(<span class="hljs-meta">#[from]</span> std::io::Error),
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;το αρχείο εργασιών δεν είναι έγκυρο JSON&quot;</span>)]</span>
+    <span class="hljs-title function_ invoke__">Json</span>(<span class="hljs-meta">#[from]</span> serde_json::Error),
+}
+
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">type</span> <span class="hljs-title class_">Result</span>&lt;T&gt; = std::result::<span class="hljs-type">Result</span>&lt;T, TaskError&gt;;
+
+<span class="hljs-comment">/// Η λίστα εργασιών, χωρίς καμία γνώση για αρχεία.</span>
+<span class="hljs-meta">#[derive(Debug, Default)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">struct</span> <span class="hljs-title class_">TaskList</span> {
+    tasks: <span class="hljs-type">Vec</span>&lt;Task&gt;,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">TaskList</span> {
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">new</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span> {
+        <span class="hljs-keyword">Self</span>::<span class="hljs-title function_ invoke__">default</span>()
+    }
+
+    <span class="hljs-comment">/// Προσθέτει εργασία και επιστρέφει το id της.</span>
+    <span class="hljs-comment">///</span>
+    <span class="hljs-comment">/// ```</span>
+    <span class="hljs-comment">/// let mut list = task_tracker::TaskList::new();</span>
+    <span class="hljs-comment">/// assert_eq!(list.add(&quot;Γάλα&quot;).unwrap(), 1);</span>
+    <span class="hljs-comment">/// assert_eq!(list.add(&quot;Ψωμί&quot;).unwrap(), 2);</span>
+    <span class="hljs-comment">/// ```</span>
+    <span class="hljs-comment">///</span>
+    <span class="hljs-comment">/// # Errors</span>
+    <span class="hljs-comment">/// [`TaskError::EmptyTitle`] αν ο τίτλος είναι κενός.</span>
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">add</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, title: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">u32</span>&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">title</span> = title.<span class="hljs-title function_ invoke__">trim</span>();
+        <span class="hljs-keyword">if</span> title.<span class="hljs-title function_ invoke__">is_empty</span>() {
+            <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Err</span>(TaskError::EmptyTitle);
+        }
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">id</span> = <span class="hljs-keyword">self</span>.tasks.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">map</span>(|t| t.id).<span class="hljs-title function_ invoke__">max</span>().<span class="hljs-title function_ invoke__">unwrap_or</span>(<span class="hljs-number">0</span>) + <span class="hljs-number">1</span>;
+        <span class="hljs-keyword">self</span>.tasks.<span class="hljs-title function_ invoke__">push</span>(Task {
+            id,
+            title: title.<span class="hljs-title function_ invoke__">to_string</span>(),
+            done: <span class="hljs-literal">false</span>,
+        });
+        <span class="hljs-title function_ invoke__">Ok</span>(id)
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">complete</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, id: <span class="hljs-type">u32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;()&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">task</span> = <span class="hljs-keyword">self</span>
+            .tasks
+            .<span class="hljs-title function_ invoke__">iter_mut</span>()
+            .<span class="hljs-title function_ invoke__">find</span>(|t| t.id == id)
+            .<span class="hljs-title function_ invoke__">ok_or</span>(TaskError::<span class="hljs-title function_ invoke__">NotFound</span>(id))?;
+        task.done = <span class="hljs-literal">true</span>;
+        <span class="hljs-title function_ invoke__">Ok</span>(())
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">remove</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, id: <span class="hljs-type">u32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;Task&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">pos</span> = <span class="hljs-keyword">self</span>
+            .tasks
+            .<span class="hljs-title function_ invoke__">iter</span>()
+            .<span class="hljs-title function_ invoke__">position</span>(|t| t.id == id)
+            .<span class="hljs-title function_ invoke__">ok_or</span>(TaskError::<span class="hljs-title function_ invoke__">NotFound</span>(id))?;
+        <span class="hljs-title function_ invoke__">Ok</span>(<span class="hljs-keyword">self</span>.tasks.<span class="hljs-title function_ invoke__">remove</span>(pos))
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">iter</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">impl</span> <span class="hljs-title class_">Iterator</span>&lt;Item = &amp;Task&gt; {
+        <span class="hljs-keyword">self</span>.tasks.<span class="hljs-title function_ invoke__">iter</span>()
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">pending</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">impl</span> <span class="hljs-title class_">Iterator</span>&lt;Item = &amp;Task&gt; {
+        <span class="hljs-keyword">self</span>.tasks.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">filter</span>(|t| !t.done)
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">is_empty</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">bool</span> {
+        <span class="hljs-keyword">self</span>.tasks.<span class="hljs-title function_ invoke__">is_empty</span>()
+    }
+}
+
+<span class="hljs-comment">/// Φορτώνει και αποθηκεύει μια [`TaskList`] σε αρχείο JSON.</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">struct</span> <span class="hljs-title class_">JsonStore</span> {
+    path: PathBuf,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">JsonStore</span> {
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">new</span>(path: <span class="hljs-keyword">impl</span> <span class="hljs-title class_">Into</span>&lt;PathBuf&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span> {
+        <span class="hljs-keyword">Self</span> { path: path.<span class="hljs-title function_ invoke__">into</span>() }
+    }
+
+    <span class="hljs-comment">/// Αν το αρχείο δεν υπάρχει, επιστρέφει άδεια λίστα.</span>
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">load</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;TaskList&gt; {
+        <span class="hljs-keyword">if</span> !<span class="hljs-keyword">self</span>.path.<span class="hljs-title function_ invoke__">exists</span>() {
+            <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Ok</span>(TaskList::<span class="hljs-title function_ invoke__">new</span>());
+        }
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">text</span> = fs::<span class="hljs-title function_ invoke__">read_to_string</span>(&amp;<span class="hljs-keyword">self</span>.path)?;
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">tasks</span>: <span class="hljs-type">Vec</span>&lt;Task&gt; = serde_json::<span class="hljs-title function_ invoke__">from_str</span>(&amp;text)?;
+        <span class="hljs-title function_ invoke__">Ok</span>(TaskList { tasks })
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">save</span>(&amp;<span class="hljs-keyword">self</span>, list: &amp;TaskList) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;()&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">json</span> = serde_json::<span class="hljs-title function_ invoke__">to_string_pretty</span>(&amp;list.tasks)?;
+        fs::<span class="hljs-title function_ invoke__">write</span>(&amp;<span class="hljs-keyword">self</span>.path, json)?;
+        <span class="hljs-title function_ invoke__">Ok</span>(())
+    }
+}
+</code></pre><p>Πρόσεξε τι κέρδισες σε σχέση με την προηγούμενη εβδομάδα:</p>
+<ul>
+<li>Το <code>TaskList</code> δεν ξέρει τίποτα για αρχεία ή για τερματικό. Τεστάρεται χωρίς δίσκο και θα το ξαναχρησιμοποιήσεις στο GUI.</li>
+<li>Το <code>?</code> μετατρέπει <code>io::Error</code> και <code>serde_json::Error</code> σε <code>TaskError</code> χάρη στο <code>#[from]</code>.</li>
+<li>Το <code>next_id</code> με το <code>for</code> έγινε μία γραμμή με iterators (Μέρα 2).</li>
+</ul>
+<h3>3. Unit tests στο τέλος του <code>lib.rs</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[cfg(test)]</span>
+<span class="hljs-keyword">mod</span> tests {
+    <span class="hljs-keyword">use</span> super::*;
+
+    <span class="hljs-meta">#[test]</span>
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">add_gives_increasing_ids</span>() {
+        <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">list</span> = TaskList::<span class="hljs-title function_ invoke__">new</span>();
+        <span class="hljs-built_in">assert_eq!</span>(list.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-string">&quot;α&quot;</span>).<span class="hljs-title function_ invoke__">unwrap</span>(), <span class="hljs-number">1</span>);
+        <span class="hljs-built_in">assert_eq!</span>(list.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-string">&quot;β&quot;</span>).<span class="hljs-title function_ invoke__">unwrap</span>(), <span class="hljs-number">2</span>);
+    }
+
+    <span class="hljs-meta">#[test]</span>
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">empty_title_is_rejected</span>() {
+        <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">list</span> = TaskList::<span class="hljs-title function_ invoke__">new</span>();
+        <span class="hljs-built_in">assert!</span>(matches!(list.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-string">&quot;   &quot;</span>), <span class="hljs-title function_ invoke__">Err</span>(TaskError::EmptyTitle)));
+        <span class="hljs-built_in">assert!</span>(list.<span class="hljs-title function_ invoke__">is_empty</span>());
+    }
+
+    <span class="hljs-meta">#[test]</span>
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">complete_unknown_id_is_not_found</span>() {
+        <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">list</span> = TaskList::<span class="hljs-title function_ invoke__">new</span>();
+        <span class="hljs-built_in">assert!</span>(matches!(list.<span class="hljs-title function_ invoke__">complete</span>(<span class="hljs-number">42</span>), <span class="hljs-title function_ invoke__">Err</span>(TaskError::<span class="hljs-title function_ invoke__">NotFound</span>(<span class="hljs-number">42</span>))));
+    }
+
+    <span class="hljs-meta">#[test]</span>
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">removing_from_the_middle_does_not_reuse_ids</span>() {
+        <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">list</span> = TaskList::<span class="hljs-title function_ invoke__">new</span>();
+        list.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-string">&quot;α&quot;</span>).<span class="hljs-title function_ invoke__">unwrap</span>();
+        list.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-string">&quot;β&quot;</span>).<span class="hljs-title function_ invoke__">unwrap</span>();
+        list.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-string">&quot;γ&quot;</span>).<span class="hljs-title function_ invoke__">unwrap</span>();
+        list.<span class="hljs-title function_ invoke__">remove</span>(<span class="hljs-number">2</span>).<span class="hljs-title function_ invoke__">unwrap</span>();
+        <span class="hljs-built_in">assert_eq!</span>(list.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-string">&quot;δ&quot;</span>).<span class="hljs-title function_ invoke__">unwrap</span>(), <span class="hljs-number">4</span>);
+    }
+
+    <span class="hljs-meta">#[test]</span>
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">pending_skips_done_tasks</span>() {
+        <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">list</span> = TaskList::<span class="hljs-title function_ invoke__">new</span>();
+        list.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-string">&quot;α&quot;</span>).<span class="hljs-title function_ invoke__">unwrap</span>();
+        list.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-string">&quot;β&quot;</span>).<span class="hljs-title function_ invoke__">unwrap</span>();
+        list.<span class="hljs-title function_ invoke__">complete</span>(<span class="hljs-number">1</span>).<span class="hljs-title function_ invoke__">unwrap</span>();
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">ids</span>: <span class="hljs-type">Vec</span>&lt;<span class="hljs-type">u32</span>&gt; = list.<span class="hljs-title function_ invoke__">pending</span>().<span class="hljs-title function_ invoke__">map</span>(|t| t.id).<span class="hljs-title function_ invoke__">collect</span>();
+        <span class="hljs-built_in">assert_eq!</span>(ids, [<span class="hljs-number">2</span>]);
+    }
+}
+</code></pre><p>Το <code>TaskError</code> δεν έχει <code>PartialEq</code> (το <code>io::Error</code> δεν συγκρίνεται), γι&#39; αυτό ελέγχουμε τη variant με <code>matches!</code>.</p>
+<h3>4. <code>tests/store.rs</code>: integration tests με προσωρινό φάκελο</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::fs;
+
+<span class="hljs-keyword">use</span> task_tracker::{JsonStore, TaskError, TaskList};
+
+<span class="hljs-meta">#[test]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">save_then_load_returns_the_same_tasks</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">dir</span> = tempfile::<span class="hljs-title function_ invoke__">tempdir</span>().<span class="hljs-title function_ invoke__">unwrap</span>();
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">store</span> = JsonStore::<span class="hljs-title function_ invoke__">new</span>(dir.<span class="hljs-title function_ invoke__">path</span>().<span class="hljs-title function_ invoke__">join</span>(<span class="hljs-string">&quot;tasks.json&quot;</span>));
+
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">list</span> = TaskList::<span class="hljs-title function_ invoke__">new</span>();
+    list.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-string">&quot;Γάλα&quot;</span>).<span class="hljs-title function_ invoke__">unwrap</span>();
+    list.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-string">&quot;Ψωμί&quot;</span>).<span class="hljs-title function_ invoke__">unwrap</span>();
+    list.<span class="hljs-title function_ invoke__">complete</span>(<span class="hljs-number">1</span>).<span class="hljs-title function_ invoke__">unwrap</span>();
+    store.<span class="hljs-title function_ invoke__">save</span>(&amp;list).<span class="hljs-title function_ invoke__">unwrap</span>();
+
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">loaded</span> = store.<span class="hljs-title function_ invoke__">load</span>().<span class="hljs-title function_ invoke__">unwrap</span>();
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">titles</span>: <span class="hljs-type">Vec</span>&lt;&amp;<span class="hljs-type">str</span>&gt; = loaded.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">map</span>(|t| t.title.<span class="hljs-title function_ invoke__">as_str</span>()).<span class="hljs-title function_ invoke__">collect</span>();
+    <span class="hljs-built_in">assert_eq!</span>(titles, [<span class="hljs-string">&quot;Γάλα&quot;</span>, <span class="hljs-string">&quot;Ψωμί&quot;</span>]);
+    <span class="hljs-built_in">assert_eq!</span>(loaded.<span class="hljs-title function_ invoke__">pending</span>().<span class="hljs-title function_ invoke__">count</span>(), <span class="hljs-number">1</span>);
+}
+
+<span class="hljs-meta">#[test]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">missing_file_gives_empty_list</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">dir</span> = tempfile::<span class="hljs-title function_ invoke__">tempdir</span>().<span class="hljs-title function_ invoke__">unwrap</span>();
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">store</span> = JsonStore::<span class="hljs-title function_ invoke__">new</span>(dir.<span class="hljs-title function_ invoke__">path</span>().<span class="hljs-title function_ invoke__">join</span>(<span class="hljs-string">&quot;δεν-υπάρχει.json&quot;</span>));
+    <span class="hljs-built_in">assert!</span>(store.<span class="hljs-title function_ invoke__">load</span>().<span class="hljs-title function_ invoke__">unwrap</span>().<span class="hljs-title function_ invoke__">is_empty</span>());
+}
+
+<span class="hljs-meta">#[test]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">corrupt_file_is_a_json_error</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">dir</span> = tempfile::<span class="hljs-title function_ invoke__">tempdir</span>().<span class="hljs-title function_ invoke__">unwrap</span>();
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">path</span> = dir.<span class="hljs-title function_ invoke__">path</span>().<span class="hljs-title function_ invoke__">join</span>(<span class="hljs-string">&quot;tasks.json&quot;</span>);
+    fs::<span class="hljs-title function_ invoke__">write</span>(&amp;path, <span class="hljs-string">&quot;αυτό δεν είναι json&quot;</span>).<span class="hljs-title function_ invoke__">unwrap</span>();
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">store</span> = JsonStore::<span class="hljs-title function_ invoke__">new</span>(path);
+    <span class="hljs-built_in">assert!</span>(matches!(store.<span class="hljs-title function_ invoke__">load</span>(), <span class="hljs-title function_ invoke__">Err</span>(TaskError::<span class="hljs-title function_ invoke__">Json</span>(_))));
+}
+</code></pre><p>Το <code>tempfile::tempdir()</code> φτιάχνει μοναδικό φάκελο στο temp του συστήματος και τον <strong>σβήνει</strong> όταν το <code>dir</code> βγει από το scope (με <code>Drop</code>, Μέρα 3). Κάθε test έχει τον δικό του φάκελο, άρα τρέχουν παράλληλα χωρίς να συγκρούονται, και δεν αγγίζουν ποτέ το πραγματικό σου <code>tasks.json</code>.</p>
+<h3>5. <code>src/main.rs</code>: μόνο CLI, με <code>anyhow</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::path::PathBuf;
+
+<span class="hljs-keyword">use</span> anyhow::{Context, <span class="hljs-type">Result</span>};
+<span class="hljs-keyword">use</span> clap::{Parser, Subcommand};
+<span class="hljs-keyword">use</span> task_tracker::JsonStore;
+
+<span class="hljs-meta">#[derive(Parser)]</span>
+<span class="hljs-meta">#[command(version, about = <span class="hljs-string">&quot;Απλός διαχειριστής εργασιών&quot;</span>)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Cli</span> {
+    <span class="hljs-comment">/// Το αρχείο των εργασιών</span>
+    <span class="hljs-meta">#[arg(short, long, default_value = <span class="hljs-string">&quot;tasks.json&quot;</span>, global = true)]</span>
+    file: PathBuf,
+
+    <span class="hljs-meta">#[command(subcommand)]</span>
+    command: Commands,
+}
+
+<span class="hljs-meta">#[derive(Subcommand)]</span>
+<span class="hljs-keyword">enum</span> <span class="hljs-title class_">Commands</span> {
+    <span class="hljs-comment">/// Προσθέτει νέα εργασία</span>
+    Add { title: <span class="hljs-type">String</span> },
+    <span class="hljs-comment">/// Δείχνει τις εργασίες</span>
+    List {
+        <span class="hljs-comment">/// Μόνο όσες δεν έχουν ολοκληρωθεί</span>
+        <span class="hljs-meta">#[arg(short, long)]</span>
+        pending: <span class="hljs-type">bool</span>,
+    },
+    <span class="hljs-comment">/// Σημειώνει μια εργασία ως ολοκληρωμένη</span>
+    Done { id: <span class="hljs-type">u32</span> },
+    <span class="hljs-comment">/// Διαγράφει μια εργασία</span>
+    Remove { id: <span class="hljs-type">u32</span> },
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;()&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">cli</span> = Cli::<span class="hljs-title function_ invoke__">parse</span>();
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">store</span> = JsonStore::<span class="hljs-title function_ invoke__">new</span>(cli.file.<span class="hljs-title function_ invoke__">clone</span>());
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">list</span> = store
+        .<span class="hljs-title function_ invoke__">load</span>()
+        .<span class="hljs-title function_ invoke__">with_context</span>(|| <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;δεν φορτώθηκε το {}&quot;</span>, cli.file.<span class="hljs-title function_ invoke__">display</span>()))?;
+
+    <span class="hljs-keyword">match</span> cli.command {
+        Commands::Add { title } =&gt; {
+            <span class="hljs-keyword">let</span> <span class="hljs-variable">id</span> = list.<span class="hljs-title function_ invoke__">add</span>(&amp;title)?;
+            store.<span class="hljs-title function_ invoke__">save</span>(&amp;list)?;
+            <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Προστέθηκε η εργασία #{id}&quot;</span>);
+        }
+        Commands::List { pending } =&gt; {
+            <span class="hljs-keyword">if</span> list.<span class="hljs-title function_ invoke__">is_empty</span>() {
+                <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Καμία εργασία.&quot;</span>);
+            }
+            <span class="hljs-keyword">for</span> <span class="hljs-variable">t</span> <span class="hljs-keyword">in</span> list.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">filter</span>(|t| !pending || !t.done) {
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">mark</span> = <span class="hljs-keyword">if</span> t.done { <span class="hljs-string">&quot;✅&quot;</span> } <span class="hljs-keyword">else</span> { <span class="hljs-string">&quot;⬜&quot;</span> };
+                <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{mark} {:&gt;3}  {}&quot;</span>, t.id, t.title);
+            }
+        }
+        Commands::Done { id } =&gt; {
+            list.<span class="hljs-title function_ invoke__">complete</span>(id)?;
+            store.<span class="hljs-title function_ invoke__">save</span>(&amp;list)?;
+            <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Μπράβο! Η #{id} ολοκληρώθηκε&quot;</span>);
+        }
+        Commands::Remove { id } =&gt; {
+            <span class="hljs-keyword">let</span> <span class="hljs-variable">task</span> = list.<span class="hljs-title function_ invoke__">remove</span>(id)?;
+            store.<span class="hljs-title function_ invoke__">save</span>(&amp;list)?;
+            <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Διαγράφηκε: {}&quot;</span>, task.title);
+        }
+    }
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+</code></pre><p>Τώρα το <code>cargo run -- done 99</code> τυπώνει <code>Error: δεν υπάρχει εργασία #99</code>, καθαρά και χωρίς εισαγωγικά. Και με χαλασμένο αρχείο βλέπεις και την αιτία κάτω από το <code>Caused by:</code>.</p>
+<h3>6. Ποιότητα τοπικά</h3>
+<pre><code class="hljs language-powershell">cargo fmt
+cargo clippy <span class="hljs-literal">--all-targets</span> <span class="hljs-literal">--</span> <span class="hljs-literal">-D</span> warnings
+cargo test
+</code></pre><p>Το <code>--all-targets</code> ελέγχει και τα tests. Το <code>cargo test</code> τρέχει unit, integration <strong>και</strong> το doc test του <code>add</code>.</p>
+<h3>7. GitHub Actions</h3>
+<p>Το workflow μπαίνει στη <strong>ρίζα</strong> του repo (<code>.github/workflows/task-tracker.yml</code>), γιατί το GitHub κοιτάζει μόνο εκεί. Με το <code>working-directory</code> οι εντολές τρέχουν μέσα στο project.</p>
+<pre><code class="hljs language-yaml"><span class="hljs-attr">name:</span> <span class="hljs-string">task-tracker</span>
+
+<span class="hljs-attr">on:</span>
+  <span class="hljs-attr">push:</span>
+    <span class="hljs-attr">paths:</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-string">&quot;projects/task-tracker/**&quot;</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-string">&quot;.github/workflows/task-tracker.yml&quot;</span>
+  <span class="hljs-attr">pull_request:</span>
+    <span class="hljs-attr">paths:</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-string">&quot;projects/task-tracker/**&quot;</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-string">&quot;.github/workflows/task-tracker.yml&quot;</span>
+
+<span class="hljs-attr">env:</span>
+  <span class="hljs-attr">CARGO_TERM_COLOR:</span> <span class="hljs-string">always</span>
+
+<span class="hljs-attr">jobs:</span>
+  <span class="hljs-attr">check:</span>
+    <span class="hljs-attr">runs-on:</span> <span class="hljs-string">ubuntu-latest</span>
+    <span class="hljs-attr">defaults:</span>
+      <span class="hljs-attr">run:</span>
+        <span class="hljs-attr">working-directory:</span> <span class="hljs-string">projects/task-tracker</span>
+    <span class="hljs-attr">steps:</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/checkout@v7</span>
+
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">dtolnay/rust-toolchain@stable</span>
+        <span class="hljs-attr">with:</span>
+          <span class="hljs-attr">components:</span> <span class="hljs-string">clippy,</span> <span class="hljs-string">rustfmt</span>
+
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">Swatinem/rust-cache@v2</span>
+        <span class="hljs-attr">with:</span>
+          <span class="hljs-attr">workspaces:</span> <span class="hljs-string">&quot;projects/task-tracker -&gt; ../../target&quot;</span>
+
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">Format</span>
+        <span class="hljs-attr">run:</span> <span class="hljs-string">cargo</span> <span class="hljs-string">fmt</span> <span class="hljs-string">--check</span>
+
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">Clippy</span>
+        <span class="hljs-attr">run:</span> <span class="hljs-string">cargo</span> <span class="hljs-string">clippy</span> <span class="hljs-string">--all-targets</span> <span class="hljs-string">--</span> <span class="hljs-string">-D</span> <span class="hljs-string">warnings</span>
+
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">Tests</span>
+        <span class="hljs-attr">run:</span> <span class="hljs-string">cargo</span> <span class="hljs-string">test</span>
+</code></pre><ul>
+<li><code>paths:</code> το workflow τρέχει μόνο όταν αλλάζει το task-tracker, όχι σε κάθε commit μιας άσκησης.</li>
+<li><code>dtolnay/rust-toolchain@stable</code>: εγκαθιστά τη stable Rust με clippy και rustfmt. Μπαίνει <strong>πριν</strong> από το cache, γιατί η έκδοση του compiler είναι μέρος του κλειδιού του cache.</li>
+<li><code>Swatinem/rust-cache@v2</code>: κρατά τα compiled dependencies ανάμεσα στα runs (από λεπτά σε δευτερόλεπτα). Το <code>workspaces</code> λέει πού είναι το project και πού το <code>target/</code>: λόγω του <code>.cargo/config.toml</code> της ρίζας, το <code>target/</code> είναι στη ρίζα του repo, δηλαδή <code>../../target</code> από το project.</li>
+<li>⚠️ Το <code>defaults.run.working-directory</code> ισχύει μόνο για τα βήματα <code>run:</code>, όχι για τα <code>uses:</code>. Γι&#39; αυτό το cache θέλει το δικό του <code>workspaces</code>.</li>
+</ul>
+<p>Κάνε push και άνοιξε την καρτέλα <strong>Actions</strong> του repo στο GitHub. Το πρώτο run θα αργήσει (compile όλων των dependencies), τα επόμενα θα είναι πολύ γρηγορότερα.</p>
+<h2>Κριτήρια επιτυχίας</h2>
+<ul>
+<li><input disabled="" type="checkbox"> Το <code>main.rs</code> δεν έχει καμία λογική εργασιών: μόνο <code>clap</code>, κλήσεις στη βιβλιοθήκη και <code>println!</code></li>
+<li><input disabled="" type="checkbox"> <code>cargo test</code> περνά: τουλάχιστον 5 unit, 3 integration και 1 doc test</li>
+<li><input disabled="" type="checkbox"> Κανένα test δεν αγγίζει το πραγματικό <code>tasks.json</code></li>
+<li><input disabled="" type="checkbox"> <code>cargo clippy --all-targets -- -D warnings</code> και <code>cargo fmt --check</code> χωρίς λάθη</li>
+<li><input disabled="" type="checkbox"> <code>done 99</code> δίνει <code>Error: δεν υπάρχει εργασία #99</code> και exit code 1</li>
+<li><input disabled="" type="checkbox"> Χαλασμένο <code>tasks.json</code> δείχνει το <code>Caused by:</code> με την αιτία</li>
+<li><input disabled="" type="checkbox"> Το workflow τρέχει στο GitHub και είναι πράσινο ✅</li>
+<li><input disabled="" type="checkbox"> Ένα επίτηδες χαλασμένο test σε branch κάνει το workflow κόκκινο ❌</li>
+</ul>
+<h2>Bonus</h2>
+<ul>
+<li><code>cargo doc --open</code> και δες την τεκμηρίωση της βιβλιοθήκης σου (με το doc test ως παράδειγμα).</li>
+<li>Πρόσθεσε <code>windows-latest</code> με <code>strategy.matrix.os</code> στο workflow (<code>runs-on: ${{ matrix.os }}</code>), ώστε να ελέγχεται και στα Windows.</li>
+<li>Πρόσθεσε <code>fn rename(&amp;mut self, id: u32, title: &amp;str) -&gt; Result&lt;()&gt;</code> στο <code>TaskList</code>, με tests <strong>πρώτα</strong> (TDD) και μετά το subcommand <code>edit</code>.</li>
+<li>Ένα test για το <code>main</code> με το crate <code>assert_cmd</code> (τρέχει το εκτελέσιμο και ελέγχει έξοδο και exit code). Δες τα docs του για το πώς.</li>
+</ul>
+<h2>Κλείσιμο της εβδομάδας</h2>
+<p>Τσέκαρε το Σ/Κ και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 4 – Σ/Κ&quot;</code>, <code>git push</code>. Μετά λύσε το κουίζ της εβδομάδας: lifetimes, iterators, smart pointers, tests και εργαλεία ποιότητας.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week04/weekend/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week04/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/quiz/index.html">Επόμενη →</a></footer>
+</body>
+</html>

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 3 – Σαββατοκύριακο: CLI «Task tracker» με clap και serde ✅</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week03/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week03/quiz/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 3 – Σαββατοκύριακο: CLI «Task tracker» με <code>clap</code> και <code>serde</code> ✅</h1>
+<p>Ενώνεις όλη την εβδομάδα σε ένα πραγματικό εργαλείο γραμμής εντολών: <code>Result</code> και <code>?</code>, <code>Vec</code>, modules, <code>derive</code>, και δύο από τα πιο δημοφιλή crates της Rust: το <strong><code>clap</code></strong> (arguments, σαν το Symfony Console) και το <strong><code>serde</code></strong> (serialization, σαν <code>json_encode</code>/<code>json_decode</code> αλλά με τύπους). Αυτό το project θα μεγαλώνει: tests και CI την επόμενη εβδομάδα, γραφικό περιβάλλον στην εβδ. 6.</p>
+<p><strong>Χρόνος:</strong> 1 ώρα.</p>
+<h2>Τι φτιάχνεις</h2>
+<pre><code class="hljs language-powershell">cargo run <span class="hljs-literal">--</span> add <span class="hljs-string">&quot;Διάβασμα Rust&quot;</span>
+cargo run <span class="hljs-literal">--</span> add <span class="hljs-string">&quot;Ψώνια&quot;</span>
+cargo run <span class="hljs-literal">--</span> list
+cargo run <span class="hljs-literal">--</span> done <span class="hljs-number">1</span>
+cargo run <span class="hljs-literal">--</span> list <span class="hljs-literal">--pending</span>
+cargo run <span class="hljs-literal">--</span> remove <span class="hljs-number">2</span>
+cargo run <span class="hljs-literal">--</span> <span class="hljs-literal">--help</span>
+</code></pre><p>Το <code>--</code> χωρίζει τα ορίσματα του <code>cargo</code> από τα ορίσματα του <strong>δικού σου</strong> προγράμματος. Οι εργασίες αποθηκεύονται στο <code>tasks.json</code> στον τρέχοντα φάκελο.</p>
+<h2>Βήματα</h2>
+<h3>1. Στήσιμο</h3>
+<p>Από τη ρίζα του repo:</p>
+<pre><code class="hljs language-powershell">cargo new projects/task<span class="hljs-literal">-tracker</span>
+<span class="hljs-built_in">cd</span> projects/task<span class="hljs-literal">-tracker</span>
+cargo add clap <span class="hljs-literal">--features</span> derive
+cargo add serde <span class="hljs-literal">--features</span> derive
+cargo add serde_json
+</code></pre><p>Φτιάξε <code>projects/task-tracker/.gitignore</code> με μία γραμμή: <code>tasks.json</code> (τα δεδομένα σου δεν ανήκουν στο git).</p>
+<h3>2. Τα commands με <code>clap</code> (derive)</h3>
+<p>Με το derive API περιγράφεις τα ορίσματα ως <strong>τύπους</strong>, και το <code>clap</code> φτιάχνει μόνο του parsing, έλεγχο, μηνύματα λάθους και <code>--help</code>. Τα σχόλια <code>///</code> γίνονται τα κείμενα της βοήθειας.</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> clap::{Parser, Subcommand};
+
+<span class="hljs-meta">#[derive(Parser)]</span>
+<span class="hljs-meta">#[command(version, about = <span class="hljs-string">&quot;Απλός διαχειριστής εργασιών&quot;</span>)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Cli</span> {
+    <span class="hljs-meta">#[command(subcommand)]</span>
+    command: Commands,
+}
+
+<span class="hljs-meta">#[derive(Subcommand)]</span>
+<span class="hljs-keyword">enum</span> <span class="hljs-title class_">Commands</span> {
+    <span class="hljs-comment">/// Προσθέτει νέα εργασία</span>
+    Add {
+        <span class="hljs-comment">/// Ο τίτλος της εργασίας</span>
+        title: <span class="hljs-type">String</span>,
+    },
+    <span class="hljs-comment">/// Δείχνει τις εργασίες</span>
+    List {
+        <span class="hljs-comment">/// Μόνο όσες δεν έχουν ολοκληρωθεί</span>
+        <span class="hljs-meta">#[arg(short, long)]</span>
+        pending: <span class="hljs-type">bool</span>,
+    },
+    <span class="hljs-comment">/// Σημειώνει μια εργασία ως ολοκληρωμένη</span>
+    Done { id: <span class="hljs-type">u32</span> },
+    <span class="hljs-comment">/// Διαγράφει μια εργασία</span>
+    Remove { id: <span class="hljs-type">u32</span> },
+}
+</code></pre><ul>
+<li><code>#[derive(Parser)]</code> στο κεντρικό struct, <code>#[derive(Subcommand)]</code> στο enum: κάθε variant γίνεται subcommand (<code>Add</code> → <code>add</code>).</li>
+<li>Πεδίο χωρίς attribute = <strong>positional</strong> όρισμα (<code>add &quot;τίτλος&quot;</code>). Με <code>#[arg(short, long)]</code> γίνεται flag (<code>-p</code> / <code>--pending</code>). Ένα <code>bool</code> flag είναι <code>true</code> αν δοθεί.</li>
+<li><code>#[command(version, about = ...)]</code>: το <code>version</code> το παίρνει από το <code>Cargo.toml</code>.</li>
+<li>Το <code>done abc</code> απορρίπτεται αυτόματα με καθαρό μήνυμα, γιατί το <code>id</code> είναι <code>u32</code>.</li>
+</ul>
+<h3>3. Το μοντέλο και το <code>serde</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> serde::{Deserialize, Serialize};
+
+<span class="hljs-meta">#[derive(Debug, Serialize, Deserialize)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Task</span> {
+    id: <span class="hljs-type">u32</span>,
+    title: <span class="hljs-type">String</span>,
+    done: <span class="hljs-type">bool</span>,
+}
+</code></pre><p>Δύο derive και το <code>Task</code> γράφεται/διαβάζεται σε JSON (και σε TOML, YAML κ.ά. με άλλα crates). Το <code>tasks.json</code> θα μοιάζει έτσι:</p>
+<pre><code class="hljs language-json"><span class="hljs-punctuation">[</span>
+  <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Διάβασμα Rust&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;done&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">2</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Ψώνια&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;done&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span> <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">]</span>
+</code></pre><h3>4. Φόρτωση και αποθήκευση με <code>?</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::error::Error;
+<span class="hljs-keyword">use</span> std::fs;
+<span class="hljs-keyword">use</span> std::path::Path;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">load</span>(path: &amp;Path) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;Task&gt;, <span class="hljs-type">Box</span>&lt;<span class="hljs-keyword">dyn</span> Error&gt;&gt; {
+    <span class="hljs-keyword">if</span> !path.<span class="hljs-title function_ invoke__">exists</span>() {
+        <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Ok</span>(<span class="hljs-type">Vec</span>::<span class="hljs-title function_ invoke__">new</span>());              <span class="hljs-comment">// πρώτη εκτέλεση: καμία εργασία</span>
+    }
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">text</span> = fs::<span class="hljs-title function_ invoke__">read_to_string</span>(path)?;
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">tasks</span>: <span class="hljs-type">Vec</span>&lt;Task&gt; = serde_json::<span class="hljs-title function_ invoke__">from_str</span>(&amp;text)?;
+    <span class="hljs-title function_ invoke__">Ok</span>(tasks)
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">save</span>(path: &amp;Path, tasks: &amp;[Task]) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), <span class="hljs-type">Box</span>&lt;<span class="hljs-keyword">dyn</span> Error&gt;&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">json</span> = serde_json::<span class="hljs-title function_ invoke__">to_string_pretty</span>(tasks)?;
+    fs::<span class="hljs-title function_ invoke__">write</span>(path, json)?;
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">next_id</span>(tasks: &amp;[Task]) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">u32</span> {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">max</span> = <span class="hljs-number">0</span>;
+    <span class="hljs-keyword">for</span> <span class="hljs-variable">t</span> <span class="hljs-keyword">in</span> tasks {
+        <span class="hljs-keyword">if</span> t.id &gt; max {
+            max = t.id;
+        }
+    }
+    max + <span class="hljs-number">1</span>
+}
+</code></pre><p>Το <code>serde_json::from_str</code> είναι generic: του λες τι να φτιάξει με τον τύπο της μεταβλητής (<code>Vec&lt;Task&gt;</code>), και ελέγχει ότι το JSON ταιριάζει σε αυτόν. Δύο διαφορετικά λάθη (<code>io::Error</code>, <code>serde_json::Error</code>) γίνονται <code>Box&lt;dyn Error&gt;</code> από το <code>?</code>.</p>
+<h3>5. Το <code>main</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">const</span> FILE: &amp;<span class="hljs-type">str</span> = <span class="hljs-string">&quot;tasks.json&quot;</span>;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), <span class="hljs-type">Box</span>&lt;<span class="hljs-keyword">dyn</span> Error&gt;&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">cli</span> = Cli::<span class="hljs-title function_ invoke__">parse</span>();
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">path</span> = Path::<span class="hljs-title function_ invoke__">new</span>(FILE);
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">tasks</span> = <span class="hljs-title function_ invoke__">load</span>(path)?;
+
+    <span class="hljs-keyword">match</span> cli.command {
+        Commands::Add { title } =&gt; {
+            <span class="hljs-keyword">let</span> <span class="hljs-variable">id</span> = <span class="hljs-title function_ invoke__">next_id</span>(&amp;tasks);
+            tasks.<span class="hljs-title function_ invoke__">push</span>(Task {
+                id,
+                title,
+                done: <span class="hljs-literal">false</span>,
+            });
+            <span class="hljs-title function_ invoke__">save</span>(path, &amp;tasks)?;
+            <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Προστέθηκε η εργασία #{id}&quot;</span>);
+        }
+        Commands::List { pending } =&gt; {
+            <span class="hljs-keyword">if</span> tasks.<span class="hljs-title function_ invoke__">is_empty</span>() {
+                <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Καμία εργασία. Πρόσθεσε με: add \&quot;τίτλος\&quot;&quot;</span>);
+            }
+            <span class="hljs-keyword">for</span> <span class="hljs-variable">t</span> <span class="hljs-keyword">in</span> &amp;tasks {
+                <span class="hljs-keyword">if</span> pending &amp;&amp; t.done {
+                    <span class="hljs-keyword">continue</span>;
+                }
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">mark</span> = <span class="hljs-keyword">if</span> t.done { <span class="hljs-string">&quot;✅&quot;</span> } <span class="hljs-keyword">else</span> { <span class="hljs-string">&quot;⬜&quot;</span> };
+                <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{mark} {:&gt;3}  {}&quot;</span>, t.id, t.title);
+            }
+        }
+        Commands::Done { id } =&gt; {
+            <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(task) = tasks.<span class="hljs-title function_ invoke__">iter_mut</span>().<span class="hljs-title function_ invoke__">find</span>(|t| t.id == id) <span class="hljs-keyword">else</span> {
+                <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Err</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;Δεν υπάρχει εργασία #{id}&quot;</span>).<span class="hljs-title function_ invoke__">into</span>());
+            };
+            task.done = <span class="hljs-literal">true</span>;
+            <span class="hljs-title function_ invoke__">save</span>(path, &amp;tasks)?;
+            <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Μπράβο! Η #{id} ολοκληρώθηκε&quot;</span>);
+        }
+        Commands::Remove { id } =&gt; {
+            <span class="hljs-keyword">let</span> <span class="hljs-variable">before</span> = tasks.<span class="hljs-title function_ invoke__">len</span>();
+            tasks.<span class="hljs-title function_ invoke__">retain</span>(|t| t.id != id);
+            <span class="hljs-keyword">if</span> tasks.<span class="hljs-title function_ invoke__">len</span>() == before {
+                <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Err</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;Δεν υπάρχει εργασία #{id}&quot;</span>).<span class="hljs-title function_ invoke__">into</span>());
+            }
+            <span class="hljs-title function_ invoke__">save</span>(path, &amp;tasks)?;
+            <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Διαγράφηκε η #{id}&quot;</span>);
+        }
+    }
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+</code></pre><ul>
+<li><code>let ... else</code> (εβδ. 2): αν το <code>find</code> δώσει <code>None</code>, επιστρέφουμε λάθος.</li>
+<li><code>format!(...).into()</code>: ένα <code>String</code> γίνεται <code>Box&lt;dyn Error&gt;</code> μέσω <code>From</code>. Γρήγορο για τώρα· στην εβδ. 4 θα το αντικαταστήσουμε με σωστό enum λαθών.</li>
+<li>Τα <code>|t| t.id == id</code> είναι closures. Τα εξηγούμε τη Δευτέρα της εβδ. 4, μαζί με τα iterators (<code>iter_mut</code>, <code>find</code>).</li>
+</ul>
+<h3>6. Modules (προαιρετικό αλλά καλό)</h3>
+<p>Μετέφερε το <code>Task</code>, το <code>load</code>, το <code>save</code> και το <code>next_id</code> σε <code>src/task.rs</code> (με <code>pub</code> όπου χρειάζεται) και γράψε <code>mod task;</code> + <code>use task::{Task, load, save, next_id};</code> στο <code>main.rs</code>. Θα σε βοηθήσει στο refactoring της επόμενης εβδομάδας.</p>
+<h2>Κριτήρια επιτυχίας</h2>
+<ul>
+<li><input disabled="" type="checkbox"> <code>cargo run -- --help</code> δείχνει τα 4 subcommands με ελληνικές περιγραφές</li>
+<li><input disabled="" type="checkbox"> <code>add</code>, <code>list</code>, <code>list --pending</code>, <code>done &lt;id&gt;</code>, <code>remove &lt;id&gt;</code> δουλεύουν</li>
+<li><input disabled="" type="checkbox"> Μετά από κάθε αλλαγή το <code>tasks.json</code> είναι έγκυρο, όμορφα μορφοποιημένο JSON</li>
+<li><input disabled="" type="checkbox"> Τα ids δεν ξαναχρησιμοποιούνται όταν σβήσεις μια εργασία από τη μέση</li>
+<li><input disabled="" type="checkbox"> <code>done 99</code> τυπώνει λάθος και βγαίνει με exit code 1 (<code>$LASTEXITCODE</code>)</li>
+<li><input disabled="" type="checkbox"> <code>done abc</code> απορρίπτεται από το <code>clap</code> πριν τρέξει ο κώδικάς σου</li>
+<li><input disabled="" type="checkbox"> Χαλασμένο <code>tasks.json</code> (σβήσε ένα <code>}</code>) δίνει μήνυμα λάθους, όχι panic</li>
+<li><input disabled="" type="checkbox"> Το <code>tasks.json</code> δεν εμφανίζεται στο <code>git status</code></li>
+<li><input disabled="" type="checkbox"> <code>cargo clippy</code> χωρίς warnings</li>
+</ul>
+<p>💡 Πρόσεξε το μήνυμα όταν το <code>main</code> επιστρέφει λάθος: <code>Error: &quot;Δεν υπάρχει εργασία #99&quot;</code>, με εισαγωγικά. Το Rust τυπώνει το λάθος με <code>Debug</code>. Στην εβδ. 4 το <code>anyhow</code> θα το κάνει καθαρό.</p>
+<h2>Bonus</h2>
+<ul>
+<li>Ένα <code>#[arg(long, default_value = &quot;tasks.json&quot;)] file: PathBuf</code> στο <code>Cli</code>, ώστε να επιλέγεις αρχείο (<code>cargo run -- --file work.json list</code>).</li>
+<li>Subcommand <code>edit &lt;id&gt; &lt;title&gt;</code>.</li>
+<li>Subcommand <code>clear</code> που σβήνει όλες τις ολοκληρωμένες (<code>retain</code>).</li>
+<li><code>Priority</code> enum (από την Πέμπτη) με <code>#[derive(clap::ValueEnum)]</code> και <code>#[arg(short, long, value_enum, default_value_t = Priority::Normal)]</code> στο <code>add</code>. (Το <code>ValueEnum</code> θέλει και <code>Clone</code>. Δες το παράδειγμα «enum» στο <a href="https://docs.rs/clap/latest/clap/_derive/_tutorial/index.html">derive tutorial του <code>clap</code></a>.)</li>
+</ul>
+<h2>Κλείσιμο της εβδομάδας</h2>
+<p>Τσέκαρε το Σ/Κ και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 3 – Σ/Κ&quot;</code>, <code>git push</code>. Μετά λύσε το κουίζ της εβδομάδας: errors, collections, traits και generics σε 12 ερωτήσεις.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week03/weekend/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week03/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week03/quiz/index.html">Επόμενη →</a></footer>
+</body>
+</html>

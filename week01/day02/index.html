@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 1 – Μέρα 2: Μεταβλητές, mut, shadowing, βασικοί τύποι 📦</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week01/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week01/day03/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 1 – Μέρα 2: Μεταβλητές, <code>mut</code>, shadowing, βασικοί τύποι 📦</h1>
+<p>Στην PHP γράφεις <code>$x = 5;</code> και μετά ό,τι θες. Στη Rust κάθε μεταβλητή είναι <strong>αμετάβλητη</strong> εκτός αν πεις το αντίθετο, και κάθε τιμή έχει <strong>έναν συγκεκριμένο τύπο</strong> από την ώρα του compile. Σήμερα μαθαίνουμε τα «τούβλα» όλων των επόμενων μαθημάτων.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. <code>let</code>: αμετάβλητο από προεπιλογή</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">x</span> = <span class="hljs-number">5</span>;
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;x = {x}&quot;</span>);
+<span class="hljs-comment">// x = 6;   ❌ error[E0384]: cannot assign twice to immutable variable `x`</span>
+</code></pre><p>Το <code>let</code> της Rust μοιάζει με το <code>const</code> της JS: η μεταβλητή δεν ξαναπαίρνει τιμή. Ο λόγος: όταν διαβάζεις κώδικα, ξέρεις ότι το <code>x</code> <strong>δεν άλλαξε</strong> κάπου στη μέση.</p>
+<h3>2. <code>mut</code>: όταν θέλεις αλλαγή</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">count</span> = <span class="hljs-number">0</span>;
+count += <span class="hljs-number">1</span>;
+count = count * <span class="hljs-number">10</span>;
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{count}&quot;</span>); <span class="hljs-comment">// 10</span>
+</code></pre><table>
+<thead>
+<tr>
+<th>Rust</th>
+<th>JS/TS</th>
+<th>PHP</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>let x = 5;</code></td>
+<td><code>const x = 5;</code></td>
+<td>(δεν υπάρχει, εκτός από <code>const</code> σε κλάση)</td>
+</tr>
+<tr>
+<td><code>let mut x = 5;</code></td>
+<td><code>let x = 5;</code></td>
+<td><code>$x = 5;</code></td>
+</tr>
+</tbody></table>
+<p>✅ <strong>Καλή πρακτική:</strong> ξεκίνα πάντα χωρίς <code>mut</code>. Βάλ&#39; το μόνο όταν το ζητήσει ο compiler. Αν βάλεις <code>mut</code> χωρίς λόγο, θα πάρεις warning <code>variable does not need to be mutable</code>.</p>
+<h3>3. Shadowing: νέα μεταβλητή με το ίδιο όνομα</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">spaces</span> = <span class="hljs-string">&quot;   &quot;</span>;          <span class="hljs-comment">// &amp;str</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">spaces</span> = spaces.<span class="hljs-title function_ invoke__">len</span>();   <span class="hljs-comment">// usize: ΝΕΑ μεταβλητή, άλλος τύπος</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{spaces}&quot;</span>);        <span class="hljs-comment">// 3</span>
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">x</span> = <span class="hljs-number">5</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">x</span> = x + <span class="hljs-number">1</span>;               <span class="hljs-comment">// 6</span>
+{
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">x</span> = x * <span class="hljs-number">2</span>;           <span class="hljs-comment">// 12, μόνο μέσα στο block</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;μέσα: {x}&quot;</span>);   <span class="hljs-comment">// 12</span>
+}
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;έξω: {x}&quot;</span>);        <span class="hljs-comment">// 6</span>
+</code></pre><p>Το shadowing <strong>δεν</strong> είναι το ίδιο με το <code>mut</code>:</p>
+<ul>
+<li>κάθε <code>let</code> φτιάχνει <strong>καινούργια</strong> μεταβλητή, οπότε μπορεί να αλλάξει και ο <strong>τύπος</strong>·</li>
+<li>η τελική μεταβλητή μένει αμετάβλητη.</li>
+</ul>
+<p>Με <code>mut</code> το ίδιο δεν γίνεται: <code>let mut s = &quot;   &quot;; s = s.len();</code> δίνει <code>error[E0308]: mismatched types</code>.</p>
+<p>💡 Θα το βλέπεις συνέχεια όταν διαβάζεις από το τερματικό: <code>let input = input.trim();</code>.</p>
+<h3>4. Σταθερές: <code>const</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">const</span> MAX_USERS: <span class="hljs-type">u32</span> = <span class="hljs-number">100_000</span>;
+<span class="hljs-keyword">const</span> PI_APPROX: <span class="hljs-type">f64</span> = <span class="hljs-number">3.14159</span>;
+</code></pre><ul>
+<li><strong>Πάντα</strong> με τύπο, όνομα σε <code>SCREAMING_SNAKE_CASE</code>.</li>
+<li>Η τιμή πρέπει να είναι γνωστή στο compile (όχι αποτέλεσμα από το τερματικό).</li>
+<li>Μπορεί να δηλωθεί και έξω από functions, σαν τις global <code>const</code> της PHP.</li>
+</ul>
+<h3>5. Βασικοί (scalar) τύποι</h3>
+<table>
+<thead>
+<tr>
+<th>Κατηγορία</th>
+<th>Τύποι</th>
+<th>Σημείωση</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Ακέραιοι με πρόσημο</td>
+<td><code>i8</code>, <code>i16</code>, <code>i32</code>, <code>i64</code>, <code>i128</code>, <code>isize</code></td>
+<td>προεπιλογή: <code>i32</code></td>
+</tr>
+<tr>
+<td>Ακέραιοι χωρίς πρόσημο</td>
+<td><code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code>, <code>u128</code>, <code>usize</code></td>
+<td><code>usize</code> για μήκη και indexes</td>
+</tr>
+<tr>
+<td>Δεκαδικοί</td>
+<td><code>f32</code>, <code>f64</code></td>
+<td>προεπιλογή: <code>f64</code></td>
+</tr>
+<tr>
+<td>Λογικός</td>
+<td><code>bool</code></td>
+<td><code>true</code> / <code>false</code></td>
+</tr>
+<tr>
+<td>Χαρακτήρας</td>
+<td><code>char</code></td>
+<td>ένα Unicode scalar, <strong>4 bytes</strong>: <code>&#39;α&#39;</code>, <code>&#39;🦀&#39;</code></td>
+</tr>
+</tbody></table>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">age</span>: <span class="hljs-type">u8</span> = <span class="hljs-number">42</span>;               <span class="hljs-comment">// ρητός τύπος (type annotation)</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">big</span> = <span class="hljs-number">1_000_000</span>;            <span class="hljs-comment">// i32 (τα _ είναι για ανάγνωση)</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">hex</span> = <span class="hljs-number">0xff</span>;                 <span class="hljs-comment">// 255</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">bin</span> = <span class="hljs-number">0b1010</span>;               <span class="hljs-comment">// 10</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">byte</span> = <span class="hljs-number">5u8</span>;                 <span class="hljs-comment">// ο τύπος ως suffix</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">price</span> = <span class="hljs-number">9.99</span>;               <span class="hljs-comment">// f64</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">crab</span> = <span class="hljs-string">&#x27;🦀&#x27;</span>;                <span class="hljs-comment">// char: μονά εισαγωγικά!</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-type">i32</span>::MAX);       <span class="hljs-comment">// 2147483647</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-type">u8</span>::MAX);        <span class="hljs-comment">// 255</span>
+</code></pre><p>Το <code>&#39;α&#39;</code> είναι <code>char</code>, το <code>&quot;α&quot;</code> είναι string. Στην PHP και τη JS δεν υπάρχει αυτή η διάκριση.</p>
+<h3>6. Τύποι χωρίς σιωπηλές μετατροπές</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">a</span>: <span class="hljs-type">i32</span> = <span class="hljs-number">10</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">b</span>: <span class="hljs-type">i64</span> = <span class="hljs-number">20</span>;
+<span class="hljs-comment">// let c = a + b;         ❌ mismatched types: i32 και i64 δεν προστίθενται</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">c</span> = a <span class="hljs-keyword">as</span> <span class="hljs-type">i64</span> + b;     <span class="hljs-comment">// ✅ ρητή μετατροπή με `as`</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-number">7</span> / <span class="hljs-number">2</span>);    <span class="hljs-comment">// 3   (ακέραια διαίρεση)</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-number">7</span> % <span class="hljs-number">2</span>);    <span class="hljs-comment">// 1</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-number">7.0</span> / <span class="hljs-number">2.0</span>); <span class="hljs-comment">// 3.5</span>
+<span class="hljs-comment">// println!(&quot;{}&quot;, 7 / 2.0); ❌ ακέραιος με δεκαδικό</span>
+</code></pre><p>Στην PHP το <code>&quot;5&quot; + 3</code> κάνει <code>8</code>. Στη Rust ούτε <code>i32 + f64</code> δεν περνάει.</p>
+<p>⚠️ Το <code>as</code> κόβει χωρίς να ρωτήσει: <code>300_i32 as u8</code> δίνει <code>44</code>, <code>3.99_f64 as i32</code> δίνει <code>3</code>, <code>-1_i32 as u32</code> δίνει <code>4294967295</code>. Χρησιμοποίησέ το μόνο όταν ξέρεις ότι η τιμή χωράει.</p>
+<h3>7. Overflow</h3>
+<p>Ένα <code>u8</code> χωράει 0–255. Τι γίνεται στο <code>255 + 1</code>;</p>
+<ul>
+<li>σε <strong>debug</strong> build (<code>cargo run</code>): το πρόγραμμα σταματά με <code>panic: attempt to add with overflow</code>·</li>
+<li>σε <strong>release</strong> build: «τυλίγεται» σιωπηλά στο <code>0</code>·</li>
+<li>αν ο compiler το καταλάβει από πριν (σταθερές τιμές), βγάζει <strong>error στο compile</strong>.</li>
+</ul>
+<p>Όταν το overflow είναι πιθανό, πες ρητά τι θες:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">x</span>: <span class="hljs-type">u8</span> = <span class="hljs-number">250</span>;
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, x.<span class="hljs-title function_ invoke__">wrapping_add</span>(<span class="hljs-number">10</span>));   <span class="hljs-comment">// 4    (τυλίγεται)</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, x.<span class="hljs-title function_ invoke__">saturating_add</span>(<span class="hljs-number">10</span>)); <span class="hljs-comment">// 255  (σταματά στο όριο)</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:?}&quot;</span>, x.<span class="hljs-title function_ invoke__">checked_add</span>(<span class="hljs-number">10</span>));  <span class="hljs-comment">// None (δεν χωράει)</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:?}&quot;</span>, x.<span class="hljs-title function_ invoke__">checked_add</span>(<span class="hljs-number">5</span>));   <span class="hljs-comment">// Some(255)</span>
+</code></pre><p>Το <code>Some</code> / <code>None</code> είναι το <code>Option</code>, που θα δούμε την εβδ. 2.</p>
+<h3>8. Δεκαδικοί: τα γνωστά προβλήματα</h3>
+<pre><code class="hljs language-rust"><span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-number">0.1</span> + <span class="hljs-number">0.2</span>); <span class="hljs-comment">// 0.30000000000000004</span>
+</code></pre><p>Ίδιο με PHP και JS (IEEE 754). Για χρήματα, κράτα ακέραια λεπτά (<code>i64</code>) αντί για <code>f64</code>.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Από τη ρίζα του repo: <code>cargo new week01/day02/exercise --name w01d02</code>.</li>
+<li>Δήλωσε <code>let name = &quot;Νίκος&quot;;</code> και <code>let mut visits = 0;</code>. Αύξησε το <code>visits</code> τρεις φορές και τύπωσε <code>Νίκος: 3 επισκέψεις</code>.</li>
+<li>Βγάλε το <code>mut</code> και τρέξε <code>cargo check</code>. Διάβασε το error και το <code>help:</code>. Ξαναβάλ&#39; το.</li>
+<li>Shadowing: <code>let input = &quot;  42  &quot;;</code>, μετά <code>let input = input.trim();</code>, μετά <code>let input: i32 = input.parse().expect(&quot;όχι αριθμός&quot;);</code>. Τύπωσε <code>input * 2</code>. (Το <code>parse</code> θα το εξηγήσουμε στη Μέρα 5.)</li>
+<li>Δήλωσε <code>const SECONDS_PER_DAY: u32 = 24 * 60 * 60;</code> πάνω από τη <code>main</code> και τύπωσε πόσα δευτερόλεπτα έχει μια εβδομάδα.</li>
+<li>Τύπωσε <code>i8::MIN</code>, <code>i8::MAX</code>, <code>u16::MAX</code>, <code>i64::MAX</code> και το μέγεθος ενός <code>char</code> με <code>std::mem::size_of::&lt;char&gt;()</code>.</li>
+<li>Δοκίμασε <code>let a: i32 = 10; let b: f64 = 2.5;</code> και τύπωσε <code>a * b</code>. Διόρθωσε το error με <code>as</code>.</li>
+<li>Με <code>let x: u8 = 200;</code> τύπωσε τα <code>wrapping_add(100)</code>, <code>saturating_add(100)</code> και <code>checked_add(100)</code> (το τελευταίο με <code>{:?}</code>).</li>
+<li><strong>Bonus:</strong> γράψε <code>let x: u8 = 256;</code> και δες τι λέει ο compiler. Μετά τύπωσε <code>0.1 + 0.2 == 0.3</code> και εξήγησε το αποτέλεσμα.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week01/day02/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 1 – Μέρα 2&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week01/day02/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week01/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week01/day03/index.html">Επόμενη →</a></footer>
+</body>
+</html>

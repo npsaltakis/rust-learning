@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 8 – Μέρα 5: Slint: δηλωτικό native UI, για σύγκριση 🎨</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week08/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week08/weekend/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 8 – Μέρα 5: Slint: δηλωτικό native UI, για σύγκριση 🎨</h1>
+<p>Είδες δύο δρόμους για GUI σε Rust: <strong>egui</strong> (immediate mode, όλα σε Rust) και <strong>Tauri</strong> (web UI + Rust). Το <strong>Slint</strong> είναι ο τρίτος: περιγράφεις το UI σε μια μικρή <strong>δηλωτική γλώσσα</strong> (σαν JSX/QML), και η Rust κάνει τη λογική. Χωρίς WebView, χωρίς JS, και τρέχει από desktop μέχρι microcontrollers. Σήμερα φτιάχνουμε έναν μετρητή για να έχεις άποψη.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Η ιδέα</h3>
+<pre><code class="hljs"> ┌────────────── .slint (δηλωτικό UI) ──────────────┐
+ │ properties  ← η Rust τα διαβάζει / γράφει        │
+ │ callbacks   → η Rust τα χειρίζεται               │
+ └──────────────────────────────────────────────────┘
+          │ compile time: γίνεται κώδικας Rust (macro ή build.rs)
+          ▼
+   native παράθυρο, ζωγραφισμένο από το Slint (χωρίς browser)
+</code></pre><p>Αντίστοιχο που ξέρεις: ένα React component με <code>props</code> και <code>onClick</code>, μόνο που η «γλώσσα template» γίνεται compile σε Rust και ελέγχεται από τον compiler.</p>
+<h3>2. Εγκατάσταση και το πρώτο παράθυρο</h3>
+<pre><code class="hljs language-powershell">cargo new week08/day05/exercise <span class="hljs-literal">--name</span> w08d05
+<span class="hljs-built_in">cd</span> week08/day05/exercise
+cargo add slint
+</code></pre><pre><code class="hljs language-rust">slint::slint! {
+    export component HelloWorld inherits Window {
+        Text {
+            text: <span class="hljs-string">&quot;Γεια σου, Slint!&quot;</span>;
+            color: green;
+        }
+    }
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    HelloWorld::<span class="hljs-title function_ invoke__">new</span>().<span class="hljs-title function_ invoke__">unwrap</span>().<span class="hljs-title function_ invoke__">run</span>().<span class="hljs-title function_ invoke__">unwrap</span>();
+}
+</code></pre><p>💡 Νεότερες εκδόσεις του Slint μπορεί να βγάλουν warning ότι λείπει <code>#[edition = &quot;...&quot;]</code> μέσα στο <code>slint!</code>. Βάλε στην πρώτη γραμμή του macro ακριβώς ό,τι προτείνει το μήνυμα.</p>
+<h3>3. Properties και callbacks</h3>
+<pre><code class="hljs language-rust">slint::slint! {
+    import { Button, VerticalBox, HorizontalBox } from <span class="hljs-string">&quot;std-widgets.slint&quot;</span>;
+
+    export component Counter inherits Window {
+        title: <span class="hljs-string">&quot;Μετρητής&quot;</span>;
+        <span class="hljs-keyword">in</span>-out property &lt;int&gt; counter: <span class="hljs-number">0</span>;     <span class="hljs-comment">// η Rust: get_counter() / set_counter()</span>
+        callback reset-<span class="hljs-title function_ invoke__">requested</span>();           <span class="hljs-comment">// η Rust: on_reset_requested(...)</span>
+
+        VerticalBox {
+            Text {
+                text: <span class="hljs-string">&quot;Τιμή: \{root.counter}&quot;</span>;
+                font-size: <span class="hljs-number">32</span>px;
+                horizontal-alignment: center;
+            }
+            HorizontalBox {
+                Button { text: <span class="hljs-string">&quot;−1&quot;</span>; clicked =&gt; { root.counter -= <span class="hljs-number">1</span>; } }
+                Button { text: <span class="hljs-string">&quot;+1&quot;</span>; clicked =&gt; { root.counter += <span class="hljs-number">1</span>; } }
+                Button { text: <span class="hljs-string">&quot;Μηδενισμός&quot;</span>; clicked =&gt; { root.reset-<span class="hljs-title function_ invoke__">requested</span>(); } }
+            }
+        }
+    }
+}
+</code></pre><table>
+<thead>
+<tr>
+<th>Slint</th>
+<th>Rust (παράγεται αυτόματα)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>in-out property &lt;int&gt; counter</code></td>
+<td><code>get_counter()</code>, <code>set_counter(i32)</code></td>
+</tr>
+<tr>
+<td><code>callback reset-requested()</code></td>
+<td><code>on_reset_requested(closure)</code>, <code>invoke_reset_requested()</code></td>
+</tr>
+<tr>
+<td><code>&quot;Τιμή: \{root.counter}&quot;</code></td>
+<td>string interpolation, ανανεώνεται μόνο του</td>
+</tr>
+</tbody></table>
+<p>Τα ονόματα με παύλα (<code>reset-requested</code>) γίνονται snake_case στη Rust (<code>reset_requested</code>).</p>
+<h3>4. Η Rust πλευρά</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), slint::PlatformError&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">ui</span> = Counter::<span class="hljs-title function_ invoke__">new</span>()?;
+
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">ui_weak</span> = ui.<span class="hljs-title function_ invoke__">as_weak</span>();               <span class="hljs-comment">// weak: για να μη φτιάξουμε κύκλο αναφορών</span>
+    ui.<span class="hljs-title function_ invoke__">on_reset_requested</span>(<span class="hljs-keyword">move</span> || {
+        <span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(ui) = ui_weak.<span class="hljs-title function_ invoke__">upgrade</span>() {
+            <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Μηδενισμός από την τιμή {}&quot;</span>, ui.<span class="hljs-title function_ invoke__">get_counter</span>());
+            ui.<span class="hljs-title function_ invoke__">set_counter</span>(<span class="hljs-number">0</span>);
+        }
+    });
+
+    ui.<span class="hljs-title function_ invoke__">run</span>()                                   <span class="hljs-comment">// δείχνει το παράθυρο και τρέχει το event loop</span>
+}
+</code></pre><p>⚠️ Μην κάνεις <code>move</code> το ίδιο το <code>ui</code> μέσα στο closure: το component θα κρατούσε το closure και το closure το component (κύκλος, διαρροή μνήμης). Το <code>as_weak()</code> + <code>upgrade()</code> είναι το σωστό μοτίβο.</p>
+<p>💡 Τα components του Slint ζουν στο UI thread. Από άλλο thread (π.χ. ένα tokio task που έφερε δεδομένα) γυρνάς στο UI με <code>slint::invoke_from_event_loop</code> ή <code>ui_weak.upgrade_in_event_loop(...)</code>.</p>
+<h3>5. Μεγαλύτερα projects: αρχεία <code>.slint</code></h3>
+<p>Για κάτι πέρα από ένα demo, το UI πάει σε <code>ui/app.slint</code>, γίνεται compile από <code>build.rs</code> με το <code>slint-build</code>, και φορτώνεται με <code>slint::include_modules!()</code>. Έτσι έχεις syntax highlighting και <strong>live preview</strong> στο VS Code (extension «Slint»). Το επίσημο <a href="https://github.com/slint-ui/slint-rust-template">slint-rust-template</a> δείχνει αυτή τη δομή.</p>
+<h3>6. egui vs Tauri vs Slint</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>egui (εβδ. 6)</th>
+<th>Tauri 2 (εβδ. 7–8)</th>
+<th>Slint</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Γλώσσα UI</td>
+<td>Rust (immediate mode)</td>
+<td>HTML/CSS/JS (React)</td>
+<td><code>.slint</code> (δηλωτική)</td>
+</tr>
+<tr>
+<td>Rendering</td>
+<td>GPU, κάθε frame</td>
+<td>WebView του OS</td>
+<td>δικό του renderer</td>
+</tr>
+<tr>
+<td>Εμφάνιση</td>
+<td>«εργαλείο developer»</td>
+<td>ό,τι μπορεί το web</td>
+<td>native-like widgets, themes</td>
+</tr>
+<tr>
+<td>Μέγεθος</td>
+<td>μικρό</td>
+<td>μικρό (χωρίς Chromium)</td>
+<td>μικρό, και σε embedded</td>
+</tr>
+<tr>
+<td>Mobile</td>
+<td>περιορισμένο</td>
+<td>Android/iOS (εβδ. 9)</td>
+<td>Android/iOS</td>
+</tr>
+<tr>
+<td>Καλό για</td>
+<td>εργαλεία, debug UIs, γρήγορα prototypes</td>
+<td>apps με πλούσιο UI, ομάδες με web devs</td>
+<td>native apps, embedded, kiosks</td>
+</tr>
+<tr>
+<td>Άδεια</td>
+<td>MIT/Apache</td>
+<td>MIT/Apache</td>
+<td>GPLv3, royalty-free (desktop/mobile, με αναφορά στο Slint) ή εμπορική</td>
+</tr>
+</tbody></table>
+<p>⚠️ Διάβασε την άδεια του Slint πριν το διαλέξεις για κλειστό λογισμικό. Η royalty-free άδεια για desktop/mobile ζητά να αναφέρεις το Slint (π.χ. widget <code>AboutSlint</code>). Για embedded θέλει εμπορική άδεια.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> όποιο UI framework κι αν διαλέξεις, κράτα τη λογική σε ξεχωριστό crate (όπως το <code>movies-core</code>). Τότε η αλλαγή UI είναι μερικές εκατοντάδες γραμμές, όχι ξαναγράψιμο.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week08/day05/exercise --name w08d05</code> και <code>cargo add slint</code>. Τρέξε το Hello World (το πρώτο compile αργεί).</li>
+<li>Αντικατάστησέ το με τον <code>Counter</code> της θεωρίας και το <code>main</code> του §4. Δοκίμασε τα κουμπιά.</li>
+<li>Πρόσθεσε <code>in-out property &lt;int&gt; step: 1;</code> και ένα <code>SpinBox { value &lt;=&gt; root.step; }</code> (από το <code>std-widgets.slint</code>). Τα «+1/−1» γίνονται «+step/−step».</li>
+<li>Πρόσθεσε <code>callback save-requested();</code> και κουμπί «Αποθήκευση». Στη Rust γράψε την τιμή σε <code>counter.txt</code> με <code>std::fs::write</code>. Στην εκκίνηση διάβασέ τη και κάνε <code>set_counter(...)</code>.</li>
+<li>Δείξε το κείμενο κόκκινο όταν η τιμή είναι αρνητική: <code>color: root.counter &lt; 0 ? red : green;</code>.</li>
+<li>Τρέξε <code>cargo build --release</code> και σύγκρινε το μέγεθος του <code>.exe</code> με το egui app της εβδ. 6 και με το <code>.exe</code> των «Ταινιών» (χωρίς installer).</li>
+<li>Γράψε στο <code>week08/day05/NOTES.md</code> 5 γραμμές: για ένα εσωτερικό εργαλείο της δουλειάς σου, ποιο από τα τρία θα διάλεγες και γιατί.</li>
+<li><strong>Bonus:</strong> μετέφερε το UI σε <code>ui/counter.slint</code> με <code>slint-build</code> (<code>cargo add --build slint-build</code>, <code>build.rs</code> με <code>slint_build::compile(&quot;ui/counter.slint&quot;).unwrap();</code>, και <code>slint::include_modules!();</code> στο <code>main.rs</code>). Άνοιξε το live preview στο VS Code.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week08/day05/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 8 – Μέρα 5&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week08/day05/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week08/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week08/weekend/index.html">Επόμενη →</a></footer>
+</body>
+</html>

@@ -1,0 +1,14 @@
+node_modules/
+target/
+# Tauri / mobile build output
+gen/android/app/build/
+gen/apple/build/
+*.keystore
+*.jks
+keystore.properties
+.env
+.env.local
+*.log
+.DS_Store
+Thumbs.db
+.scratch/

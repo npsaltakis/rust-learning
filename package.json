@@ -1,0 +1,13 @@
+{
+  "name": "rust-learning",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "site": "node tools/build-site.mjs"
+  },
+  "devDependencies": {
+    "highlight.js": "^11.11.0",
+    "marked": "^16.0.0",
+    "marked-highlight": "^2.2.0"
+  }
+}

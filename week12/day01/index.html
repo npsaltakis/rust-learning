@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 12 – Μέρα 1: Εικονίδια, splash, μέγεθος binary και performance 🎁</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week11/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week12/day02/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 12 – Μέρα 1: Εικονίδια, splash, μέγεθος binary και performance 🎁</h1>
+<p>Η app δουλεύει. Πριν φτάσει στο store, πρέπει να <strong>φαίνεται</strong> σαν κανονική app (εικονίδιο, splash) και να μην είναι άσκοπα βαριά. Ένα APK 80 MB για μια λίστα ταινιών θα το απεγκαταστήσουν. Σήμερα φτιάχνουμε εικονίδια για όλες τις πλατφόρμες και μικραίνουμε το binary με το <code>[profile.release]</code>.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Εικονίδια με μία εντολή (Tauri)</h3>
+<p>Ξεκινάς από <strong>ένα</strong> τετράγωνο PNG (ιδανικά 1024×1024) ή SVG, με διαφάνεια:</p>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> projects/movies/movies<span class="hljs-literal">-desktop</span>
+npm run tauri icon ./app<span class="hljs-literal">-icon</span>.png
+</code></pre><table>
+<thead>
+<tr>
+<th>Πλατφόρμα</th>
+<th>Πού πάνε</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Windows / macOS / Linux</td>
+<td><code>src-tauri/icons/</code> (<code>icon.ico</code>, <code>icon.icns</code>, PNG)</td>
+</tr>
+<tr>
+<td>Android</td>
+<td><code>src-tauri/gen/android/app/src/main/res/mipmap-*</code></td>
+</tr>
+<tr>
+<td>iOS</td>
+<td><code>src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/</code></td>
+</tr>
+</tbody></table>
+<p>Τρέξε την εντολή <strong>αφού</strong> έχεις κάνει <code>tauri android init</code> / <code>tauri ios init</code>, ώστε να υπάρχουν οι φάκελοι <code>gen/</code>.</p>
+<p>⚠️ Στο iOS τα εικονίδια πρέπει να είναι <strong>χωρίς διαφάνεια</strong> (opaque). Αν το λογότυπό σου έχει διάφανο φόντο, φτιάξε ξεχωριστή έκδοση με γεμάτο φόντο για iOS.</p>
+<h3>2. Adaptive icons στο Android</h3>
+<p>Από το Android 8 τα εικονίδια είναι <strong>adaptive</strong>: δύο layers (foreground + background) που ο launcher κόβει σε κύκλο, τετράγωνο ή «σταγόνα» ανάλογα με τη συσκευή.</p>
+<ul>
+<li>Κάθε layer είναι 108×108 dp· ορατό είναι μόνο το κέντρο, και η «ασφαλής ζώνη» είναι κύκλος 66 dp. Ό,τι βγαίνει έξω μπορεί να κοπεί.</li>
+<li>Από το Android 13 υπάρχει και <strong>monochrome</strong> layer για τα themed icons.</li>
+<li>Αρχεία: <code>ic_launcher.png</code>, <code>ic_launcher_round.png</code>, <code>ic_launcher_foreground.png</code> σε κάθε <code>mipmap-*</code>, και XML στο <code>mipmap-anydpi-v26/</code>.</li>
+</ul>
+<p>💡 Για σωστό adaptive icon, το πιο αξιόπιστο εργαλείο είναι το <strong>Image Asset Studio</strong> του Android Studio (δεξί κλικ στο <code>res</code> → New → Image Asset). Βλέπεις αμέσως πώς κόβεται σε κάθε σχήμα. Για τη native app της εβδ. 10 (<code>projects/movies-android</code>) αυτός είναι ο δρόμος.</p>
+<h3>3. Splash screen</h3>
+<ul>
+<li><strong>Android 12+</strong>: υπάρχει υποχρεωτικό σύστημα splash (SplashScreen API). Δείχνει το εικονίδιο της app πάνω σε χρώμα φόντου. Το ρυθμίζεις στο theme (<code>res/values/themes.xml</code>) με <code>windowSplashScreenBackground</code> και <code>windowSplashScreenAnimatedIcon</code>. Δεν χρειάζεται δική σου «splash activity».</li>
+<li><strong>iOS</strong>: το <code>LaunchScreen</code> (storyboard ή ρυθμίσεις στο <code>Info.plist</code>). Η Apple ζητά να μοιάζει με την πρώτη οθόνη της app, όχι διαφήμιση.</li>
+<li><strong>Desktop (Tauri)</strong>: συνήθως δεν χρειάζεται. Αν η εκκίνηση αργεί, το γνωστό pattern είναι ένα μικρό δεύτερο παράθυρο <code>splashscreen</code> που κλείνει όταν το κύριο είναι έτοιμο.</li>
+</ul>
+<p>✅ <strong>Καλή πρακτική:</strong> το splash δεν είναι λύση για αργή εκκίνηση. Δείξε γρήγορα την πρώτη οθόνη και φόρτωσε τα δεδομένα στο παρασκήνιο (εβδ. 6 Μ5, <code>use_resource</code>, async commands).</p>
+<h3>4. Γιατί είναι μεγάλο το binary;</h3>
+<p>Το debug build έχει debug symbols και καθόλου βελτιστοποίηση. Το release είναι μικρότερο, αλλά η προεπιλογή του Cargo στοχεύει <strong>ταχύτητα</strong>, όχι μέγεθος. Για mobile/desktop apps συνήθως θέλουμε ισορροπία.</p>
+<h3>5. <code>[profile.release]</code></h3>
+<pre><code class="hljs language-toml"><span class="hljs-section">[profile.release]</span>
+<span class="hljs-attr">opt-level</span> = <span class="hljs-string">&quot;s&quot;</span>      <span class="hljs-comment"># βελτιστοποίηση για μέγεθος (&quot;z&quot; = ακόμα πιο μικρό)</span>
+<span class="hljs-attr">lto</span> = <span class="hljs-literal">true</span>           <span class="hljs-comment"># Link Time Optimization σε όλα τα crates</span>
+<span class="hljs-attr">codegen-units</span> = <span class="hljs-number">1</span>    <span class="hljs-comment"># ένα κομμάτι = καλύτερη βελτιστοποίηση</span>
+<span class="hljs-attr">strip</span> = <span class="hljs-literal">true</span>         <span class="hljs-comment"># αφαιρεί symbols από το τελικό binary</span>
+<span class="hljs-attr">panic</span> = <span class="hljs-string">&quot;abort&quot;</span>      <span class="hljs-comment"># χωρίς unwinding</span>
+</code></pre><table>
+<thead>
+<tr>
+<th>Ρύθμιση</th>
+<th>Κέρδος</th>
+<th>Κόστος</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>opt-level = &quot;s&quot;</code> / <code>&quot;z&quot;</code></td>
+<td>μικρότερο binary</td>
+<td>ελαφρώς πιο αργός κώδικας (συνήθως αμελητέο σε UI apps)· μέτρα το</td>
+</tr>
+<tr>
+<td><code>lto = true</code></td>
+<td>μικρότερο και συχνά γρηγορότερο</td>
+<td><strong>πολύ</strong> πιο αργό release build</td>
+</tr>
+<tr>
+<td><code>codegen-units = 1</code></td>
+<td>καλύτερη βελτιστοποίηση</td>
+<td>πιο αργό build, λιγότερος παραλληλισμός</td>
+</tr>
+<tr>
+<td><code>strip = true</code></td>
+<td>αρκετά MB λιγότερα</td>
+<td>χωρίς symbols, τα crash reports δείχνουν διευθύνσεις αντί για ονόματα functions, εκτός αν κρατήσεις τα symbols αλλού (Μέρα 5)</td>
+</tr>
+<tr>
+<td><code>panic = &quot;abort&quot;</code></td>
+<td>λίγο μικρότερο</td>
+<td>δεν δουλεύει το <code>catch_unwind</code>: ένα panic κλείνει αμέσως την app· το UniFFI δεν μπορεί πια να μετατρέψει panic σε exception στο Kotlin/Swift</td>
+</tr>
+</tbody></table>
+<p>⚠️ Σε <strong>workspace</strong> (όπως το <code>projects/movies/</code>) τα <code>[profile.*]</code> μετράνε <strong>μόνο</strong> στο <code>Cargo.toml</code> της ρίζας του workspace. Αν το <code>src-tauri</code> είναι μέλος του workspace και βάλεις το profile στο δικό του <code>Cargo.toml</code>, το Cargo το αγνοεί με warning. Αν <strong>δεν</strong> είναι μέλος, το profile μπαίνει στο <code>src-tauri/Cargo.toml</code>. Κοίτα το <code>members</code> της ρίζας.</p>
+<p>💡 Τα profiles δεν επηρεάζουν το <code>cargo run</code> (debug). Μόνο <code>cargo build --release</code>, <code>npm run tauri build</code>, <code>dx bundle --release</code> κλπ.</p>
+<h3>6. Μέτρηση πριν και μετά</h3>
+<pre><code class="hljs language-powershell">cargo install cargo<span class="hljs-literal">-bloat</span>
+cargo bloat <span class="hljs-literal">--release</span> <span class="hljs-literal">--crates</span>        <span class="hljs-comment"># ποια crates πιάνουν χώρο</span>
+</code></pre><p>Για Android το Play Store σερβίρει σε κάθε συσκευή μόνο το ABI της (από το AAB, Μέρα 2), άρα ο χρήστης κατεβάζει περίπου το ένα τέταρτο από όσο δείχνει ένα «universal» APK με τέσσερα ABIs.</p>
+<p>Άλλα γρήγορα κέρδη: λιγότερα features στα dependencies (<code>default-features = false</code>), ένα HTTP client αντί για δύο, εικόνες σε WebP, και στο frontend του Tauri <code>npm run build</code> με tree-shaking (το Vite το κάνει ήδη).</p>
+<h3>7. Performance που φαίνεται στον χρήστη</h3>
+<ul>
+<li>Χρόνος εκκίνησης: μην κάνεις I/O ή δίκτυο πριν δείξεις το πρώτο παράθυρο.</li>
+<li>Μη μπλοκάρεις το UI thread: βαριά δουλειά σε <code>tokio::spawn</code> / <code>spawn_blocking</code> (εβδ. 5).</li>
+<li>Δοκίμαζε σε <strong>φθηνό</strong> κινητό Android, όχι μόνο στο δικό σου ή στον emulator του γρήγορου PC.</li>
+</ul>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Φτιάξε ένα εικονίδιο 1024×1024 PNG με διαφάνεια (ή πάρε ένα δωρεάν από icon library με άδεια που το επιτρέπει) και αποθήκευσέ το ως <code>projects/movies/movies-desktop/app-icon.png</code>.</li>
+<li>Τρέξε <code>npm run tauri icon ./app-icon.png</code> και δες τι δημιουργήθηκε στα <code>src-tauri/icons/</code> και <code>src-tauri/gen/android/.../res/</code>.</li>
+<li>Τρέξε <code>npm run tauri android dev</code> και δες το εικονίδιο στον launcher. Δοκίμασε κυκλικό και τετράγωνο σχήμα (αν το επιτρέπει ο launcher του emulator).</li>
+<li>Σημείωσε το μέγεθος του release build <strong>πριν</strong>: <code>npm run tauri build</code> και δες το <code>.exe</code> / installer.</li>
+<li>Πρόσθεσε το <code>[profile.release]</code> της θεωρίας στο σωστό <code>Cargo.toml</code> (ρίζα του workspace <code>projects/movies/</code> αν το <code>src-tauri</code> είναι member, αλλιώς στο <code>src-tauri/Cargo.toml</code>) με <code>opt-level = &quot;s&quot;</code>, <strong>χωρίς</strong> ακόμα <code>panic = &quot;abort&quot;</code>.</li>
+<li>Ξαναχτίσε και σύγκρινε μέγεθος και χρόνο build. Κράτα τα νούμερα σε <code>week12/day01/NOTES.md</code>.</li>
+<li>Δοκίμασε <code>opt-level = &quot;z&quot;</code> και μετά <code>panic = &quot;abort&quot;</code>. Αποφάσισε τι κρατάς και γράψε γιατί (σκέψου το UniFFI της εβδ. 10).</li>
+<li><strong>Bonus:</strong> στη native app (<code>projects/movies-android</code>) φτιάξε adaptive icon με το Image Asset Studio και ρύθμισε το <code>windowSplashScreenBackground</code> στο χρώμα του brand σου.</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri build</code> μέσα στο <code>projects/movies/movies-desktop</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 12 – Μέρα 1&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week12/day01/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week11/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week12/day02/index.html">Επόμενη →</a></footer>
+</body>
+</html>

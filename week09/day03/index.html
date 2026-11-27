@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 9 – Μέρα 3: Setup iOS: Xcode, tauri ios init, simulator και συσκευή (θέλει Mac) 🍏</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week09/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week09/day04/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 9 – Μέρα 3: Setup iOS: Xcode, <code>tauri ios init</code>, simulator και συσκευή (θέλει Mac) 🍏</h1>
+<p>Η ίδια Tauri app τρέχει και σε iPhone, αλλά με έναν σκληρό όρο: <strong>χρειάζεσαι Mac</strong>. Σήμερα μαθαίνεις τη ροή ώστε, όταν βρεθείς μπροστά σε Mac, να τη στήσεις σε μισή ώρα. Αν δεν έχεις Mac, στο τέλος υπάρχει εναλλακτική άσκηση σε Android.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Γιατί μόνο σε Mac</h3>
+<p>Το iOS SDK, ο linker της Apple, ο simulator και το <strong>code signing</strong> υπάρχουν μόνο μέσα στο <strong>Xcode</strong>, και το Xcode τρέχει μόνο σε <strong>macOS</strong>. Δεν υπάρχει νόμιμος τρόπος να χτίσεις iOS app σε Windows.</p>
+<table>
+<thead>
+<tr>
+<th>Έχεις...</th>
+<th>Τι κάνεις αυτή τη μέρα</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Mac (Apple Silicon ή Intel)</td>
+<td>όλη την άσκηση</td>
+</tr>
+<tr>
+<td>Μόνο Windows</td>
+<td>διαβάζεις τη θεωρία + την <strong>εναλλακτική άσκηση</strong> στο τέλος</td>
+</tr>
+<tr>
+<td>Windows, αλλά θα θες iOS αργότερα</td>
+<td>σημειώνεις τα βήματα· στην εβδ. 12 βλέπουμε build σε <strong>macOS runner</strong> του GitHub Actions</td>
+</tr>
+</tbody></table>
+<h3>2. Prerequisites σε macOS</h3>
+<p>Σύμφωνα με τα <a href="https://v2.tauri.app/start/prerequisites/">docs του Tauri</a>:</p>
+<ol>
+<li><strong>Xcode</strong> ολόκληρο από το App Store (όχι μόνο τα Command Line Tools). Άνοιξέ το μία φορά για να αποδεχτείς την άδεια και να κατεβάσει τα components του iOS.</li>
+<li><strong>Homebrew</strong> (από το <a href="https://brew.sh">brew.sh</a>) και μέσω αυτού <strong>CocoaPods</strong>:</li>
+</ol>
+<pre><code class="hljs language-bash">brew install cocoapods
+</code></pre><ol start="3">
+<li>Rust, Node και τα iOS targets:</li>
+</ol>
+<pre><code class="hljs language-bash">rustup target add aarch64-apple-ios x86_64-apple-ios aarch64-apple-ios-sim
+</code></pre><table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Για</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>aarch64-apple-ios</code></td>
+<td>πραγματικό iPhone/iPad</td>
+</tr>
+<tr>
+<td><code>aarch64-apple-ios-sim</code></td>
+<td>simulator σε Mac M1/M2/M3/...</td>
+</tr>
+<tr>
+<td><code>x86_64-apple-ios</code></td>
+<td>simulator σε Mac με Intel</td>
+</tr>
+</tbody></table>
+<h3>3. <code>tauri ios init</code> και <code>tauri ios dev</code></h3>
+<pre><code class="hljs language-bash">npm run tauri ios init       <span class="hljs-comment"># φτιάχνει το src-tauri/gen/apple/ (Xcode project)</span>
+npm run tauri ios dev        <span class="hljs-comment"># σε ρωτάει για simulator ή διαλέγει συνδεδεμένη συσκευή</span>
+npm run tauri ios dev <span class="hljs-string">&#x27;iPhone 15&#x27;</span>   <span class="hljs-comment"># συγκεκριμένος simulator</span>
+npm run tauri ios dev -- --open     <span class="hljs-comment"># ανοίγει το Xcode</span>
+</code></pre><p>⚠️ Με το <code>--open</code> το Tauri CLI πρέπει να <strong>μείνει ανοιχτό</strong> όσο δουλεύεις στο Xcode: σερβίρει το frontend και χτίζει τη Rust.</p>
+<p>💡 Το Xcode project έχει ένα build phase που καλεί το Tauri CLI. Αν χρησιμοποιείς version manager για Node (π.χ. <code>nvm</code>), το Xcode μπορεί να μη βλέπει το <code>PATH</code> σου. Τότε εγκατάστησε Node «κανονικά» ή μέσω Homebrew.</p>
+<h3>4. Simulator vs συσκευή</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Simulator</th>
+<th>Πραγματικό iPhone</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Υπογραφή (signing)</td>
+<td>δεν χρειάζεται</td>
+<td>θέλει Apple ID / Development Team</td>
+</tr>
+<tr>
+<td>Κάμερα, biometrics, haptics</td>
+<td>περιορισμένα ή καθόλου</td>
+<td>κανονικά</td>
+</tr>
+<tr>
+<td>Δίκτυο προς dev server</td>
+<td>το <code>localhost</code> του Mac</td>
+<td>η IP του Mac στο Wi-Fi</td>
+</tr>
+</tbody></table>
+<p>Για συσκευή, βάλε το Team ID σου στο <code>tauri.conf.json</code>:</p>
+<pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;bundle&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;iOS&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+      <span class="hljs-attr">&quot;developmentTeam&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;ABCDE12345&quot;</span>
+    <span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span>
+</code></pre><p>(Το βρίσκεις στο Xcode → Settings → Accounts, αφού προσθέσεις το Apple ID σου. Δωρεάν λογαριασμός αρκεί για δοκιμές στο δικό σου κινητό· για App Store θέλει το πληρωμένο Apple Developer Program, εβδ. 12.)</p>
+<p>Στην πρώτη εκτέλεση το iOS ρωτάει αν η app μπορεί να βρει συσκευές στο <strong>τοπικό δίκτυο</strong>. Πάτα «Allow» και ξανάνοιξε την app: έτσι φτάνει στον dev server.</p>
+<h3>5. Debugging στο iOS</h3>
+<ul>
+<li>Στο Safari του Mac: <strong>Settings → Advanced → Show features for web developers</strong>.</li>
+<li>Σε πραγματικό iPhone: <strong>Ρυθμίσεις → Safari → Για προχωρημένους → Web Inspector</strong>.</li>
+<li>Μετά, από το μενού <strong>Develop</strong> του Safari διαλέγεις τη συσκευή και το WebView της app.</li>
+</ul>
+<h3>6. <code>Info.plist</code>: οι «άδειες» του iOS</h3>
+<p>Κάθε πρόσβαση σε κάμερα, τοποθεσία, Face ID θέλει ένα κείμενο που εξηγεί στον χρήστη <strong>γιατί</strong>. Το Tauri διαβάζει το <code>src-tauri/Info.ios.plist</code> και το συγχωνεύει στο τελικό <code>Info.plist</code>:</p>
+<pre><code class="hljs language-xml"><span class="hljs-meta">&lt;?xml version=<span class="hljs-string">&quot;1.0&quot;</span> encoding=<span class="hljs-string">&quot;UTF-8&quot;</span>?&gt;</span>
+<span class="hljs-meta">&lt;!DOCTYPE <span class="hljs-keyword">plist</span> <span class="hljs-keyword">PUBLIC</span> <span class="hljs-string">&quot;-//Apple//DTD PLIST 1.0//EN&quot;</span> <span class="hljs-string">&quot;http://www.apple.com/DTDs/PropertyList-1.0.dtd&quot;</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">plist</span> <span class="hljs-attr">version</span>=<span class="hljs-string">&quot;1.0&quot;</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">dict</span>&gt;</span>
+  <span class="hljs-tag">&lt;<span class="hljs-name">key</span>&gt;</span>NSCameraUsageDescription<span class="hljs-tag">&lt;/<span class="hljs-name">key</span>&gt;</span>
+  <span class="hljs-tag">&lt;<span class="hljs-name">string</span>&gt;</span>Σκανάρισμα QR κωδικών ταινιών<span class="hljs-tag">&lt;/<span class="hljs-name">string</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">dict</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">plist</span>&gt;</span>
+</code></pre><p>⚠️ Χωρίς το κατάλληλο κλειδί, η app <strong>κλείνει απότομα</strong> τη στιγμή που ζητάει την άδεια. Θα το χρησιμοποιήσουμε στο μάθημα 5.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> κράτα τον κώδικα <strong>ίδιο</strong> για Android και iOS. Οι διαφορές πάνε σε <code>#[cfg(target_os = &quot;ios&quot;)]</code> στη Rust ή σε ξεχωριστά capability files, όχι σε δύο εκδόσεις της app.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p><strong>Με Mac:</strong></p>
+<ol>
+<li>Εγκατάστησε Xcode, Homebrew, CocoaPods και τα 3 iOS targets.</li>
+<li>Αντέγραψε στο Mac το project της χθεσινής άσκησης (<code>week09/day02/exercise</code>) μέσω git και τρέξε <code>npm install</code>.</li>
+<li>Τρέξε <code>npm run tauri ios init</code> και άνοιξε το <code>src-tauri/gen/apple/</code> στο Finder: βρες το <code>.xcodeproj</code>.</li>
+<li>Τρέξε <code>npm run tauri ios dev</code> σε simulator. Άλλαξε κείμενο στο <code>App.tsx</code> και δες το hot reload.</li>
+<li>Άνοιξε το Web Inspector του Safari και γράψε στο console <code>navigator.userAgent</code>.</li>
+<li>Πρόσθεσε <code>src-tauri/Info.ios.plist</code> με ένα <code>NSCameraUsageDescription</code> (θα το χρειαστούμε στο μάθημα 5).</li>
+<li>Αν έχεις iPhone: πρόσθεσε το Apple ID σου στο Xcode, βάλε το <code>developmentTeam</code> και τρέξε σε συσκευή.</li>
+</ol>
+<p><strong>Χωρίς Mac (εναλλακτική):</strong></p>
+<ol>
+<li>Στο project της χθεσινής άσκησης, πρόσθεσε στο <code>lib.rs</code> ένα command <code>platform_info()</code> που επιστρέφει <code>String</code> με <code>std::env::consts::OS</code> και <code>std::env::consts::ARCH</code>.</li>
+<li>Κάλεσέ το με <code>invoke</code> από το <code>App.tsx</code> και δείξε το αποτέλεσμα.</li>
+<li>Τρέξε το σε desktop (<code>npm run tauri dev</code>) και σε Android emulator: τι τυπώνει στο καθένα;</li>
+<li>Πρόσθεσε <code>src-tauri/Info.ios.plist</code> με <code>NSCameraUsageDescription</code>: είναι απλό αρχείο, φτιάχνεται και σε Windows και θα είναι έτοιμο όταν βρεθεί Mac.</li>
+<li>Γράψε στο <code>README.md</code> της άσκησης τα βήματα iOS που θα έκανες, σαν checklist για το μέλλον.</li>
+</ol>
+<p><strong>Bonus:</strong> κοίτα στο <code>src-tauri/gen/apple/</code> (ή στο αντίστοιχο repo κάποιου open-source Tauri app στο GitHub) τι περιέχει το <code>project.yml</code>. Το Tauri χρησιμοποιεί το XcodeGen για να φτιάξει το Xcode project.</p>
+<p>Τρέξιμο: <code>npm run tauri ios dev</code> (Mac) ή <code>npm run tauri android dev</code> (εναλλακτική) μέσα στο <code>week09/day02/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 9 – Μέρα 3&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week09/day03/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week09/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week09/day04/index.html">Επόμενη →</a></footer>
+</body>
+</html>

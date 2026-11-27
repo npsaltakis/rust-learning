@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 12 – Μέρα 2: Android release: keystore, AAB, signing 🔐</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week12/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week12/day03/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 12 – Μέρα 2: Android release: keystore, AAB, signing 🔐</h1>
+<p>Το Google Play δέχεται μόνο <strong>υπογεγραμμένα</strong> πακέτα σε μορφή <strong>AAB</strong> (Android App Bundle). Η υπογραφή αποδεικνύει ότι κάθε νέα έκδοση έρχεται από σένα. Αν χάσεις το κλειδί ή διαρρεύσει, έχεις σοβαρό πρόβλημα. Σήμερα φτιάχνουμε keystore, ρυθμίζουμε το Gradle και βγάζουμε το πρώτο release AAB, για την Tauri και για τη native app.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. APK vs AAB</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>APK</th>
+<th>AAB</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Τι είναι</td>
+<td>εγκαταστήσιμο πακέτο</td>
+<td>«πρώτη ύλη» που ανεβαίνει στο Play</td>
+</tr>
+<tr>
+<td>Ποιος φτιάχνει τα APK για κάθε συσκευή</td>
+<td>εσύ (ένα για όλες ή ανά ABI)</td>
+<td>το Google Play, ανά συσκευή</td>
+</tr>
+<tr>
+<td>Χρήση</td>
+<td>sideload, δοκιμές, άλλα stores</td>
+<td><strong>υποχρεωτικό</strong> για νέες apps στο Google Play</td>
+</tr>
+</tbody></table>
+<h3>2. Play App Signing: δύο κλειδιά</h3>
+<ul>
+<li><strong>Upload key</strong>: το δικό σου κλειδί. Υπογράφεις με αυτό το AAB που ανεβάζεις.</li>
+<li><strong>App signing key</strong>: το κρατάει η Google και υπογράφει τα APK που κατεβάζουν οι χρήστες.</li>
+</ul>
+<p>Αν χάσεις το upload key, μπορείς να ζητήσεις reset από την υποστήριξη του Play Console. Παρ&#39; όλα αυτά, φύλαξέ το σαν κωδικό τράπεζας.</p>
+<h3>3. Δημιουργία keystore</h3>
+<pre><code class="hljs language-powershell">keytool <span class="hljs-literal">-genkey</span> <span class="hljs-literal">-v</span> <span class="hljs-literal">-keystore</span> <span class="hljs-variable">$env:USERPROFILE</span>\upload<span class="hljs-literal">-keystore</span>.jks `
+  <span class="hljs-literal">-storetype</span> JKS <span class="hljs-literal">-keyalg</span> RSA <span class="hljs-literal">-keysize</span> <span class="hljs-number">2048</span> <span class="hljs-literal">-validity</span> <span class="hljs-number">10000</span> <span class="hljs-literal">-alias</span> upload
+</code></pre><ul>
+<li>Το <code>keytool</code> έρχεται με το JDK. Αν δεν το βρίσκει, χρησιμοποίησε αυτό του Android Studio (<code>C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe</code>).</li>
+<li>Σου ζητάει κωδικό και στοιχεία (όνομα, οργανισμός). Ο κωδικός <strong>δεν</strong> γράφεται πουθενά στο repo.</li>
+<li>Το αρχείο μπαίνει <strong>έξω</strong> από το repo (εδώ στον φάκελο χρήστη).</li>
+</ul>
+<p>⚠️ <strong>Ποτέ</strong> commit το <code>.jks</code> ή το <code>keystore.properties</code>. Κράτα αντίγραφο του keystore και του κωδικού σε password manager ή ασφαλές backup. Αν ένα keystore έγινε ποτέ commit, η διαγραφή του αρχείου δεν αρκεί: θεώρησέ το εκτεθειμένο και ζήτα reset του upload key.</p>
+<h3>4. Tauri: <code>keystore.properties</code> και Gradle</h3>
+<p>Αρχείο <code>src-tauri/gen/android/keystore.properties</code>:</p>
+<pre><code class="hljs language-properties"><span class="hljs-attr">password</span>=<span class="hljs-string">&lt;ο κωδικός που έδωσες στο keytool&gt;</span>
+<span class="hljs-attr">keyAlias</span>=<span class="hljs-string">upload</span>
+<span class="hljs-attr">storeFile</span>=<span class="hljs-string">C:\\Users\\&lt;χρήστης&gt;\\upload-keystore.jks</span>
+</code></pre><p>Στο <code>.gitignore</code> του project:</p>
+<pre><code class="hljs">src-tauri/gen/android/keystore.properties
+*.jks
+*.keystore
+</code></pre><p>Στο <code>src-tauri/gen/android/app/build.gradle.kts</code> (προσοχή: υπάρχουν κι άλλα <code>build.gradle.kts</code>, θέλουμε αυτό μέσα στο <code>app/</code>):</p>
+<pre><code class="hljs language-kotlin"><span class="hljs-keyword">import</span> java.io.FileInputStream
+<span class="hljs-keyword">import</span> java.util.Properties   <span class="hljs-comment">// αν δεν υπάρχει ήδη στην κορυφή</span>
+
+android {
+    <span class="hljs-comment">// ...</span>
+    signingConfigs {
+        create(<span class="hljs-string">&quot;release&quot;</span>) {
+            <span class="hljs-keyword">val</span> keystorePropertiesFile = rootProject.file(<span class="hljs-string">&quot;keystore.properties&quot;</span>)
+            <span class="hljs-keyword">val</span> keystoreProperties = Properties()
+            <span class="hljs-keyword">if</span> (keystorePropertiesFile.exists()) {
+                keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+            }
+            keyAlias = keystoreProperties[<span class="hljs-string">&quot;keyAlias&quot;</span>] <span class="hljs-keyword">as</span> String
+            keyPassword = keystoreProperties[<span class="hljs-string">&quot;password&quot;</span>] <span class="hljs-keyword">as</span> String
+            storeFile = file(keystoreProperties[<span class="hljs-string">&quot;storeFile&quot;</span>] <span class="hljs-keyword">as</span> String)
+            storePassword = keystoreProperties[<span class="hljs-string">&quot;password&quot;</span>] <span class="hljs-keyword">as</span> String
+        }
+    }
+    buildTypes {
+        getByName(<span class="hljs-string">&quot;release&quot;</span>) {
+            signingConfig = signingConfigs.getByName(<span class="hljs-string">&quot;release&quot;</span>)
+            <span class="hljs-comment">// ... ό,τι υπήρχε ήδη</span>
+        }
+    }
+}
+</code></pre><p>Αυτό είναι το παράδειγμα των επίσημων docs του Tauri (<a href="https://v2.tauri.app/distribute/sign/android/">Android Code Signing</a>). Στο CI, το <code>keystore.properties</code> και το <code>.jks</code> (σε base64) φτιάχνονται από GitHub Secrets.</p>
+<h3>5. Build του AAB (Tauri)</h3>
+<pre><code class="hljs language-powershell">npm run tauri android build <span class="hljs-literal">--</span> <span class="hljs-literal">--aab</span>
+</code></pre><p>Το αρχείο βγαίνει στο <code>src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab</code>. Περιέχει και τα τέσσερα ABIs· το Play δίνει σε κάθε συσκευή μόνο το δικό της. Με <code>--apk</code> παίρνεις APK για δοκιμή σε συσκευή.</p>
+<h3>6. <code>versionCode</code> και <code>versionName</code></h3>
+<ul>
+<li><code>versionName</code>: αυτό που βλέπει ο χρήστης (<code>1.2.0</code>).</li>
+<li><code>versionCode</code>: ακέραιος που <strong>πρέπει να μεγαλώνει</strong> σε κάθε upload. Το Play απορρίπτει ίδιο ή μικρότερο.</li>
+</ul>
+<p>Στο Tauri, και τα δύο βγαίνουν από το <code>version</code> του <code>tauri.conf.json</code>: <code>versionCode = major*1000000 + minor*1000 + patch</code> (άρα <code>1.2.3</code> → <code>1002003</code>). Για δικό σου σχήμα:</p>
+<pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;version&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;1.0.0&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;bundle&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;android&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;versionCode&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">100</span> <span class="hljs-punctuation">}</span> <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span>
+</code></pre><h3>7. Native app (<code>projects/movies-android</code>)</h3>
+<p>Ίδια λογική, στο <code>app/build.gradle.kts</code> του Android Studio project: το ίδιο <code>signingConfigs</code> block, και οι εκδόσεις στο <code>defaultConfig</code>:</p>
+<pre><code class="hljs language-kotlin">defaultConfig {
+    applicationId = <span class="hljs-string">&quot;com.example.movies&quot;</span>
+    versionCode = <span class="hljs-number">1</span>
+    versionName = <span class="hljs-string">&quot;1.0.0&quot;</span>
+}
+</code></pre><pre><code class="hljs language-powershell">cargo ndk <span class="hljs-literal">-t</span> arm64<span class="hljs-literal">-v8a</span> <span class="hljs-literal">-t</span> armeabi<span class="hljs-literal">-v7a</span> <span class="hljs-literal">-t</span> x86_64 <span class="hljs-literal">-o</span> app/src/main/jniLibs build <span class="hljs-literal">--release</span>   <span class="hljs-comment"># όπως στην εβδ. 10</span>
+.\gradlew bundleRelease
+</code></pre><p>Το AAB βγαίνει στο <code>app/build/outputs/bundle/release/app-release.aab</code>. Εναλλακτικά: Android Studio → Build → Generate Signed App Bundle / APK.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> πριν ανεβάσεις, εγκατέστησε ένα <strong>release</strong> build σε πραγματική συσκευή. Bugs που κρύβονται στο debug (π.χ. R8/minify που σβήνει κλάσεις που χρειάζεται το JNA του UniFFI) εμφανίζονται μόνο στο release.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Φτιάξε το upload keystore με <code>keytool</code> στον φάκελο χρήστη. Αποθήκευσε τον κωδικό σε password manager.</li>
+<li>Πρόσθεσε τα <code>keystore.properties</code>, <code>*.jks</code>, <code>*.keystore</code> στο <code>.gitignore</code> και τρέξε <code>git status</code> για να επιβεβαιώσεις ότι δεν εμφανίζονται.</li>
+<li>Γράψε το <code>src-tauri/gen/android/keystore.properties</code> για τις «Ταινίες».</li>
+<li>Πρόσθεσε το <code>signingConfigs</code> και το <code>signingConfig</code> στο <code>app/build.gradle.kts</code>.</li>
+<li>Όρισε <code>&quot;version&quot;: &quot;1.0.0&quot;</code> στο <code>tauri.conf.json</code>. Υπολόγισε τι <code>versionCode</code> θα βγει.</li>
+<li><code>npm run tauri android build -- --aab</code>. Βρες το <code>.aab</code> και σημείωσε το μέγεθός του.</li>
+<li>Βγάλε και APK (<code>-- --apk</code>) και εγκατέστησέ το σε emulator ή κινητό (<code>adb install &lt;apk&gt;</code>). Έλεγξε αναζήτηση και αγαπημένα.</li>
+<li><strong>Bonus:</strong> κάνε το ίδιο για τη native app: signing στο Gradle και <code>.\gradlew bundleRelease</code>. Αν η app κρασάρει μόνο στο release, έλεγξε τους κανόνες ProGuard/R8 για το JNA (<code>-keep class com.sun.jna.** { *; }</code>).</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri android build -- --aab</code> μέσα στο <code>projects/movies/movies-desktop</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 12 – Μέρα 2&quot;</code>, <code>git push</code>. Πριν το push, <code>git status</code>: κανένα <code>.jks</code> ή <code>keystore.properties</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week12/day02/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week12/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week12/day03/index.html">Επόμενη →</a></footer>
+</body>
+</html>

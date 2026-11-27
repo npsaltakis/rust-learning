@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 3 – Μέρα 2: Collections: Vec, HashMap, HashSet 🗃️</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week03/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week03/day03/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 3 – Μέρα 2: Collections: <code>Vec</code>, <code>HashMap</code>, <code>HashSet</code> 🗃️</h1>
+<p>Στην PHP ένα <code>array</code> κάνει τα πάντα: λίστα, λεξικό, σύνολο. Στη Rust κάθε δουλειά έχει τον δικό της τύπο, με σαφές κόστος και σαφή συμπεριφορά. Σήμερα μαθαίνεις τους τρεις που θα χρησιμοποιείς καθημερινά.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Ποιο πότε</h3>
+<table>
+<thead>
+<tr>
+<th>Τύπος</th>
+<th>Τι είναι</th>
+<th>Στην PHP / JS</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Vec&lt;T&gt;</code></td>
+<td>λίστα με σειρά, μεγαλώνει</td>
+<td><code>[1, 2, 3]</code> / <code>Array</code></td>
+</tr>
+<tr>
+<td><code>HashMap&lt;K, V&gt;</code></td>
+<td>κλειδί → τιμή, χωρίς σειρά</td>
+<td><code>[&#39;a&#39; =&gt; 1]</code> / <code>Map</code></td>
+</tr>
+<tr>
+<td><code>HashSet&lt;T&gt;</code></td>
+<td>μοναδικές τιμές, χωρίς σειρά</td>
+<td><code>array_unique</code> / <code>Set</code></td>
+</tr>
+<tr>
+<td><code>BTreeMap&lt;K, V&gt;</code></td>
+<td>σαν <code>HashMap</code>, <strong>ταξινομημένο</strong> κατά κλειδί</td>
+<td><code>ksort</code></td>
+</tr>
+</tbody></table>
+<p>Όλα ζουν στο heap και έχουν <strong>έναν</strong> τύπο στοιχείων: ένα <code>Vec&lt;i32&gt;</code> δεν μπορεί να έχει και strings μέσα.</p>
+<h3>2. <code>Vec&lt;T&gt;</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">v</span>: <span class="hljs-type">Vec</span>&lt;<span class="hljs-type">i32</span>&gt; = <span class="hljs-type">Vec</span>::<span class="hljs-title function_ invoke__">new</span>();
+v.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-number">10</span>);
+v.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-number">20</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">w</span> = <span class="hljs-built_in">vec!</span>[<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>];               <span class="hljs-comment">// macro για αρχικές τιμές</span>
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">first</span> = w[<span class="hljs-number">0</span>];                    <span class="hljs-comment">// panic αν δεν υπάρχει</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">maybe</span> = w.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">10</span>);               <span class="hljs-comment">// Option&lt;&amp;i32&gt;: None, χωρίς panic</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">last</span> = v.<span class="hljs-title function_ invoke__">pop</span>();                  <span class="hljs-comment">// Option&lt;i32&gt;: Some(20)</span>
+
+<span class="hljs-keyword">for</span> <span class="hljs-variable">x</span> <span class="hljs-keyword">in</span> &amp;w { <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{x}&quot;</span>); }     <span class="hljs-comment">// διάβασμα (δανεισμός)</span>
+<span class="hljs-keyword">for</span> <span class="hljs-variable">x</span> <span class="hljs-keyword">in</span> &amp;<span class="hljs-keyword">mut</span> v { *x *= <span class="hljs-number">2</span>; }         <span class="hljs-comment">// αλλαγή στη θέση τους</span>
+
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{} στοιχεία, περιέχει το 2; {}&quot;</span>, w.<span class="hljs-title function_ invoke__">len</span>(), w.<span class="hljs-title function_ invoke__">contains</span>(&amp;<span class="hljs-number">2</span>));
+</code></pre><p>Άλλα χρήσιμα: <code>insert(i, x)</code>, <code>remove(i)</code>, <code>retain(|x| ...)</code>, <code>sort()</code>, <code>dedup()</code>, <code>extend(...)</code>, <code>is_empty()</code>.</p>
+<p>⚠️ Ο borrow checker της εβδ. 2 ισχύει κι εδώ:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">v</span> = <span class="hljs-built_in">vec!</span>[<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>];
+<span class="hljs-keyword">let</span> <span class="hljs-variable">first</span> = &amp;v[<span class="hljs-number">0</span>];
+v.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-number">4</span>);              <span class="hljs-comment">// ❌ δεν κάνει compile: το push μπορεί να μετακινήσει τα δεδομένα</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{first}&quot;</span>);
+</code></pre><h3>3. <code>HashMap&lt;K, V&gt;</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::collections::HashMap;
+
+<span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">stock</span>: HashMap&lt;<span class="hljs-type">String</span>, <span class="hljs-type">u32</span>&gt; = HashMap::<span class="hljs-title function_ invoke__">new</span>();
+stock.<span class="hljs-title function_ invoke__">insert</span>(<span class="hljs-string">&quot;μήλα&quot;</span>.<span class="hljs-title function_ invoke__">to_string</span>(), <span class="hljs-number">10</span>);
+stock.<span class="hljs-title function_ invoke__">insert</span>(<span class="hljs-string">&quot;αχλάδια&quot;</span>.<span class="hljs-title function_ invoke__">to_string</span>(), <span class="hljs-number">4</span>);
+
+<span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(n) = stock.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-string">&quot;μήλα&quot;</span>) {        <span class="hljs-comment">// Option&lt;&amp;u32&gt;</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Μήλα: {n}&quot;</span>);
+}
+stock.<span class="hljs-title function_ invoke__">remove</span>(<span class="hljs-string">&quot;αχλάδια&quot;</span>);
+
+<span class="hljs-keyword">for</span> (name, qty) <span class="hljs-keyword">in</span> &amp;stock {                  <span class="hljs-comment">// ΤΥΧΑΙΑ σειρά!</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{name}: {qty}&quot;</span>);
+}
+</code></pre><p>💡 Το <code>get</code> δέχεται <code>&amp;str</code> ακόμα κι αν τα κλειδιά είναι <code>String</code>. Δεν χρειάζεται να φτιάξεις <code>String</code> για να ψάξεις.</p>
+<h3>4. Το entry API</h3>
+<p>Το πιο συνηθισμένο μοτίβο: «αν υπάρχει το κλειδί, άλλαξέ το· αλλιώς βάλε αρχική τιμή».</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">text</span> = <span class="hljs-string">&quot;η γάτα και η άλλη γάτα&quot;</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">counts</span>: HashMap&lt;&amp;<span class="hljs-type">str</span>, <span class="hljs-type">usize</span>&gt; = HashMap::<span class="hljs-title function_ invoke__">new</span>();
+<span class="hljs-keyword">for</span> <span class="hljs-variable">word</span> <span class="hljs-keyword">in</span> text.<span class="hljs-title function_ invoke__">split_whitespace</span>() {
+    *counts.<span class="hljs-title function_ invoke__">entry</span>(word).<span class="hljs-title function_ invoke__">or_insert</span>(<span class="hljs-number">0</span>) += <span class="hljs-number">1</span>;
+}
+<span class="hljs-comment">// {&quot;η&quot;: 2, &quot;γάτα&quot;: 2, &quot;και&quot;: 1, &quot;άλλη&quot;: 1} (με τυχαία σειρά)</span>
+</code></pre><p>Το <code>entry(k).or_insert(v)</code> επιστρέφει <code>&amp;mut V</code>, γι&#39; αυτό το <code>*</code> πριν το <code>+=</code>. Στην PHP θα έγραφες <code>$counts[$w] = ($counts[$w] ?? 0) + 1;</code>.</p>
+<p>Παραλλαγές: <code>.or_default()</code> (βάζει <code>0</code>, <code>&quot;&quot;</code>, <code>Vec::new()</code>), <code>.or_insert_with(Vec::new)</code>. Ομαδοποίηση:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">by_letter</span>: HashMap&lt;<span class="hljs-type">char</span>, <span class="hljs-type">Vec</span>&lt;&amp;<span class="hljs-type">str</span>&gt;&gt; = HashMap::<span class="hljs-title function_ invoke__">new</span>();
+<span class="hljs-keyword">for</span> <span class="hljs-variable">w</span> <span class="hljs-keyword">in</span> [<span class="hljs-string">&quot;άλφα&quot;</span>, <span class="hljs-string">&quot;άνεμος&quot;</span>, <span class="hljs-string">&quot;βήτα&quot;</span>] {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">first</span> = w.<span class="hljs-title function_ invoke__">chars</span>().<span class="hljs-title function_ invoke__">next</span>().<span class="hljs-title function_ invoke__">unwrap</span>();
+    by_letter.<span class="hljs-title function_ invoke__">entry</span>(first).<span class="hljs-title function_ invoke__">or_default</span>().<span class="hljs-title function_ invoke__">push</span>(w);
+}
+</code></pre><h3>5. <code>HashSet&lt;T&gt;</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::collections::HashSet;
+
+<span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">seen</span> = HashSet::<span class="hljs-title function_ invoke__">new</span>();
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, seen.<span class="hljs-title function_ invoke__">insert</span>(<span class="hljs-string">&quot;rust&quot;</span>));   <span class="hljs-comment">// true: μπήκε</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, seen.<span class="hljs-title function_ invoke__">insert</span>(<span class="hljs-string">&quot;rust&quot;</span>));   <span class="hljs-comment">// false: υπήρχε ήδη</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, seen.<span class="hljs-title function_ invoke__">len</span>());            <span class="hljs-comment">// 1</span>
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">a</span>: HashSet&lt;<span class="hljs-type">i32</span>&gt; = [<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>].<span class="hljs-title function_ invoke__">into_iter</span>().<span class="hljs-title function_ invoke__">collect</span>();
+<span class="hljs-keyword">let</span> <span class="hljs-variable">b</span>: HashSet&lt;<span class="hljs-type">i32</span>&gt; = [<span class="hljs-number">2</span>, <span class="hljs-number">3</span>, <span class="hljs-number">4</span>].<span class="hljs-title function_ invoke__">into_iter</span>().<span class="hljs-title function_ invoke__">collect</span>();
+<span class="hljs-keyword">let</span> <span class="hljs-variable">common</span>: <span class="hljs-type">Vec</span>&lt;_&gt; = a.<span class="hljs-title function_ invoke__">intersection</span>(&amp;b).<span class="hljs-title function_ invoke__">collect</span>();   <span class="hljs-comment">// [2, 3] σε τυχαία σειρά</span>
+</code></pre><p>Επίσης: <code>union</code>, <code>difference</code>, <code>contains</code>.</p>
+<h3>6. Σειρά και ταξινόμηση</h3>
+<p><code>HashMap</code> και <code>HashSet</code> <strong>δεν</strong> κρατούν σειρά, και η σειρά αλλάζει από εκτέλεση σε εκτέλεση. Αν θες σταθερή έξοδο:</p>
+<ul>
+<li><code>BTreeMap</code> / <code>BTreeSet</code>: πάντα ταξινομημένα κατά κλειδί.</li>
+<li>ή μάζεψε σε <code>Vec</code> και ταξινόμησε:</li>
+</ul>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">pairs</span>: <span class="hljs-type">Vec</span>&lt;(&amp;<span class="hljs-type">str</span>, <span class="hljs-type">usize</span>)&gt; = counts.<span class="hljs-title function_ invoke__">into_iter</span>().<span class="hljs-title function_ invoke__">collect</span>();
+pairs.<span class="hljs-title function_ invoke__">sort_by</span>(|a, b| b.<span class="hljs-number">1</span>.<span class="hljs-title function_ invoke__">cmp</span>(&amp;a.<span class="hljs-number">1</span>));   <span class="hljs-comment">// φθίνουσα κατά πλήθος</span>
+</code></pre><p>Τα <code>|a, b| ...</code> είναι <strong>closures</strong> (σαν arrow functions της JS). Τα βλέπουμε αναλυτικά στην εβδ. 4.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> όταν η έξοδος πρέπει να είναι σταθερή (tests, αρχεία, UI), μην βασίζεσαι στη σειρά ενός <code>HashMap</code>.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p>Ένας μετρητής λέξεων για κείμενο.</p>
+<ol>
+<li><code>cargo new week03/day02/exercise --name w03d02</code>.</li>
+<li>Βάλε στο <code>main</code> ένα <code>const TEXT: &amp;str</code> με 3–4 προτάσεις στα ελληνικά (με επαναλήψεις λέξεων και σημεία στίξης).</li>
+<li>Γράψε <code>fn words(text: &amp;str) -&gt; Vec&lt;String&gt;</code>: <code>split_whitespace()</code>, αφαίρεσε στίξη με <code>trim_matches(|c: char| !c.is_alphanumeric())</code>, κάνε <code>to_lowercase()</code>, πέτα τα κενά.</li>
+<li>Γράψε <code>fn count(words: &amp;[String]) -&gt; HashMap&lt;String, usize&gt;</code> με το entry API.</li>
+<li>Τύπωσε τις 5 πιο συχνές λέξεις, ταξινομημένες κατά πλήθος (και αλφαβητικά σε ισοπαλία: <code>b.1.cmp(&amp;a.1).then(a.0.cmp(&amp;b.0))</code>).</li>
+<li>Με ένα <code>HashSet</code> τύπωσε πόσες <strong>διαφορετικές</strong> λέξεις έχει το κείμενο.</li>
+<li>Γράψε <code>fn by_first_letter(words: &amp;[String]) -&gt; BTreeMap&lt;char, Vec&lt;String&gt;&gt;</code> και τύπωσέ το: πρόσεξε ότι βγαίνει ταξινομημένο.</li>
+<li>Τρέξε 3 φορές μια εκτύπωση του <code>HashMap</code> απευθείας με <code>{:?}</code> και δες ότι η σειρά αλλάζει.</li>
+<li><strong>Bonus:</strong> δύο κείμενα, και τύπωσε τις κοινές λέξεις τους με <code>intersection</code>.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week03/day02/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 3 – Μέρα 2&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week03/day02/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week03/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week03/day03/index.html">Επόμενη →</a></footer>
+</body>
+</html>

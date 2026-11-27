@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 8 – Μέρα 3: Code signing και auto-updater ✍️</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week08/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week08/day04/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 8 – Μέρα 3: Code signing και auto-updater ✍️</h1>
+<p>Ένα unsigned <code>.exe</code> που κατεβαίνει από το internet φέρνει την μπλε οθόνη του SmartScreen «Windows protected your PC», και στο macOS απλώς δεν ανοίγει. Και όταν βγάλεις τη v1.1, δεν θες να στείλεις email σε όλους «κατεβάστε ξανά». Σήμερα: <strong>υπογραφή κώδικα</strong> (γενική εικόνα) και <strong>updater</strong> (πρακτικά).</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Δύο διαφορετικές υπογραφές: μην τις μπερδεύεις</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Code signing (OS)</th>
+<th>Updater signing (Tauri)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Τι αποδεικνύει</td>
+<td>«αυτό το app το έφτιαξε ο εκδότης Χ»</td>
+<td>«αυτό το update το έφτιαξε ο ίδιος που έφτιαξε το app»</td>
+</tr>
+<tr>
+<td>Ποιος το ελέγχει</td>
+<td>Windows (SmartScreen), macOS (Gatekeeper)</td>
+<td>το updater plugin του app σου</td>
+</tr>
+<tr>
+<td>Κλειδί</td>
+<td>πιστοποιητικό από CA / Apple / Azure (κοστίζει)</td>
+<td>ζεύγος κλειδιών από το <code>tauri signer generate</code> (δωρεάν)</td>
+</tr>
+<tr>
+<td>Υποχρεωτικό;</td>
+<td>όχι, αλλά χωρίς αυτό έχεις προειδοποιήσεις</td>
+<td><strong>ναι</strong>, για να δουλέψει ο updater</td>
+</tr>
+</tbody></table>
+<h3>2. Windows code signing (γενική εικόνα)</h3>
+<ul>
+<li>Χρειάζεσαι <strong>πιστοποιητικό code signing</strong> (OV ή EV) από CA, ή υπηρεσία cloud όπως το <strong>Azure Artifact Signing</strong> (πρώην Azure Trusted Signing).</li>
+<li>Από το 2024, OV και EV χτίζουν «φήμη» στο SmartScreen με τον ίδιο τρόπο. Μια καινούργια υπογραφή μπορεί να δείξει προειδοποίηση στην αρχή. Η φήμη μεταφέρεται σε επόμενες εκδόσεις όσο υπογράφεις με το ίδιο πιστοποιητικό.</li>
+<li>Ρύθμιση στο <code>bundle.windows</code>: είτε <code>certificateThumbprint</code> + <code>digestAlgorithm</code> + <code>timestampUrl</code> (πιστοποιητικό εγκατεστημένο στο μηχάνημα), είτε <code>signCommand</code> για εξωτερικό εργαλείο:</li>
+</ul>
+<pre><code class="hljs language-json"><span class="hljs-attr">&quot;bundle&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;windows&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;signCommand&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;artifact-signing-cli -e https://wus2.codesigning.azure.net -a MyAccount -c MyProfile -d Movies %1&quot;</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span>
+</code></pre><p>Το <code>%1</code> αντικαθίσταται με το αρχείο που υπογράφεται. Τα ακριβή ορίσματα είναι του εργαλείου: δες το <a href="https://v2.tauri.app/distribute/sign/windows/">Windows Code Signing</a>.</p>
+<h3>3. macOS signing και notarization (γενική εικόνα)</h3>
+<ul>
+<li>Θέλει λογαριασμό <strong>Apple Developer Program</strong> και πιστοποιητικό <strong>Developer ID Application</strong> για διανομή εκτός App Store.</li>
+<li><strong>Notarization</strong>: ανεβάζεις το app στην Apple, το σκανάρει, και το macOS το εμπιστεύεται. Το Tauri το κάνει αυτόματα στο build αν ορίσεις μεταβλητές περιβάλλοντος: <code>APPLE_CERTIFICATE</code>, <code>APPLE_CERTIFICATE_PASSWORD</code>, <code>APPLE_SIGNING_IDENTITY</code>, και για notarization είτε <code>APPLE_ID</code> + <code>APPLE_PASSWORD</code> (app-specific password) + <code>APPLE_TEAM_ID</code>, είτε <code>APPLE_API_ISSUER</code> + <code>APPLE_API_KEY</code> + <code>APPLE_API_KEY_PATH</code>.</li>
+<li>Χωρίς πιστοποιητικό, βάλε τουλάχιστον <strong>ad-hoc</strong> υπογραφή (<code>&quot;bundle&quot;: { &quot;macOS&quot;: { &quot;signingIdentity&quot;: &quot;-&quot; } }</code>), αλλιώς τα builds για Apple Silicon από GitHub μπορεί να εμφανιστούν ως «χαλασμένα».</li>
+</ul>
+<p>⚠️ Πιστοποιητικά, <code>.pfx</code>, <code>.p12</code> και κωδικοί <strong>ποτέ</strong> στο git. Μπαίνουν μόνο σε secrets του CI (Μέρα 4).</p>
+<h3>4. Updater: τα κομμάτια</h3>
+<pre><code class="hljs"> το app σου (v1.0.0)  ── GET latest.json ──▶  GitHub Release (ή δικός σου server)
+        │                                       { &quot;version&quot;: &quot;1.1.0&quot;, &quot;platforms&quot;: { &quot;windows-x86_64&quot;: { url, signature } } }
+        ▼
+  νεότερη έκδοση; → κατεβάζει installer → ελέγχει υπογραφή με το pubkey → εγκαθιστά → επανεκκίνηση
+</code></pre><h3>5. Κλειδιά υπογραφής updates</h3>
+<pre><code class="hljs language-powershell">npm run tauri signer generate <span class="hljs-literal">--</span> <span class="hljs-literal">-w</span> <span class="hljs-string">&quot;<span class="hljs-variable">$HOME</span>\.tauri\movies.key&quot;</span>
+</code></pre><p>Βγάζει δύο αρχεία: <code>movies.key</code> (<strong>ιδιωτικό</strong>, με κωδικό) και <code>movies.key.pub</code> (δημόσιο).</p>
+<p>⚠️ <strong>Το ιδιωτικό κλειδί δεν μπαίνει ΠΟΤΕ στο git.</strong> Κράτα αντίγραφο σε password manager. Αν το χάσεις, οι χρήστες που έχουν ήδη το app <strong>δεν θα μπορούν να πάρουν ποτέ ξανά update</strong>. Αν διαρρεύσει, ο καθένας μπορεί να τους στείλει «update».</p>
+<p>Στο build το Tauri διαβάζει το κλειδί από μεταβλητές περιβάλλοντος (το <code>.env</code> <strong>δεν</strong> λειτουργεί εδώ):</p>
+<pre><code class="hljs language-powershell"><span class="hljs-variable">$env:TAURI_SIGNING_PRIVATE_KEY</span> = <span class="hljs-built_in">Get-Content</span> <span class="hljs-string">&quot;<span class="hljs-variable">$HOME</span>\.tauri\movies.key&quot;</span> <span class="hljs-literal">-Raw</span>
+<span class="hljs-variable">$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD</span> = <span class="hljs-string">&quot;&lt;ο κωδικός σου&gt;&quot;</span>
+npm run tauri build
+</code></pre><h3>6. Ρύθμιση του updater</h3>
+<pre><code class="hljs language-powershell">npm run tauri add updater
+npm run tauri add <span class="hljs-keyword">process</span>          <span class="hljs-comment"># για το relaunch() μετά την εγκατάσταση</span>
+</code></pre><pre><code class="hljs language-json"><span class="hljs-attr">&quot;bundle&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;createUpdaterArtifacts&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+<span class="hljs-attr">&quot;plugins&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;updater&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;pubkey&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;ΤΟ ΠΕΡΙΕΧΟΜΕΝΟ του movies.key.pub (όχι path!)&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;endpoints&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;https://github.com/&lt;user&gt;/&lt;repo&gt;/releases/latest/download/latest.json&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;windows&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;installMode&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;passive&quot;</span> <span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span>
+</code></pre><p>Το updater είναι <strong>desktop-only</strong> plugin. Το <code>tauri add</code> το βάζει στο <code>Cargo.toml</code> μόνο για μη-mobile targets. Αν πρόσθεσε <code>.plugin(tauri_plugin_updater::...)</code> κατευθείαν στον <code>Builder</code>, μετέφερέ το στο <code>setup</code> με <code>#[cfg(desktop)]</code>, για να μη σπάσει το Android build της εβδ. 9:</p>
+<pre><code class="hljs language-rust">.<span class="hljs-title function_ invoke__">setup</span>(|app| {
+    <span class="hljs-meta">#[cfg(desktop)]</span>
+    app.<span class="hljs-title function_ invoke__">handle</span>().<span class="hljs-title function_ invoke__">plugin</span>(tauri_plugin_updater::Builder::<span class="hljs-title function_ invoke__">new</span>().<span class="hljs-title function_ invoke__">build</span>())?;
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+})
+</code></pre><p>Στις capabilities: <code>updater:default</code> και <code>process:default</code> (το <code>tauri add</code> τα βάζει).</p>
+<p>💡 Νεότερες εκδόσεις του CLI μπορεί να προσθέσουν και <code>&quot;requireSignedVersion&quot;: true</code> στο <code>plugins.updater</code>: ελέγχει ότι η έκδοση του <code>latest.json</code> ταιριάζει με αυτή μέσα στην υπογραφή (προστασία από downgrade). Άφησέ το.</p>
+<h3>7. Το <code>latest.json</code> και ο έλεγχος από το React</h3>
+<pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;version&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;1.1.0&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;notes&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Διορθώσεις στην αναζήτηση&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;pub_date&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-12-01T10:00:00Z&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;platforms&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;windows-x86_64&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;signature&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;ΠΕΡΙΕΧΟΜΕΝΟ του .sig&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;url&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;https://github.com/.../Movies_1.1.0_x64-setup.exe&quot;</span> <span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span>
+</code></pre><p>Το <code>signature</code> είναι το <strong>περιεχόμενο</strong> του <code>.sig</code> που βγάζει το build, όχι path. Στη Μέρα 4 το <code>tauri-action</code> θα γράφει αυτό το αρχείο μόνο του.</p>
+<pre><code class="hljs language-tsx"><span class="hljs-keyword">import</span> { check } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-updater&quot;</span>;
+<span class="hljs-keyword">import</span> { relaunch } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-process&quot;</span>;
+<span class="hljs-keyword">import</span> { ask } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-dialog&quot;</span>;
+
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">async</span> <span class="hljs-keyword">function</span> <span class="hljs-title function_">checkForUpdates</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">const</span> update = <span class="hljs-keyword">await</span> <span class="hljs-title function_">check</span>();
+  <span class="hljs-keyword">if</span> (!update) <span class="hljs-keyword">return</span>;                                   <span class="hljs-comment">// είσαι ενημερωμένος</span>
+  <span class="hljs-keyword">const</span> yes = <span class="hljs-keyword">await</span> <span class="hljs-title function_">ask</span>(<span class="hljs-string">`Νέα έκδοση <span class="hljs-subst">${update.version}</span>. Εγκατάσταση τώρα;`</span>, { <span class="hljs-attr">title</span>: <span class="hljs-string">&quot;Ενημέρωση&quot;</span> });
+  <span class="hljs-keyword">if</span> (!yes) <span class="hljs-keyword">return</span>;
+  <span class="hljs-keyword">await</span> update.<span class="hljs-title function_">downloadAndInstall</span>();
+  <span class="hljs-keyword">await</span> <span class="hljs-title function_">relaunch</span>();
+}
+</code></pre><h2>Άσκηση (40&#39;)</h2>
+<p>Στο <code>projects/movies/movies-desktop</code>:</p>
+<ol>
+<li>Δημιούργησε κλειδιά με <code>npm run tauri signer generate -- -w &quot;$HOME\.tauri\movies.key&quot;</code>. Αποθήκευσε τον κωδικό και ένα αντίγραφο του κλειδιού στον password manager σου.</li>
+<li>Βεβαιώσου ότι <strong>τίποτα</strong> από το <code>$HOME\.tauri\</code> δεν είναι μέσα στο repo. Πρόσθεσε για σιγουριά <code>*.key</code> στο <code>.gitignore</code> της ρίζας.</li>
+<li><code>npm run tauri add updater</code>, <code>npm run tauri add process</code> και <code>npm run tauri add dialog</code>. Δες το diff: <code>Cargo.toml</code> (target-specific dependency), <code>lib.rs</code>, capabilities.</li>
+<li>Ρύθμισε <code>createUpdaterArtifacts</code>, <code>pubkey</code> και <code>endpoints</code> (με το δικό σου GitHub repo) στο <code>tauri.conf.json</code>.</li>
+<li>Γράψε το <code>checkForUpdates()</code> στο <code>src/updater.ts</code> και κάλεσέ το στην εκκίνηση <strong>και</strong> από ένα item «Έλεγχος για ενημερώσεις» στο menu Βοήθεια (event από τη Rust → React).</li>
+<li>Όρισε <code>TAURI_SIGNING_PRIVATE_KEY</code> και <code>TAURI_SIGNING_PRIVATE_KEY_PASSWORD</code> στο τρέχον PowerShell και τρέξε <code>npm run tauri build</code>. Βρες τα αρχεία <code>.sig</code> δίπλα στους installers.</li>
+<li>Τρέξε το build <strong>χωρίς</strong> τις μεταβλητές. Τι error παίρνεις; Γιατί είναι καλό που το build αποτυγχάνει;</li>
+<li>Γράψε στο <code>projects/movies/RELEASING.md</code> πού φυλάς το κλειδί, ποιος έχει πρόσβαση και τι γίνεται αν χαθεί.</li>
+<li><strong>Bonus:</strong> διάβασε τη σελίδα <a href="https://v2.tauri.app/distribute/sign/windows/">Windows Code Signing</a> και γράψε στο <code>RELEASING.md</code> τι θα χρειαζόσουν για υπογραφή με Azure Artifact Signing (λογαριασμός, ρόλοι, εργαλείο).</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri build</code> μέσα στο <code>projects/movies/movies-desktop</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 8 – Μέρα 3&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week08/day03/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week08/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week08/day04/index.html">Επόμενη →</a></footer>
+</body>
+</html>

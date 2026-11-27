@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 10 – Μέρα 3: Android: cargo-ndk, .so, bindings σε Kotlin 🔧</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week10/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week10/day04/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 10 – Μέρα 3: Android: <code>cargo-ndk</code>, <code>.so</code>, bindings σε Kotlin 🔧</h1>
+<p>Χθες γράψαμε το API. Σήμερα το κάνουμε κάτι που φορτώνει μια Android app: ένα <code>libmovies_ffi.so</code> ανά αρχιτεκτονική, κι ένα αρχείο Kotlin που το καλεί. Στο τέλος της μέρας μια άδεια Android app θα τυπώνει στο Logcat δεδομένα από τη Rust.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. <code>cargo-ndk</code></h3>
+<p>Το <code>cargo-ndk</code> είναι ένα <code>cargo</code> subcommand που βρίσκει το NDK, ρυθμίζει linker και C compiler ανά target (όλα όσα είδαμε στην εβδ. 9, Μέρα 1) και βάζει τα <code>.so</code> στη δομή φακέλων που περιμένει το Android.</p>
+<pre><code class="hljs language-powershell">cargo install cargo<span class="hljs-literal">-ndk</span>
+rustup target add aarch64<span class="hljs-literal">-linux-android</span> x86_64<span class="hljs-literal">-linux-android</span>   <span class="hljs-comment"># αν δεν τα έχεις ήδη</span>
+</code></pre><p>Αν έχεις εγκαταστήσει το NDK από το Android Studio στην προεπιλεγμένη θέση, το <code>cargo-ndk</code> βρίσκει μόνο του την πιο πρόσφατη έκδοση. Αλλιώς όρισε το <code>ANDROID_NDK_HOME</code> στον φάκελο του NDK.</p>
+<h3>2. Build για Android</h3>
+<p>Από το <code>projects/movies/movies-ffi</code>:</p>
+<pre><code class="hljs language-powershell">cargo ndk <span class="hljs-literal">-t</span> arm64<span class="hljs-literal">-v8a</span> <span class="hljs-literal">-t</span> x86_64 <span class="hljs-literal">-o</span> ../../movies<span class="hljs-literal">-android</span>/app/src/main/jniLibs build <span class="hljs-literal">--release</span>
+</code></pre><table>
+<thead>
+<tr>
+<th>Κομμάτι</th>
+<th>Τι σημαίνει</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>-t arm64-v8a</code></td>
+<td>κινητά (= <code>aarch64-linux-android</code>)</td>
+</tr>
+<tr>
+<td><code>-t x86_64</code></td>
+<td>emulator στο PC σου</td>
+</tr>
+<tr>
+<td><code>-o .../jniLibs</code></td>
+<td>πού να αντιγραφούν τα <code>.so</code></td>
+</tr>
+<tr>
+<td><code>build --release</code></td>
+<td>το κανονικό <code>cargo build</code> που θα τρέξει για κάθε target</td>
+</tr>
+</tbody></table>
+<p>Αποτέλεσμα:</p>
+<pre><code class="hljs">movies-android/app/src/main/jniLibs/
+├── arm64-v8a/libmovies_ffi.so
+└── x86_64/libmovies_ffi.so
+</code></pre><p>Το Gradle πακετάρει αυτόματα ό,τι βρίσκεται στο <code>jniLibs/</code> μέσα στο APK. Τα αρχικά αρχεία μένουν στο <code>target/aarch64-linux-android/release/</code> της ρίζας του repo (κοινό <code>target/</code>).</p>
+<p>💡 Τα <code>.so</code> σε <code>--release</code> είναι αρκετά MB. Για μικρότερο μέγεθος, στο <code>projects/movies/Cargo.toml</code> βάλε <code>[profile.release]</code> με <code>strip = true</code> και <code>lto = true</code> (το ξαναβλέπουμε στην εβδ. 12).</p>
+<h3>3. Παραγωγή Kotlin bindings</h3>
+<p>Το <code>uniffi-bindgen</code> σε <strong>library mode</strong> διαβάζει τα metadata μέσα από το ίδιο το <code>.so</code>. Από το <code>projects/movies/movies-ffi</code>:</p>
+<pre><code class="hljs language-powershell">cargo run <span class="hljs-literal">--bin</span> uniffi<span class="hljs-literal">-bindgen</span> generate `
+  <span class="hljs-literal">--library</span> ../../../target/aarch64<span class="hljs-literal">-linux-android</span>/release/libmovies_ffi.so `
+  <span class="hljs-literal">--language</span> kotlin `
+  <span class="hljs-literal">--out-dir</span> ../../movies<span class="hljs-literal">-android</span>/app/src/main/java
+</code></pre><ul>
+<li>Το <code>cargo run</code> χτίζει το εργαλείο για το <strong>PC σου</strong>. Το <code>.so</code> είναι για Android, αλλά το εργαλείο απλώς το διαβάζει, δεν το εκτελεί.</li>
+<li>Παράγεται το <code>app/src/main/java/uniffi/movies_ffi/movies_ffi.kt</code>, με <code>package uniffi.movies_ffi</code>.</li>
+<li>Αν δεις προειδοποίηση ότι λείπει το <code>ktlint</code>, αγνόησέ την: απλώς δεν μορφοποιήθηκε το αρχείο.</li>
+</ul>
+<p>⚠️ Τα bindings και το <code>.so</code> πρέπει να βγαίνουν <strong>από τον ίδιο κώδικα</strong>. Αν αλλάξεις το API της Rust και ξεχάσεις να ξαναπαράγεις το <code>.kt</code>, η app σκάει στο ξεκίνημα με μήνυμα για checksum/API mismatch. Γι&#39; αυτό τα κάνουμε πάντα μαζί, με ένα script.</p>
+<h3>4. JNA στο Gradle</h3>
+<p>Ο παραγόμενος κώδικας καλεί το <code>.so</code> μέσω της <strong>JNA</strong> (Java Native Access), όχι με χειρόγραφο JNI. Στο <code>app/build.gradle.kts</code>:</p>
+<pre><code class="hljs language-kotlin">dependencies {
+    <span class="hljs-comment">// ελάχιστη έκδοση κατά τα docs του UniFFI· βάλε την πιο πρόσφατη από το Maven Central</span>
+    implementation(<span class="hljs-string">&quot;net.java.dev.jna:jna:5.12.0@aar&quot;</span>)
+}
+</code></pre><p>Το <code>@aar</code> είναι σημαντικό: η Android έκδοση της JNA περιέχει το δικό της native κομμάτι για κάθε ABI. Η σκέτη <code>jar</code> είναι για desktop Java.</p>
+<h3>5. Τι βλέπεις στην Kotlin</h3>
+<p>Το χθεσινό API, «μεταφρασμένο»:</p>
+<pre><code class="hljs language-kotlin"><span class="hljs-keyword">import</span> uniffi.movies_ffi.FfiException
+<span class="hljs-keyword">import</span> uniffi.movies_ffi.MoviesApp
+<span class="hljs-keyword">import</span> uniffi.movies_ffi.SortOrder
+<span class="hljs-keyword">import</span> uniffi.movies_ffi.ffiVersion
+
+<span class="hljs-keyword">val</span> dbPath = context.filesDir.resolve(<span class="hljs-string">&quot;movies.db&quot;</span>).absolutePath
+
+MoviesApp(dbPath, <span class="hljs-literal">null</span>).use { app -&gt;              <span class="hljs-comment">// constructor = #[uniffi::constructor]</span>
+    Log.d(<span class="hljs-string">&quot;Movies&quot;</span>, <span class="hljs-string">&quot;Rust <span class="hljs-subst">${ffiVersion()}</span>&quot;</span>)
+    <span class="hljs-keyword">val</span> favorites = app.listFavorites(SortOrder.TITLE)   <span class="hljs-comment">// List&lt;FfiMovie&gt;</span>
+    Log.d(<span class="hljs-string">&quot;Movies&quot;</span>, <span class="hljs-string">&quot;Αγαπημένα: <span class="hljs-subst">${favorites.size}</span>&quot;</span>)
+    <span class="hljs-keyword">try</span> {
+        app.search(<span class="hljs-string">&quot;Inception&quot;</span>)                     <span class="hljs-comment">// χωρίς key → exception</span>
+    } <span class="hljs-keyword">catch</span> (e: FfiException.MissingApiKey) {
+        Log.w(<span class="hljs-string">&quot;Movies&quot;</span>, <span class="hljs-string">&quot;Λείπει το TMDB key&quot;</span>)
+    }
+}
+</code></pre><ul>
+<li><code>snake_case</code> → <code>camelCase</code>, <code>Option&lt;String&gt;</code> → <code>String?</code>, <code>Vec</code> → <code>List</code>.</li>
+<li>Οι τιμές των enums γίνονται <code>SCREAMING_CASE</code> (<code>SortOrder.TITLE</code>), όπως συνηθίζει η Kotlin.</li>
+<li>Το <code>MoviesApp</code> υλοποιεί <code>AutoCloseable</code>: το <code>close()</code> (ή το <code>use { }</code>) αφήνει το <code>Arc</code> της Rust. Σε μια app που ζει όσο η διεργασία, απλώς το κρατάς σε ένα singleton.</li>
+</ul>
+<h3>6. Άδεια για internet</h3>
+<p>Η Rust κάνει HTTP, αλλά η άδεια ανήκει στην <strong>app</strong>. Στο <code>app/src/main/AndroidManifest.xml</code>, μέσα στο <code>&lt;manifest&gt;</code>:</p>
+<pre><code class="hljs language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">uses-permission</span> <span class="hljs-attr">android:name</span>=<span class="hljs-string">&quot;android.permission.INTERNET&quot;</span> /&gt;</span>
+</code></pre><p>Χωρίς αυτήν, το <code>reqwest</code> αποτυγχάνει με σφάλμα DNS/σύνδεσης, που μπερδεύει γιατί μοιάζει με πρόβλημα δικτύου.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Στο Android Studio: <em>New Project → Empty Activity</em> (Compose). Όνομα <code>Movies</code>, package <code>com.example.moviesnative</code>, γλώσσα Kotlin, αποθήκευση στο <code>projects/movies-android</code>.</li>
+<li><code>cargo install cargo-ndk</code> και τρέξε το <code>cargo ndk ...</code> της ενότητας 2. Έλεγξε ότι υπάρχουν τα δύο <code>.so</code>.</li>
+<li>Τρέξε το <code>uniffi-bindgen</code> της ενότητας 3. Άνοιξε το <code>movies_ffi.kt</code>: βρες το <code>data class FfiMovie</code>, το <code>enum class SortOrder</code> και την κλάση του exception.</li>
+<li>Πρόσθεσε τη JNA και την άδεια <code>INTERNET</code>. Κάνε <em>Sync Project with Gradle Files</em>.</li>
+<li>Στο <code>onCreate</code> της <code>MainActivity</code> γράψε τον κώδικα της ενότητας 5 (με <code>Log.d</code>). Τρέξε σε emulator x86_64 και δες το Logcat με φίλτρο <code>Movies</code>.</li>
+<li>Γράψε το <code>projects/movies-android/build-rust.ps1</code> που κάνει με τη σειρά: <code>cargo ndk ... build --release</code> και <code>cargo run --bin uniffi-bindgen generate ...</code>, με <code>Set-Location</code> στο <code>movies-ffi</code> και <code>$ErrorActionPreference = &quot;Stop&quot;</code>.</li>
+<li>Στο <code>projects/movies-android/.gitignore</code> πρόσθεσε <code>app/src/main/jniLibs/</code> και <code>app/src/main/java/uniffi/</code>: είναι παραγόμενα, ξαναφτιάχνονται με το script.</li>
+<li>Άλλαξε στη Rust το <code>ffi_version</code> να επιστρέφει <code>&quot;movies-ffi &quot; + έκδοση</code>, τρέξε το script και ξανατρέξε την app.</li>
+<li><strong>Bonus:</strong> αφαίρεσε το <code>-t x86_64</code> και τρέξε στον emulator. Τι λάθος βλέπεις στο Logcat (<code>UnsatisfiedLinkError</code>); Τι σου λέει για τα ABIs;</li>
+</ol>
+<p>Τρέξιμο: <code>.\build-rust.ps1</code> και μετά <em>Run</em> στο Android Studio, μέσα στο <code>projects/movies-android</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 10 – Μέρα 3&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week10/day03/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week10/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week10/day04/index.html">Επόμενη →</a></footer>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 2 – Μέρα 2: References και borrowing: & και &mut 🔗</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week02/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/day03/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 2 – Μέρα 2: References και borrowing: <code>&amp;</code> και <code>&amp;mut</code> 🔗</h1>
+<p>Χθες είδαμε ότι αν δώσεις ένα <code>String</code> σε μια function, το χάνεις. Σήμερα μαθαίνουμε να το <strong>δανείζουμε</strong>: η function το χρησιμοποιεί και ο owner το κρατάει. Οι κανόνες του δανεισμού είναι αυτό που ελέγχει ο περίφημος <strong>borrow checker</strong>.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Reference: <code>&amp;</code> = «δανείζω για διάβασμα»</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">calc_len</span>(s: &amp;<span class="hljs-type">String</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">usize</span> {   <span class="hljs-comment">// παίρνει reference, ΟΧΙ ownership</span>
+    s.<span class="hljs-title function_ invoke__">len</span>()
+}                                    <span class="hljs-comment">// το s βγαίνει από scope, αλλά δεν είναι owner: τίποτα δεν γίνεται drop</span>
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">text</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;rust&quot;</span>);
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">n</span> = <span class="hljs-title function_ invoke__">calc_len</span>(&amp;text);         <span class="hljs-comment">// &amp;text: φτιάχνει reference</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{text}: {n}&quot;</span>);         <span class="hljs-comment">// ✅ το text είναι ακόμα δικό μας</span>
+}
+</code></pre><pre><code class="hljs">   r (&amp;String)            text (String)                HEAP
+   ┌─────┬─────┐        ┌──────────┬─────┐        ┌───┬───┬───┬───┐
+   │ ptr │  ───┼──────▶ │ ptr      │  ───┼──────▶ │ r │ u │ s │ t │
+   └─────┴─────┘        │ len      │  4  │        └───┴───┴───┴───┘
+                        │ capacity │  4  │
+                        └──────────┴─────┘
+</code></pre><p>Ένα reference είναι ένας pointer που ο compiler <strong>εγγυάται</strong> ότι δείχνει πάντα σε έγκυρη τιμή. Δεν υπάρχει null reference.</p>
+<h3>2. Shared references δεν αλλάζουν την τιμή</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">add_bang</span>(s: &amp;<span class="hljs-type">String</span>) {
+    s.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-string">&#x27;!&#x27;</span>);   <span class="hljs-comment">// ❌ error[E0596]: cannot borrow `*s` as mutable, as it is behind a `&amp;` reference</span>
+}
+</code></pre><h3>3. <code>&amp;mut</code>: «δανείζω για αλλαγή»</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">add_bang</span>(s: &amp;<span class="hljs-keyword">mut</span> <span class="hljs-type">String</span>) {
+    s.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-string">&#x27;!&#x27;</span>);
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">increment</span>(n: &amp;<span class="hljs-keyword">mut</span> <span class="hljs-type">i32</span>) {
+    *n += <span class="hljs-number">1</span>;           <span class="hljs-comment">// `*` = «η τιμή στην οποία δείχνει» (dereference)</span>
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;γεια&quot;</span>);   <span class="hljs-comment">// και η μεταβλητή πρέπει να είναι `mut`</span>
+    <span class="hljs-title function_ invoke__">add_bang</span>(&amp;<span class="hljs-keyword">mut</span> s);
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">count</span> = <span class="hljs-number">0</span>;
+    <span class="hljs-title function_ invoke__">increment</span>(&amp;<span class="hljs-keyword">mut</span> count);
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{s} {count}&quot;</span>);            <span class="hljs-comment">// γεια! 1</span>
+}
+</code></pre><p>💡 Στις μεθόδους (<code>s.push(...)</code>, <code>s.len()</code>) ο compiler βάζει μόνος του το <code>*</code> (auto-deref). Στους τελεστές (<code>*n += 1</code>) το γράφεις εσύ.</p>
+<p>Σαν το <code>function add(&amp;$arr)</code> της PHP: η function αλλάζει την τιμή του καλούντος. Η διαφορά: στη Rust το <code>&amp;mut</code> φαίνεται <strong>και στην κλήση</strong>, όχι μόνο στην υπογραφή.</p>
+<h3>4. Ο μεγάλος κανόνας</h3>
+<p>Κάθε στιγμή, για μια τιμή μπορείς να έχεις <strong>ή</strong>:</p>
+<ul>
+<li><strong>οσαδήποτε</strong> <code>&amp;</code> (πολλοί αναγνώστες), <strong>ή</strong></li>
+<li><strong>ακριβώς ένα</strong> <code>&amp;mut</code> (ένας γραφέας),</li>
+</ul>
+<p>ποτέ και τα δύο μαζί.</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;a&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r1</span> = &amp;<span class="hljs-keyword">mut</span> s;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r2</span> = &amp;<span class="hljs-keyword">mut</span> s;          <span class="hljs-comment">// ❌ E0499: cannot borrow `s` as mutable more than once at a time</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{r1} {r2}&quot;</span>);
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;a&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r1</span> = &amp;s;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r2</span> = &amp;<span class="hljs-keyword">mut</span> s;          <span class="hljs-comment">// ❌ E0502: cannot borrow `s` as mutable because it is also borrowed as immutable</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{r1} {r2}&quot;</span>);
+</code></pre><p>Σαν ένα read-write lock, αλλά ελεγμένο στο compile και χωρίς κόστος.</p>
+<h3>5. Ο δανεισμός τελειώνει στην τελευταία χρήση</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;γεια&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r1</span> = &amp;s;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r2</span> = &amp;s;
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{r1} {r2}&quot;</span>);    <span class="hljs-comment">// τελευταία χρήση των r1, r2</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r3</span> = &amp;<span class="hljs-keyword">mut</span> s;          <span class="hljs-comment">// ✅ OK: κανένας αναγνώστης δεν «ζει» πια</span>
+r3.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-string">&#x27;!&#x27;</span>);
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{s}&quot;</span>);
+</code></pre><p>Ο compiler δεν κοιτάει το <code>}</code> αλλά πού χρησιμοποιείται <strong>τελευταία φορά</strong> κάθε reference (non-lexical lifetimes).</p>
+<h3>6. Γιατί τόση αυστηρότητα; Ένα bug που η PHP/JS σου επιτρέπει</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">v</span> = <span class="hljs-built_in">vec!</span>[<span class="hljs-number">10</span>, <span class="hljs-number">20</span>, <span class="hljs-number">30</span>];
+<span class="hljs-keyword">let</span> <span class="hljs-variable">first</span> = &amp;v[<span class="hljs-number">0</span>];        <span class="hljs-comment">// reference μέσα στο buffer του Vec</span>
+v.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-number">40</span>);               <span class="hljs-comment">// ❌ E0502: το push μπορεί να μεταφέρει το buffer αλλού (realloc)</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{first}&quot;</span>);      <span class="hljs-comment">// ...και το first θα έδειχνε σε ελευθερωμένη μνήμη</span>
+</code></pre><pre><code class="hljs"> πριν το push:   v ──▶ [10|20|30]        first ──▶ 10
+ μετά (realloc): v ──▶ [10|20|30|40]     first ──▶ ░░ (παλιό buffer, ελευθερωμένο)
+</code></pre><p>Στη JS το αντίστοιχο είναι το «αλλάζω array ενώ το διατρέχω». Στη C είναι security bug. Στη Rust δεν κάνει compile.</p>
+<h3>7. Κανένα dangling reference</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">dangle</span>() <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-type">String</span> {          <span class="hljs-comment">// ❌ E0106: missing lifetime specifier</span>
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;γεια&quot;</span>);
+    &amp;s                            <span class="hljs-comment">// το s πεθαίνει εδώ, το reference θα έδειχνε στο κενό</span>
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">no_dangle</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> {        <span class="hljs-comment">// ✅ δώσε την ιδιοκτησία</span>
+    <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;γεια&quot;</span>)
+}
+</code></pre><p>Τα lifetimes (τι σημαίνει το «specifier») θα τα δούμε στην εβδ. 4.</p>
+<h3>8. Ποιο να διαλέξω;</h3>
+<table>
+<thead>
+<tr>
+<th>Η function θέλει να...</th>
+<th>Παράμετρος</th>
+<th>Κλήση</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>διαβάσει</td>
+<td><code>&amp;T</code></td>
+<td><code>f(&amp;x)</code></td>
+</tr>
+<tr>
+<td>αλλάξει</td>
+<td><code>&amp;mut T</code></td>
+<td><code>f(&amp;mut x)</code></td>
+</tr>
+<tr>
+<td>κρατήσει / καταναλώσει</td>
+<td><code>T</code></td>
+<td><code>f(x)</code> (move)</td>
+</tr>
+</tbody></table>
+<p>✅ <strong>Καλή πρακτική:</strong> ξεκίνα με <code>&amp;</code>. Ανέβα σε <code>&amp;mut</code> ή σε ownership μόνο όταν χρειάζεται.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Από τη ρίζα: <code>cargo new week02/day02/exercise --name w02d02</code>.</li>
+<li>Ξαναγράψε το <code>calc_len</code> της χθεσινής άσκησης ώστε να παίρνει <code>&amp;String</code> και να επιστρέφει μόνο <code>usize</code>. Βεβαιώσου ότι το string χρησιμοποιείται κανονικά μετά.</li>
+<li>Γράψε <code>fn count_vowels(s: &amp;String) -&gt; usize</code> που μετράει τα ελληνικά φωνήεντα (α, ε, η, ι, ο, υ, ω) με <code>for c in s.chars()</code> και <code>match</code>. (Αν τρέξεις <code>cargo clippy</code>, θα σου προτείνει <code>&amp;str</code> αντί για <code>&amp;String</code>: αυτό είναι το αυριανό μάθημα.)</li>
+<li>Γράψε <code>fn add_signature(s: &amp;mut String, name: &amp;String)</code> που προσθέτει <code>\n-- name</code> στο τέλος. Κάλεσέ την και τύπωσε το αποτέλεσμα.</li>
+<li>Γράψε <code>fn double(n: &amp;mut i32)</code> και <code>fn reset(n: &amp;mut i32)</code>. Κάλεσέ τες με τη σειρά πάνω στην ίδια μεταβλητή.</li>
+<li>Αναπαράγαγε τα errors E0499 και E0502 της θεωρίας. Μετά μετακίνησε τα <code>println!</code> ώστε να κάνουν compile <strong>χωρίς</strong> <code>clone()</code>.</li>
+<li>Γράψε το παράδειγμα με <code>vec!</code> και <code>v.push(40)</code> της ενότητας 6, δες το error και διόρθωσέ το αντιγράφοντας την τιμή: <code>let first = v[0];</code> (το <code>i32</code> είναι <code>Copy</code>).</li>
+<li>Γράψε τη <code>dangle()</code> και διάβασε το <code>help:</code> του compiler. Μετά γράψε τη σωστή εκδοχή.</li>
+<li><strong>Bonus:</strong> γράψε <code>fn swap_values(a: &amp;mut i32, b: &amp;mut i32)</code> με προσωρινή μεταβλητή. Δοκίμασε <code>swap_values(&amp;mut x, &amp;mut x);</code>. Γιατί αποτυγχάνει; (Μετά δες και το έτοιμο <code>std::mem::swap</code>.)</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week02/day02/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 2 – Μέρα 2&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week02/day02/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week02/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/day03/index.html">Επόμενη →</a></footer>
+</body>
+</html>

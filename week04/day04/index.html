@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 4 – Μέρα 4: Testing: unit, integration, doc tests 🧪</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week04/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/day05/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 4 – Μέρα 4: Testing: unit, integration, doc tests 🧪</h1>
+<p>Στην PHP χρειάζεσαι PHPUnit, στη JS Jest ή Vitest. Στη Rust το testing είναι <strong>ενσωματωμένο</strong> στη γλώσσα και στο <code>cargo</code>: γράφεις <code>#[test]</code> και τρέχεις <code>cargo test</code>. Ο compiler πιάνει πολλά bugs, όχι όμως λάθη λογικής. Γι&#39; αυτά είναι τα tests.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Τρία είδη tests</h3>
+<table>
+<thead>
+<tr>
+<th>Είδος</th>
+<th>Πού ζει</th>
+<th>Τι βλέπει</th>
+<th>PHP αντίστοιχο</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Unit</strong></td>
+<td>στο ίδιο αρχείο, <code>mod tests</code></td>
+<td>και τα ιδιωτικά</td>
+<td>PHPUnit unit test</td>
+</tr>
+<tr>
+<td><strong>Integration</strong></td>
+<td>φάκελος <code>tests/</code></td>
+<td>μόνο το <code>pub</code> API του <strong>library</strong> crate</td>
+<td>feature test</td>
+</tr>
+<tr>
+<td><strong>Doc test</strong></td>
+<td>μέσα στα σχόλια <code>///</code></td>
+<td>το <code>pub</code> API</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<h3>2. Unit tests</h3>
+<pre><code class="hljs language-rust"><span class="hljs-comment">// src/lib.rs</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">add</span>(a: <span class="hljs-type">i32</span>, b: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span> {
+    a + b
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">is_even</span>(n: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">bool</span> {
+    n % <span class="hljs-number">2</span> == <span class="hljs-number">0</span>
+}
+
+<span class="hljs-meta">#[cfg(test)]</span>
+<span class="hljs-keyword">mod</span> tests {
+    <span class="hljs-keyword">use</span> super::*;               <span class="hljs-comment">// φέρνει όλα τα items του γονιού, και τα ιδιωτικά</span>
+
+    <span class="hljs-meta">#[test]</span>
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">adds_two_numbers</span>() {
+        <span class="hljs-built_in">assert_eq!</span>(<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-number">2</span>, <span class="hljs-number">3</span>), <span class="hljs-number">5</span>);
+    }
+
+    <span class="hljs-meta">#[test]</span>
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">private_functions_are_testable</span>() {
+        <span class="hljs-built_in">assert!</span>(<span class="hljs-title function_ invoke__">is_even</span>(<span class="hljs-number">4</span>));
+        <span class="hljs-built_in">assert!</span>(!<span class="hljs-title function_ invoke__">is_even</span>(<span class="hljs-number">5</span>), <span class="hljs-string">&quot;το 5 δεν είναι άρτιο&quot;</span>);   <span class="hljs-comment">// μήνυμα αν αποτύχει</span>
+    }
+}
+</code></pre><ul>
+<li><code>#[cfg(test)]</code>: το module γίνεται compile <strong>μόνο</strong> στο <code>cargo test</code>, όχι στο κανονικό build.</li>
+<li>Το <code>use super::*;</code> φέρνει ό,τι υπάρχει στο αρχείο, και τα ιδιωτικά.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Macro</th>
+<th>Ελέγχει</th>
+<th>PHPUnit</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>assert!(cond)</code></td>
+<td><code>cond == true</code></td>
+<td><code>assertTrue</code></td>
+</tr>
+<tr>
+<td><code>assert_eq!(a, b)</code></td>
+<td><code>a == b</code>, δείχνει και τις δύο τιμές</td>
+<td><code>assertSame</code></td>
+</tr>
+<tr>
+<td><code>assert_ne!(a, b)</code></td>
+<td><code>a != b</code></td>
+<td><code>assertNotSame</code></td>
+</tr>
+<tr>
+<td><code>matches!(x, Pattern)</code></td>
+<td>ότι ταιριάζει σε pattern (μέσα σε <code>assert!</code>)</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<p>Το <code>assert_eq!</code> θέλει οι τιμές να έχουν <code>PartialEq</code> και <code>Debug</code> (για να τις τυπώσει όταν αποτύχει).</p>
+<h3>3. Λάθη, panics και <code>Result</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[test]</span>
+<span class="hljs-meta">#[should_panic(expected = <span class="hljs-string">&quot;διαίρεση με το μηδέν&quot;</span>)]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">divide_by_zero_panics</span>() {
+    <span class="hljs-title function_ invoke__">divide</span>(<span class="hljs-number">1</span>, <span class="hljs-number">0</span>);
+}
+
+<span class="hljs-meta">#[test]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">not_found_is_an_error</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">r</span> = <span class="hljs-title function_ invoke__">find_user</span>(<span class="hljs-number">99</span>);
+    <span class="hljs-built_in">assert!</span>(matches!(r, <span class="hljs-title function_ invoke__">Err</span>(UserError::<span class="hljs-title function_ invoke__">NotFound</span>(<span class="hljs-number">99</span>))));
+}
+
+<span class="hljs-meta">#[test]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">parses_config</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), <span class="hljs-type">Box</span>&lt;<span class="hljs-keyword">dyn</span> std::error::Error&gt;&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">n</span>: <span class="hljs-type">i32</span> = <span class="hljs-string">&quot;42&quot;</span>.<span class="hljs-title function_ invoke__">parse</span>()?;    <span class="hljs-comment">// με `?` μέσα στο test</span>
+    <span class="hljs-built_in">assert_eq!</span>(n, <span class="hljs-number">42</span>);
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+</code></pre><p>💡 Για τύπους λάθους χωρίς <code>PartialEq</code> (π.χ. που περιέχουν <code>io::Error</code>), το <code>matches!</code> είναι ο πιο απλός τρόπος να ελέγξεις τη variant.</p>
+<h3>4. Integration tests</h3>
+<p>Ζουν στο <code>tests/</code> δίπλα στο <code>src/</code>. Κάθε αρχείο είναι <strong>ξεχωριστό crate</strong> που χρησιμοποιεί τη βιβλιοθήκη σου όπως θα την χρησιμοποιούσε οποιοσδήποτε άλλος:</p>
+<pre><code class="hljs">my-crate/
+├── Cargo.toml
+├── src/
+│   ├── lib.rs
+│   └── main.rs
+└── tests/
+    └── api.rs
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-comment">// tests/api.rs</span>
+<span class="hljs-keyword">use</span> my_crate::add;     <span class="hljs-comment">// το όνομα του crate, με _ αντί για -</span>
+
+<span class="hljs-meta">#[test]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">add_from_outside</span>() {
+    <span class="hljs-built_in">assert_eq!</span>(<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-number">10</span>, <span class="hljs-number">5</span>), <span class="hljs-number">15</span>);
+}
+</code></pre><p>⚠️ Τα integration tests βλέπουν μόνο <strong>library</strong> crate (<code>lib.rs</code>). Ένα project με μόνο <code>main.rs</code> δεν μπορεί να έχει integration tests για τις functions του. Αυτός είναι ο κύριος λόγος που στο Σ/Κ θα σπάσουμε το Task tracker σε <code>lib.rs</code> + <code>main.rs</code>.</p>
+<h3>5. Doc tests</h3>
+<p>Τα code blocks μέσα σε <code>///</code> <strong>τρέχουν</strong> στο <code>cargo test</code>. Έτσι η τεκμηρίωση δεν «σαπίζει»:</p>
+<pre><code class="hljs language-rust"><span class="hljs-comment">/// Προσθέτει δύο αριθμούς.</span>
+<span class="hljs-comment">///</span>
+<span class="hljs-comment">/// ```</span>
+<span class="hljs-comment">/// let sum = my_crate::add(2, 3);</span>
+<span class="hljs-comment">/// assert_eq!(sum, 5);</span>
+<span class="hljs-comment">/// ```</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">add</span>(a: <span class="hljs-type">i32</span>, b: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span> {
+    a + b
+}
+</code></pre><p>Αν αλλάξεις την υπογραφή της <code>add</code> και ξεχάσεις το παράδειγμα, το <code>cargo test</code> αποτυγχάνει. Ισχύει μόνο για library crates.</p>
+<h3>6. Τρέξιμο</h3>
+<table>
+<thead>
+<tr>
+<th>Εντολή</th>
+<th>Τι κάνει</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>cargo test</code></td>
+<td>όλα τα tests (unit, integration, doc)</td>
+</tr>
+<tr>
+<td><code>cargo test add</code></td>
+<td>μόνο όσα έχουν <code>add</code> στο όνομα</td>
+</tr>
+<tr>
+<td><code>cargo test --lib</code></td>
+<td>μόνο τα unit tests της βιβλιοθήκης</td>
+</tr>
+<tr>
+<td><code>cargo test --test api</code></td>
+<td>μόνο το <code>tests/api.rs</code></td>
+</tr>
+<tr>
+<td><code>cargo test --doc</code></td>
+<td>μόνο τα doc tests</td>
+</tr>
+<tr>
+<td><code>cargo test -- --nocapture</code></td>
+<td>δείχνει και τα <code>println!</code> των tests</td>
+</tr>
+<tr>
+<td><code>cargo test -- --ignored</code></td>
+<td>τρέχει τα <code>#[ignore]</code> (π.χ. αργά tests)</td>
+</tr>
+</tbody></table>
+<p>Τα tests τρέχουν <strong>παράλληλα</strong>. Αν δύο tests γράφουν στο ίδιο αρχείο, θα συγκρουστούν. Γι&#39; αυτό κάθε test που αγγίζει αρχεία θέλει τον δικό του προσωρινό φάκελο (στο Σ/Κ με το crate <code>tempfile</code>).</p>
+<p>✅ <strong>Καλή πρακτική:</strong> δώσε στα tests ονόματα που διαβάζονται σαν πρόταση: <code>complete_unknown_id_returns_not_found</code>. Όταν αποτύχει, το όνομα λέει ήδη τι χάλασε.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week04/day04/exercise --lib --name w04d04</code> (<code>--lib</code>: φτιάχνει <code>src/lib.rs</code> αντί για <code>main.rs</code>).</li>
+<li>Στο <code>lib.rs</code> γράψε <code>pub struct Cart { items: Vec&lt;(String, u32, f64)&gt; }</code> (όνομα, ποσότητα, τιμή) με <code>new</code>, <code>add</code>, <code>remove(&amp;mut self, name: &amp;str) -&gt; Result&lt;(), CartError&gt;</code> και <code>total(&amp;self) -&gt; f64</code>.</li>
+<li>Γράψε <code>#[derive(Debug, PartialEq)] pub enum CartError { NotFound(String), ZeroQuantity }</code> και κάνε το <code>add</code> να επιστρέφει <code>Err(ZeroQuantity)</code> για ποσότητα 0.</li>
+<li>Γράψε τουλάχιστον 5 unit tests: άδειο καλάθι, total με 2 προϊόντα, remove που πετυχαίνει, remove που αποτυγχάνει, ποσότητα 0.</li>
+<li>Γράψε μια ιδιωτική <code>fn round2(x: f64) -&gt; f64</code> και ένα unit test γι&#39; αυτήν.</li>
+<li>Φτιάξε <code>tests/cart.rs</code> με ένα integration test που χρησιμοποιεί <code>w04d04::Cart</code>. Δοκίμασε να καλέσεις τη <code>round2</code> από εκεί: γιατί δεν γίνεται;</li>
+<li>Γράψε doc test στο <code>Cart::total</code>. Τρέξε <code>cargo test --doc</code>.</li>
+<li>Χάλασε επίτηδες ένα test και διάβασε την έξοδο του <code>assert_eq!</code> (<code>left</code> / <code>right</code>). Δοκίμασε φίλτρο: <code>cargo test remove</code>.</li>
+<li><strong>Bonus:</strong> ένα test με <code>#[should_panic]</code> για μια function που κάνει <code>panic!</code> σε αρνητική τιμή, και ένα <code>#[ignore]</code> test που τρέχει μόνο με <code>cargo test -- --ignored</code>.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo test</code> μέσα στο <code>week04/day04/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 4 – Μέρα 4&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week04/day04/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week04/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/day05/index.html">Επόμενη →</a></footer>
+</body>
+</html>

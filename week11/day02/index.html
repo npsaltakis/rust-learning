@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 11 – Μέρα 2: Components, props, signals ⚛️</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week11/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week11/day03/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 11 – Μέρα 2: Components, props, signals ⚛️</h1>
+<p>Αν ξέρεις React, ξέρεις ήδη το 80% του Dioxus: components με props, state που προκαλεί re-render, «σήκωμα» του state στον γονιό, context. Σήμερα τα μεταφράζουμε σε Rust και βλέπουμε τι κερδίζουμε από τα <strong>signals</strong>.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Props</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> dioxus::prelude::*;
+
+<span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">Greeting</span>(name: <span class="hljs-type">String</span>, <span class="hljs-meta">#[props(default = 1)]</span> times: <span class="hljs-type">u32</span>) <span class="hljs-punctuation">-&gt;</span> Element {
+    rsx! {
+        p { <span class="hljs-string">&quot;Γεια σου {name}, ×{times}&quot;</span> }
+    }
+}
+
+<span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">App</span>() <span class="hljs-punctuation">-&gt;</span> Element {
+    rsx! {
+        Greeting { name: <span class="hljs-string">&quot;Νίκος&quot;</span> }              <span class="hljs-comment">// times = 1 (default)</span>
+        Greeting { name: <span class="hljs-string">&quot;Μαρία&quot;</span>, times: <span class="hljs-number">3</span> }
+    }
+}
+</code></pre><ul>
+<li>Τα ορίσματα της function γίνονται props. Το <code>#[component]</code> φτιάχνει από κάτω ένα struct <code>GreetingProps</code>.</li>
+<li>Τα props πρέπει να είναι <code>Clone + PartialEq</code>: έτσι το Dioxus συγκρίνει τα παλιά με τα νέα και <strong>δεν</strong> ξανα-ζωγραφίζει το παιδί αν δεν άλλαξαν (σαν <code>React.memo</code>, αλλά αυτόματα).</li>
+<li>Το <code>&quot;Νίκος&quot;</code> γίνεται αυτόματα <code>String</code> (τα string props δέχονται <code>&amp;str</code>).</li>
+<li><code>Option&lt;T&gt;</code> prop = προαιρετικό: αν δεν το δώσεις, είναι <code>None</code>.</li>
+</ul>
+<h3>2. Signals: το <code>useState</code> της Rust</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">count</span> = <span class="hljs-title function_ invoke__">use_signal</span>(|| <span class="hljs-number">0</span>);
+
+count += <span class="hljs-number">1</span>;                 <span class="hljs-comment">// γράψιμο (για αριθμούς)</span>
+count.<span class="hljs-title function_ invoke__">set</span>(<span class="hljs-number">10</span>);              <span class="hljs-comment">// αντικατάσταση</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">v</span> = <span class="hljs-title function_ invoke__">count</span>();            <span class="hljs-comment">// ανάγνωση: αντίγραφο της τιμής (Clone)</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r</span> = count.<span class="hljs-title function_ invoke__">read</span>();       <span class="hljs-comment">// ανάγνωση με δανεισμό (χωρίς clone)</span>
+*count.<span class="hljs-title function_ invoke__">write</span>() = <span class="hljs-number">5</span>;         <span class="hljs-comment">// mutable δανεισμός</span>
+</code></pre><table>
+<thead>
+<tr>
+<th>React</th>
+<th>Dioxus</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>const [x, setX] = useState(0)</code></td>
+<td><code>let mut x = use_signal(|| 0);</code></td>
+</tr>
+<tr>
+<td><code>setX(x + 1)</code></td>
+<td><code>x += 1</code> ή <code>x.set(x() + 1)</code></td>
+</tr>
+<tr>
+<td><code>setItems([...items, n])</code></td>
+<td><code>items.write().push(n)</code></td>
+</tr>
+<tr>
+<td>ξεχασμένο dependency array</td>
+<td>δεν υπάρχει: τα signals παρακολουθούνται αυτόματα</td>
+</tr>
+</tbody></table>
+<p>Το <code>Signal&lt;T&gt;</code> είναι <strong><code>Copy</code></strong>: μπορείς να το περάσεις σε όσα <code>move</code> closures θέλεις χωρίς <code>clone()</code>. Η τιμή του ζει σε ένα κεντρικό «αποθετήριο» που ανήκει στο component.</p>
+<p>⚠️ Μην κρατάς ένα <code>read()</code> ενώ κάνεις <code>write()</code> στο ίδιο signal: θα πάρεις panic «already borrowed» (σαν το <code>RefCell</code> της εβδ. 4). Κράτα τους δανεισμούς σύντομους.</p>
+<h3>3. Λίστες με <code>for</code> και <code>key</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">items</span> = <span class="hljs-title function_ invoke__">use_signal</span>(|| <span class="hljs-built_in">vec!</span>[<span class="hljs-string">&quot;Γάλα&quot;</span>.<span class="hljs-title function_ invoke__">to_string</span>(), <span class="hljs-string">&quot;Ψωμί&quot;</span>.<span class="hljs-title function_ invoke__">to_string</span>()]);
+
+rsx! {
+    ul {
+        <span class="hljs-keyword">for</span> (i, item) <span class="hljs-keyword">in</span> items.<span class="hljs-title function_ invoke__">read</span>().<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">enumerate</span>() {
+            li { key: <span class="hljs-string">&quot;{i}&quot;</span>, <span class="hljs-string">&quot;{item}&quot;</span> }
+        }
+    }
+    button { onclick: <span class="hljs-keyword">move</span> |_| items.<span class="hljs-title function_ invoke__">write</span>().<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-string">&quot;Αυγά&quot;</span>.<span class="hljs-title function_ invoke__">into</span>()), <span class="hljs-string">&quot;Πρόσθεσε&quot;</span> }
+}
+</code></pre><p>Όπως στο React, το <code>key</code> βοηθά να ταιριάξουν σωστά τα στοιχεία μετά από αλλαγές. Χρησιμοποίησε <strong>σταθερό id</strong> (όχι index) όταν διαγράφεις από τη μέση.</p>
+<h3>4. Υπολογισμένες τιμές: <code>use_memo</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">items</span> = <span class="hljs-title function_ invoke__">use_signal</span>(|| <span class="hljs-built_in">vec!</span>[<span class="hljs-number">3</span>, <span class="hljs-number">8</span>, <span class="hljs-number">1</span>]);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">total</span> = <span class="hljs-title function_ invoke__">use_memo</span>(<span class="hljs-keyword">move</span> || items.<span class="hljs-title function_ invoke__">read</span>().<span class="hljs-title function_ invoke__">iter</span>().sum::&lt;<span class="hljs-type">i32</span>&gt;());
+
+rsx! { p { <span class="hljs-string">&quot;Σύνολο: {total}&quot;</span> } }
+</code></pre><p>Σαν το <code>useMemo</code>, αλλά <strong>χωρίς</strong> dependency array: το Dioxus βλέπει ποια signals διάβασες μέσα στο closure και ξανατρέχει μόνο όταν αλλάξουν. Για side effects (π.χ. αποθήκευση σε αρχείο) υπάρχει το <code>use_effect(move || { ... })</code>, που δουλεύει με τον ίδιο τρόπο.</p>
+<h3>5. Events από το παιδί στον γονιό</h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">Counter</span>(value: <span class="hljs-type">i32</span>, on_change: EventHandler&lt;<span class="hljs-type">i32</span>&gt;) <span class="hljs-punctuation">-&gt;</span> Element {
+    rsx! {
+        button { onclick: <span class="hljs-keyword">move</span> |_| on_change.<span class="hljs-title function_ invoke__">call</span>(value + <span class="hljs-number">1</span>), <span class="hljs-string">&quot;{value} +1&quot;</span> }
+    }
+}
+
+<span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">App</span>() <span class="hljs-punctuation">-&gt;</span> Element {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">n</span> = <span class="hljs-title function_ invoke__">use_signal</span>(|| <span class="hljs-number">0</span>);
+    rsx! {
+        Counter { value: <span class="hljs-title function_ invoke__">n</span>(), on_change: <span class="hljs-keyword">move</span> |v| n.<span class="hljs-title function_ invoke__">set</span>(v) }
+    }
+}
+</code></pre><p>Ο γονιός κρατάει το state, το παιδί «ειδοποιεί» με <code>EventHandler&lt;T&gt;</code> και <code>.call(...)</code>. Ίδιο με τα <code>onChange</code> props του React: <strong>one-way data flow</strong>.</p>
+<h3>6. Inputs</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">text</span> = <span class="hljs-title function_ invoke__">use_signal</span>(<span class="hljs-type">String</span>::new);
+rsx! {
+    input {
+        value: <span class="hljs-string">&quot;{text}&quot;</span>,
+        oninput: <span class="hljs-keyword">move</span> |e| text.<span class="hljs-title function_ invoke__">set</span>(e.<span class="hljs-title function_ invoke__">value</span>()),
+    }
+    p { <span class="hljs-string">&quot;Έγραψες: {text}&quot;</span> }
+}
+</code></pre><p>Controlled input όπως στο React: η τιμή έρχεται από το signal και το <code>oninput</code> το ενημερώνει.</p>
+<h3>7. Context: κοινό state χωρίς prop drilling</h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Clone, Copy)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Theme</span> { dark: Signal&lt;<span class="hljs-type">bool</span>&gt; }
+
+<span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">App</span>() <span class="hljs-punctuation">-&gt;</span> Element {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">dark</span> = <span class="hljs-title function_ invoke__">use_signal</span>(|| <span class="hljs-literal">false</span>);
+    <span class="hljs-title function_ invoke__">use_context_provider</span>(|| Theme { dark });
+    rsx! { Toolbar {} }
+}
+
+<span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">Toolbar</span>() <span class="hljs-punctuation">-&gt;</span> Element {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">theme</span> = use_context::&lt;Theme&gt;();
+    rsx! { button { onclick: <span class="hljs-keyword">move</span> |_| { <span class="hljs-keyword">let</span> <span class="hljs-variable">d</span> = *theme.dark.<span class="hljs-title function_ invoke__">read</span>(); theme.dark.<span class="hljs-title function_ invoke__">set</span>(!d); }, <span class="hljs-string">&quot;Θέμα&quot;</span> } }
+}
+</code></pre><p>Σαν <code>createContext</code> + <code>useContext</code>. Βάζοντας ένα <code>Signal</code> μέσα στο context, όποιος το διαβάζει ξανα-ζωγραφίζεται όταν αλλάζει.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> τα hooks (<code>use_signal</code>, <code>use_memo</code>, <code>use_context</code>...) καλούνται <strong>στην κορυφή</strong> του component, ποτέ μέσα σε <code>if</code> ή loop. Ο κανόνας είναι ο ίδιος με τα «Rules of Hooks» του React.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p>Στο <code>projects/hello-dioxus</code> (από χθες) φτιάξε μια λίστα αγορών.</p>
+<ol>
+<li>Όρισε <code>#[derive(Clone, PartialEq)] struct Item { id: u32, name: String, bought: bool }</code>.</li>
+<li>Στο <code>App</code>: <code>let mut items = use_signal(Vec::&lt;Item&gt;::new);</code> και <code>let mut draft = use_signal(String::new);</code>.</li>
+<li>Ένα <code>input</code> δεμένο στο <code>draft</code> και κουμπί «Προσθήκη» που κάνει <code>push</code> νέο <code>Item</code> με id = μέγιστο id + 1 και αδειάζει το <code>draft</code>.</li>
+<li>Φτιάξε component <code>ItemRow { item: Item, on_toggle: EventHandler&lt;u32&gt;, on_delete: EventHandler&lt;u32&gt; }</code> που δείχνει checkbox, όνομα και κουμπί 🗑.</li>
+<li>Στον γονιό: το <code>on_toggle</code> αλλάζει το <code>bought</code> του σωστού item (<code>items.write().iter_mut().find(...)</code>), το <code>on_delete</code> κάνει <code>retain</code>.</li>
+<li>Βάλε <code>key: &quot;{item.id}&quot;</code> σε κάθε <code>ItemRow</code>.</li>
+<li>Με <code>use_memo</code> δείξε «Αγοράστηκαν X από Y».</li>
+<li><strong>Bonus:</strong> βάλε το <code>items</code> σε context (<code>use_context_provider</code>) και φτιάξε component <code>Summary {}</code> που το διαβάζει με <code>use_context</code>, χωρίς props.</li>
+</ol>
+<p>Τρέξιμο: <code>dx serve --desktop</code> μέσα στο <code>projects/hello-dioxus</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 11 – Μέρα 2&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week11/day02/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week11/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week11/day03/index.html">Επόμενη →</a></footer>
+</body>
+</html>

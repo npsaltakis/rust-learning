@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 9 – Σαββατοκύριακο: Οι «Ταινίες» στο κινητό σου 🎬</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week09/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week09/quiz/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 9 – Σαββατοκύριακο: Οι «Ταινίες» στο κινητό σου 🎬</h1>
+<p><strong>Χρόνος:</strong> 1 ώρα.</p>
+<p>Η app <code>movies-desktop</code> των εβδομάδων 7–8 τρέχει <strong>χωρίς να ξαναγραφτεί</strong> σε Android: ίδιο React, ίδια commands, ίδιο <code>movies-core</code>. Μένουν δύο πραγματικά προβλήματα του κινητού: <strong>πού</strong> μπαίνει η βάση και <strong>πώς</strong> φτάνει το TMDB API key σε ένα τηλέφωνο που δεν έχει <code>.env</code>.</p>
+<h2>Τι φτιάχνεις</h2>
+<ul>
+<li>Το <code>projects/movies/movies-desktop</code> τρέχει σε emulator <strong>και</strong> (αν έχεις) σε κινητό Android.</li>
+<li>Η SQLite βάση ζει στον φάκελο δεδομένων της app.</li>
+<li>Οθόνη <strong>«Ρυθμίσεις»</strong> όπου ο χρήστης βάζει το δικό του TMDB key, που αποθηκεύεται με το <strong>store plugin</strong>.</li>
+<li>Τα UI βελτιώματα της Μέρας 4 και τα haptics της Μέρας 5.</li>
+</ul>
+<h2>Βήματα</h2>
+<h3>1. Android init</h3>
+<p>Στο <code>tauri.conf.json</code> βάλε τελικό identifier, π.χ. <code>com.example.movies</code> (χωρίς παύλες, δεν αλλάζει μετά το Google Play). Μετά:</p>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> projects/movies/movies<span class="hljs-literal">-desktop</span>
+npm run tauri android init
+npm run tauri android dev
+</code></pre><p>Η πρώτη φορά κάνει compile <strong>όλο</strong> το <code>movies-core</code> για Android: <code>rusqlite</code> με <code>bundled</code> (η SQLite σε C μέσω του clang του NDK) και <code>reqwest</code> με <code>rustls</code>. Αν σκάσει, ξαναδιάβασε τη Μέρα 1, ενότητα 5.</p>
+<h3>2. Η βάση στον φάκελο δεδομένων της app</h3>
+<p>Στο κινητό δεν υπάρχει «τρέχων φάκελος» στον οποίο μπορείς να γράψεις. Αν από την εβδ. 7 ανοίγεις τη βάση με σχετικό path (<code>&quot;movies.db&quot;</code>), άλλαξέ το:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> tauri::Manager;
+
+.<span class="hljs-title function_ invoke__">setup</span>(|app| {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">dir</span> = app.<span class="hljs-title function_ invoke__">path</span>().<span class="hljs-title function_ invoke__">app_data_dir</span>()?;      <span class="hljs-comment">// Android: /data/user/0/&lt;identifier&gt;/...</span>
+    std::fs::<span class="hljs-title function_ invoke__">create_dir_all</span>(&amp;dir)?;
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">repo</span> = MovieRepository::<span class="hljs-title function_ invoke__">open</span>(dir.<span class="hljs-title function_ invoke__">join</span>(<span class="hljs-string">&quot;movies.db&quot;</span>))?;
+    <span class="hljs-comment">// ... manage(...) όπως παρακάτω</span>
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+})
+</code></pre><p>(Αν οι μέθοδοι του δικού σου <code>movies-core</code> λέγονται αλλιώς, π.χ. <code>new</code> αντί για <code>open</code>, κράτα τα δικά σου ονόματα.) Ο φάκελος είναι ιδιωτικός για την app και σβήνεται όταν την απεγκαταστήσεις.</p>
+<h3>3. Το TMDB key σε κινητό</h3>
+<p>Στο desktop διαβάζαμε <code>TMDB_API_KEY</code> από το περιβάλλον. Στο κινητό <strong>δεν υπάρχουν</strong> μεταβλητές περιβάλλοντος. Επιλογές:</p>
+<table>
+<thead>
+<tr>
+<th>Τρόπος</th>
+<th>Πώς</th>
+<th>Κρίση</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Compile-time</td>
+<td><code>option_env!(&quot;TMDB_API_KEY&quot;)</code> μπαίνει στο binary την ώρα του build</td>
+<td>⚠️ μόνο για δοκιμές σου· το key <strong>βγαίνει</strong> από το APK με ένα <code>strings</code></td>
+</tr>
+<tr>
+<td>Οθόνη ρυθμίσεων</td>
+<td>ο χρήστης βάζει το δικό του key, αποθηκεύεται τοπικά</td>
+<td>✅ σωστό για app που μοιράζεις</td>
+</tr>
+<tr>
+<td>Δικός σου server-proxy</td>
+<td>η app μιλάει στον server σου, ο server στο TMDB</td>
+<td>✅ για production· εκτός σκοπού εδώ</td>
+</tr>
+</tbody></table>
+<p>⚠️ <strong>Ποτέ</strong> μην χτίσεις APK για άλλους με το προσωπικό σου key μέσα. Ό,τι υπάρχει στο APK, το διαβάζει όποιος το κατεβάσει.</p>
+<p>Πρόσθεσε το store plugin:</p>
+<pre><code class="hljs language-powershell">npm run tauri add store
+</code></pre><p>Το state γίνεται «ίσως έχω client»:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::sync::Mutex;
+<span class="hljs-keyword">use</span> tauri::{Manager, State};
+<span class="hljs-keyword">use</span> tauri_plugin_store::StoreExt;
+
+<span class="hljs-keyword">const</span> SETTINGS: &amp;<span class="hljs-type">str</span> = <span class="hljs-string">&quot;settings.json&quot;</span>;
+<span class="hljs-keyword">const</span> KEY_FIELD: &amp;<span class="hljs-type">str</span> = <span class="hljs-string">&quot;tmdb_api_key&quot;</span>;
+
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">AppState</span> {
+    repo: Mutex&lt;MovieRepository&gt;,
+    tmdb: Mutex&lt;<span class="hljs-type">Option</span>&lt;TmdbClient&gt;&gt;,
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">saved_key</span>(app: &amp;tauri::App) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Option</span>&lt;<span class="hljs-type">String</span>&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">from_store</span> = app
+        .<span class="hljs-title function_ invoke__">store</span>(SETTINGS)
+        .<span class="hljs-title function_ invoke__">ok</span>()
+        .<span class="hljs-title function_ invoke__">and_then</span>(|store| store.<span class="hljs-title function_ invoke__">get</span>(KEY_FIELD))
+        .<span class="hljs-title function_ invoke__">and_then</span>(|v| v.<span class="hljs-title function_ invoke__">as_str</span>().<span class="hljs-title function_ invoke__">map</span>(<span class="hljs-type">String</span>::from));
+    <span class="hljs-comment">// στο desktop κρατάμε και την παλιά συμπεριφορά</span>
+    from_store.<span class="hljs-title function_ invoke__">or_else</span>(|| std::env::<span class="hljs-title function_ invoke__">var</span>(<span class="hljs-string">&quot;TMDB_API_KEY&quot;</span>).<span class="hljs-title function_ invoke__">ok</span>())
+}
+
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">set_api_key</span>(app: tauri::AppHandle, state: State&lt;<span class="hljs-symbol">&#x27;_</span>, AppState&gt;, key: <span class="hljs-type">String</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), <span class="hljs-type">String</span>&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">key</span> = key.<span class="hljs-title function_ invoke__">trim</span>().<span class="hljs-title function_ invoke__">to_string</span>();
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">store</span> = app.<span class="hljs-title function_ invoke__">store</span>(SETTINGS).<span class="hljs-title function_ invoke__">map_err</span>(|e| e.<span class="hljs-title function_ invoke__">to_string</span>())?;
+    store.<span class="hljs-title function_ invoke__">set</span>(KEY_FIELD, key.<span class="hljs-title function_ invoke__">clone</span>());
+    store.<span class="hljs-title function_ invoke__">save</span>().<span class="hljs-title function_ invoke__">map_err</span>(|e| e.<span class="hljs-title function_ invoke__">to_string</span>())?;
+    *state.tmdb.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">unwrap</span>() = <span class="hljs-title function_ invoke__">Some</span>(TmdbClient::<span class="hljs-title function_ invoke__">new</span>(key));
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">has_api_key</span>(state: State&lt;<span class="hljs-symbol">&#x27;_</span>, AppState&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">bool</span> {
+    state.tmdb.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">unwrap</span>().<span class="hljs-title function_ invoke__">is_some</span>()
+}
+
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">search_movies</span>(state: State&lt;<span class="hljs-symbol">&#x27;_</span>, AppState&gt;, query: <span class="hljs-type">String</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;Movie&gt;, <span class="hljs-type">String</span>&gt; {
+    <span class="hljs-comment">// κλωνοποιούμε τον client ώστε το lock να ελευθερωθεί ΠΡΙΝ το .await</span>
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">client</span> = state
+        .tmdb
+        .<span class="hljs-title function_ invoke__">lock</span>()
+        .<span class="hljs-title function_ invoke__">unwrap</span>()
+        .<span class="hljs-title function_ invoke__">clone</span>()
+        .<span class="hljs-title function_ invoke__">ok_or</span>(<span class="hljs-string">&quot;Βάλε πρώτα TMDB API key στις Ρυθμίσεις&quot;</span>)?;
+    client.<span class="hljs-title function_ invoke__">search</span>(&amp;query).<span class="hljs-keyword">await</span>.<span class="hljs-title function_ invoke__">map_err</span>(|e| e.<span class="hljs-title function_ invoke__">to_string</span>())
+}
+</code></pre><p>Στο <code>setup</code>: <code>let tmdb = saved_key(app).map(TmdbClient::new);</code> και <code>app.manage(AppState { repo: Mutex::new(repo), tmdb: Mutex::new(tmdb) });</code>. Πρόσθεσε τα νέα commands στο <code>generate_handler!</code>.</p>
+<p>💡 Ο <code>TmdbClient</code> πρέπει να είναι <code>Clone</code> (βάλε <code>#[derive(Clone)]</code> στο <code>movies-core</code>· ο <code>reqwest::Client</code> είναι ήδη φτηνός στο clone, κρατάει <code>Arc</code> μέσα). Ένα <code>std::sync::MutexGuard</code> δεν επιτρέπεται να «ζει» πάνω από <code>.await</code>.</p>
+<p>💡 Το store το χρησιμοποιούμε μόνο από τη Rust, άρα το JS δεν χρειάζεται το <code>store:default</code> permission. Αν το πρόσθεσε το <code>tauri add</code> στο <code>default.json</code>, μπορείς να το αφαιρέσεις: λιγότερα δικαιώματα, μικρότερη επιφάνεια επίθεσης.</p>
+<h3>4. Οθόνη «Ρυθμίσεις»</h3>
+<p>Ένα <code>Settings.tsx</code> με <code>&lt;input type=&quot;password&quot;&gt;</code> και κουμπί «Αποθήκευση» που καλεί <code>invoke(&quot;set_api_key&quot;, { key })</code>. Στο ξεκίνημα, αν <code>invoke&lt;boolean&gt;(&quot;has_api_key&quot;)</code> επιστρέψει <code>false</code>, πήγαινε τον χρήστη κατευθείαν στις Ρυθμίσεις με ένα μήνυμα «Χρειάζεσαι δωρεάν TMDB API key από το themoviedb.org».</p>
+<h3>5. Στο κινητό</h3>
+<p>Σύνδεσε κινητό με USB debugging, <code>npm run tauri android dev</code> και διάλεξε τη συσκευή. Πρόσθεσε αγαπημένα, κλείσε την app από τις «πρόσφατες» και ξανάνοιξέ την.</p>
+<h2>Κριτήρια επιτυχίας</h2>
+<ul>
+<li><input disabled="" type="checkbox"> <code>npm run tauri dev</code> (desktop) δουλεύει όπως πριν, με το key από <code>.env</code></li>
+<li><input disabled="" type="checkbox"> <code>npm run tauri android dev</code> ανοίγει την app στον emulator</li>
+<li><input disabled="" type="checkbox"> Η βάση ανοίγει από το <code>app_data_dir()</code> και τα αγαπημένα <strong>επιβιώνουν</strong> κλείσιμο/άνοιγμα της app</li>
+<li><input disabled="" type="checkbox"> Χωρίς key η app δείχνει τις Ρυθμίσεις αντί να σκάει</li>
+<li><input disabled="" type="checkbox"> Το key αποθηκεύεται με το store plugin και υπάρχει μετά από επανεκκίνηση</li>
+<li><input disabled="" type="checkbox"> Κανένα key στον κώδικα, στο <code>tauri.conf.json</code> ή στο git (<code>git grep -i api_key</code> για έλεγχο)</li>
+<li><input disabled="" type="checkbox"> Safe areas και κουμπιά 48px: τίποτα κάτω από το notch ή τη μπάρα χειρονομιών</li>
+<li><input disabled="" type="checkbox"> (Αν έχεις κινητό) τρέχει σε πραγματική συσκευή, με δόνηση στο «Προσθήκη στα αγαπημένα»</li>
+</ul>
+<h2>Bonus</h2>
+<ul>
+<li>Χτίσε APK για εγκατάσταση με καλώδιο: <code>npm run tauri android build -- --apk --debug</code> και <code>adb install &lt;path-του-apk&gt;</code>.</li>
+<li>Στο <code>chrome://inspect</code> κοίτα το tab <em>Network</em>: βλέπεις τα requests προς το TMDB; Το key φαίνεται στο URL; Αυτός είναι ακόμα ένας λόγος για server-proxy στην production.</li>
+<li>Με Mac: <code>npm run tauri ios init</code> και <code>npm run tauri ios dev</code>. Χωρίς Mac: γράψε στο <code>README.md</code> του project τι θα έλεγχες πρώτο σε iOS (safe areas, <code>Info.ios.plist</code>).</li>
+</ul>
+<h2>Κλείσιμο της εβδομάδας</h2>
+<p>Τσέκαρε το Σαββατοκύριακο (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 9 – Σ/Κ&quot;</code>, <code>git push</code>. Μετά λύσε το κουίζ της εβδομάδας: αν σκοντάψεις σε target triples ή capabilities, γύρνα στις Μέρες 1 και 5.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week09/weekend/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week09/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week09/quiz/index.html">Επόμενη →</a></footer>
+</body>
+</html>

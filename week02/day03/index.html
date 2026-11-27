@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 2 – Μέρα 3: Slices: &str, &[T] 🔪</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week02/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/day04/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 2 – Μέρα 3: Slices: <code>&amp;str</code>, <code>&amp;[T]</code> 🔪</h1>
+<p>Ένα slice είναι ένα reference σε <strong>κομμάτι</strong> μιας συλλογής: χωρίς αντιγραφή, χωρίς νέα δέσμευση μνήμης. Μετά από σήμερα θα καταλάβεις επιτέλους τι είναι το <code>&amp;str</code> που χρησιμοποιούμε από την πρώτη μέρα, και γιατί οι παράμετροι γράφονται <code>&amp;str</code> και όχι <code>&amp;String</code>.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. String slice: «ματιά» σε κομμάτι κειμένου</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;hello world&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">hello</span> = &amp;s[<span class="hljs-number">0</span>..<span class="hljs-number">5</span>];    <span class="hljs-comment">// &quot;hello&quot;</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">world</span> = &amp;s[<span class="hljs-number">6</span>..<span class="hljs-number">11</span>];   <span class="hljs-comment">// &quot;world&quot;</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">all</span> = &amp;s[..];        <span class="hljs-comment">// όλο</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">tail</span> = &amp;s[<span class="hljs-number">6</span>..];      <span class="hljs-comment">// από το 6 ως το τέλος</span>
+</code></pre><pre><code class="hljs"> s                          HEAP
+ ┌──────────┬────┐        ┌─┬─┬─┬─┬─┬─┬─┬─┬─┬─┬─┐
+ │ ptr      │ ───┼──────▶ │h│e│l│l│o│ │w│o│r│l│d│
+ │ len      │ 11 │        └─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┘
+ │ capacity │ 11 │                     ▲
+ └──────────┴────┘                     │
+ world (&amp;str)                          │
+ ┌─────┬────┐                          │
+ │ ptr │ ───┼──────────────────────────┘
+ │ len │ 5  │
+ └─────┴────┘
+</code></pre><p>Ένα <code>&amp;str</code> είναι δύο αριθμοί: <strong>pointer + μήκος</strong>. Το <code>substr()</code> της PHP και το <code>slice()</code> της JS φτιάχνουν <strong>αντίγραφο</strong>· το slice της Rust όχι.</p>
+<h3>2. ⚠️ Τα όρια είναι σε bytes</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;Γεια&quot;</span>);
+<span class="hljs-comment">// let g = &amp;s[0..1];   // 💥 panic: byte index 1 is not a char boundary</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">g</span> = &amp;s[<span class="hljs-number">0</span>..<span class="hljs-number">2</span>];      <span class="hljs-comment">// &quot;Γ&quot; (2 bytes)</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:?}&quot;</span>, s.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">0</span>..<span class="hljs-number">1</span>));   <span class="hljs-comment">// None:  ασφαλής εκδοχή, χωρίς panic</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:?}&quot;</span>, s.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">0</span>..<span class="hljs-number">2</span>));   <span class="hljs-comment">// Some(&quot;Γ&quot;)</span>
+</code></pre><p>Με ελληνικά, μην κόβεις με «μαγικούς» αριθμούς. Χρησιμοποίησε <code>chars()</code>, <code>split_whitespace()</code>, <code>find()</code> ή <code>get()</code>.</p>
+<h3>3. Το πρόβλημα που λύνουν τα slices</h3>
+<p>Θέλουμε την πρώτη λέξη ενός κειμένου. Χωρίς slices θα επιστρέφαμε έναν index (<code>usize</code>), που <strong>δεν</strong> συνδέεται με το string: αν το string αλλάξει, ο index μένει «μπαγιάτικος». Με slice:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">first_word</span>(s: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-type">str</span> {
+    <span class="hljs-keyword">for</span> (i, b) <span class="hljs-keyword">in</span> s.<span class="hljs-title function_ invoke__">bytes</span>().<span class="hljs-title function_ invoke__">enumerate</span>() {
+        <span class="hljs-keyword">if</span> b == <span class="hljs-string">b&#x27; &#x27;</span> {
+            <span class="hljs-keyword">return</span> &amp;s[..i];    <span class="hljs-comment">// το κενό είναι 1 byte, άρα το i είναι πάντα έγκυρο όριο</span>
+        }
+    }
+    s
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">text</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;καλημέρα κόσμε&quot;</span>);
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">word</span> = <span class="hljs-title function_ invoke__">first_word</span>(&amp;text);
+    <span class="hljs-comment">// text.clear();        ❌ E0502: το word «δανείζεται» ακόμα το text</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{word}&quot;</span>);     <span class="hljs-comment">// καλημέρα</span>
+    text.<span class="hljs-title function_ invoke__">clear</span>();           <span class="hljs-comment">// ✅ τώρα το word δεν χρησιμοποιείται πια</span>
+}
+</code></pre><p>Ο borrow checker ξέρει ότι το <code>word</code> δείχνει μέσα στο <code>text</code>, άρα δεν σε αφήνει να το αδειάσεις όσο το <code>word</code> ζει.</p>
+<h3>4. Τα literals είναι <code>&amp;str</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">hi</span> = <span class="hljs-string">&quot;γεια&quot;</span>;   <span class="hljs-comment">// τύπος: &amp;str, για την ακρίβεια &amp;&#x27;static str</span>
+</code></pre><p>Τα bytes του literal είναι μέσα στο <code>.exe</code>. Το <code>hi</code> είναι ένα slice που δείχνει εκεί, και ζει όσο όλο το πρόγραμμα (<code>&#39;static</code>). Γι&#39; αυτό δεν μπορείς να το αλλάξεις.</p>
+<h3>5. ✅ Παράμετροι: <code>&amp;str</code>, όχι <code>&amp;String</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">greet</span>(name: &amp;<span class="hljs-type">str</span>) {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Γεια, {name}!&quot;</span>);
+}
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">owned</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;Ελένη&quot;</span>);
+<span class="hljs-title function_ invoke__">greet</span>(&amp;owned);            <span class="hljs-comment">// &amp;String → &amp;str αυτόματα (deref coercion)</span>
+<span class="hljs-title function_ invoke__">greet</span>(<span class="hljs-string">&quot;Γιώργος&quot;</span>);         <span class="hljs-comment">// literal: ήδη &amp;str</span>
+<span class="hljs-title function_ invoke__">greet</span>(&amp;owned[..<span class="hljs-number">4</span>]);       <span class="hljs-comment">// ...ή κομμάτι: &quot;Ελ&quot; (4 bytes = 2 ελληνικά γράμματα)</span>
+</code></pre><p>Μια function με <code>&amp;str</code> δέχεται <strong>τα πάντα</strong>· με <code>&amp;String</code> δέχεται μόνο <code>String</code>. Είναι σαν να γράφεις στην TS <code>name: string</code> αντί για <code>name: MyStringClass</code>.</p>
+<h3>6. Slices σε arrays και <code>Vec</code>: <code>&amp;[T]</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">sum</span>(nums: &amp;[<span class="hljs-type">i32</span>]) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span> {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">total</span> = <span class="hljs-number">0</span>;
+    <span class="hljs-keyword">for</span> <span class="hljs-variable">n</span> <span class="hljs-keyword">in</span> nums {
+        total += *n;       <span class="hljs-comment">// n: &amp;i32</span>
+    }
+    total
+}
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">arr</span> = [<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>, <span class="hljs-number">4</span>, <span class="hljs-number">5</span>];
+<span class="hljs-keyword">let</span> <span class="hljs-variable">v</span> = <span class="hljs-built_in">vec!</span>[<span class="hljs-number">10</span>, <span class="hljs-number">20</span>, <span class="hljs-number">30</span>];
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-title function_ invoke__">sum</span>(&amp;arr));        <span class="hljs-comment">// 15  ([i32; 5] → &amp;[i32])</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-title function_ invoke__">sum</span>(&amp;arr[<span class="hljs-number">1</span>..<span class="hljs-number">3</span>]));  <span class="hljs-comment">// 5   (2 + 3)</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-title function_ invoke__">sum</span>(&amp;v));          <span class="hljs-comment">// 60  (&amp;Vec&lt;i32&gt; → &amp;[i32])</span>
+</code></pre><p>Χρήσιμες μέθοδοι: <code>len()</code>, <code>is_empty()</code>, <code>contains(&amp;x)</code>, <code>first()</code>, <code>last()</code>, <code>split_at(i)</code>. Τα <code>first()</code>/<code>last()</code> επιστρέφουν <code>Option</code>, γιατί το slice μπορεί να είναι άδειο (Μέρα 5).</p>
+<h3>7. Mutable slices: <code>&amp;mut [T]</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">double_all</span>(nums: &amp;<span class="hljs-keyword">mut</span> [<span class="hljs-type">i32</span>]) {
+    <span class="hljs-keyword">for</span> <span class="hljs-variable">n</span> <span class="hljs-keyword">in</span> nums {
+        *n *= <span class="hljs-number">2</span>;
+    }
+}
+
+<span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">scores</span> = [<span class="hljs-number">3</span>, <span class="hljs-number">1</span>, <span class="hljs-number">2</span>];
+<span class="hljs-title function_ invoke__">double_all</span>(&amp;<span class="hljs-keyword">mut</span> scores);
+scores.<span class="hljs-title function_ invoke__">sort</span>();                     <span class="hljs-comment">// το sort δουλεύει πάνω σε &amp;mut [T]</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{scores:?}&quot;</span>);            <span class="hljs-comment">// [2, 4, 6]</span>
+<span class="hljs-title function_ invoke__">double_all</span>(&amp;<span class="hljs-keyword">mut</span> scores[..<span class="hljs-number">1</span>]);      <span class="hljs-comment">// μόνο το πρώτο στοιχείο</span>
+</code></pre><h3>8. Owned και borrowed, σε έναν πίνακα</h3>
+<table>
+<thead>
+<tr>
+<th>Owned (κατέχει)</th>
+<th>Borrowed (slice)</th>
+<th>Πού χρησιμοποιείται το slice</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>String</code></td>
+<td><code>&amp;str</code></td>
+<td>παράμετροι κειμένου</td>
+</tr>
+<tr>
+<td><code>Vec&lt;T&gt;</code></td>
+<td><code>&amp;[T]</code></td>
+<td>παράμετροι λίστας</td>
+</tr>
+<tr>
+<td><code>[T; N]</code></td>
+<td><code>&amp;[T]</code></td>
+<td>ίδιο, ανεξάρτητα από το μέγεθος</td>
+</tr>
+</tbody></table>
+<p>✅ <strong>Καλή πρακτική:</strong> παράμετροι ως slices (<code>&amp;str</code>, <code>&amp;[T]</code>), επιστροφές και πεδία struct ως owned (<code>String</code>, <code>Vec&lt;T&gt;</code>).</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Από τη ρίζα: <code>cargo new week02/day03/exercise --name w02d03</code>.</li>
+<li>Γράψε τη <code>first_word</code> της θεωρίας και δοκίμασέ τη με <code>String</code>, με literal και με κείμενο χωρίς κενό.</li>
+<li>Αναπαράγαγε το error E0502 με το <code>text.clear()</code> και διάβασε πώς ο compiler δείχνει τις τρεις γραμμές (borrow, αλλαγή, χρήση).</li>
+<li>Γράψε <code>fn last_word(s: &amp;str) -&gt; &amp;str</code>. Υπόδειξη: <code>split_whitespace()</code> σε <code>for</code>, κρατώντας κάθε φορά την τελευταία λέξη σε <code>let mut last = &quot;&quot;;</code>.</li>
+<li>Δοκίμασε <code>&amp;s[0..1]</code> στο <code>&quot;Γεια&quot;</code> και δες το panic. Μετά γράψε το ίδιο με <code>s.get(0..1)</code> και <code>s.get(0..2)</code>.</li>
+<li>Γράψε <code>fn average(nums: &amp;[f64]) -&gt; f64</code> (για άδειο slice επίστρεψε <code>0.0</code>). Κάλεσέ τη με array, με <code>vec!</code> και με κομμάτι του array.</li>
+<li>Γράψε <code>fn clamp_all(nums: &amp;mut [i32], max: i32)</code> που κόβει κάθε τιμή πάνω από το <code>max</code>. Τύπωσε πριν και μετά με <code>{:?}</code>.</li>
+<li>Άλλαξε την <code>count_vowels</code> της χθεσινής άσκησης ώστε να παίρνει <code>&amp;str</code> και τρέξε <code>cargo clippy</code>: το warning για <code>&amp;String</code> πρέπει να έχει φύγει.</li>
+<li><strong>Bonus:</strong> γράψε <code>fn initials(full_name: &amp;str) -&gt; String</code> που για «Νίκος Παπαδόπουλος» επιστρέφει «Ν.Π.». Χρησιμοποίησε <code>split_whitespace()</code>, <code>chars().next()</code> και <code>push</code>. (Το <code>next()</code> επιστρέφει <code>Option</code>: προς το παρόν γράψε <code>if let Some(c) = word.chars().next() { ... }</code>, θα το εξηγήσουμε στη Μέρα 5.)</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week02/day03/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 2 – Μέρα 3&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week02/day03/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week02/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/day04/index.html">Επόμενη →</a></footer>
+</body>
+</html>

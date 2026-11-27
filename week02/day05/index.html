@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 2 – Μέρα 5: Enums, match, Option, if let, let else 🎭</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week02/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/weekend/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 2 – Μέρα 5: Enums, <code>match</code>, <code>Option</code>, <code>if let</code>, <code>let else</code> 🎭</h1>
+<p>Τα enums της Rust είναι πολύ πιο δυνατά από της PHP: κάθε παραλλαγή μπορεί να κουβαλάει <strong>δικά της δεδομένα</strong>. Μαζί με το <code>match</code> αντικαθιστούν τα <code>null</code>, τα «μαγικά» strings και πολλά <code>instanceof</code>. Και το <code>Option</code> είναι ο λόγος που η Rust <strong>δεν έχει null</strong>.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Απλό enum</h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug, Clone, Copy, PartialEq)]</span>
+<span class="hljs-keyword">enum</span> <span class="hljs-title class_">Direction</span> {
+    North,
+    South,
+    East,
+    West,
+}
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">d</span> = Direction::North;
+<span class="hljs-keyword">if</span> d == Direction::North {           <span class="hljs-comment">// το == θέλει το PartialEq στο derive</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{d:?}&quot;</span>);               <span class="hljs-comment">// North</span>
+}
+</code></pre><p>Μέχρι εδώ μοιάζει με το <code>enum Direction { case North; ... }</code> της PHP 8.1.</p>
+<h3>2. Enums με δεδομένα</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">enum</span> <span class="hljs-title class_">Shape</span> {
+    Circle { radius: <span class="hljs-type">f64</span> },              <span class="hljs-comment">// πεδία με όνομα</span>
+    Rectangle { width: <span class="hljs-type">f64</span>, height: <span class="hljs-type">f64</span> },
+    <span class="hljs-title function_ invoke__">Triangle</span>(<span class="hljs-type">f64</span>, <span class="hljs-type">f64</span>, <span class="hljs-type">f64</span>),             <span class="hljs-comment">// πεδία χωρίς όνομα</span>
+    Empty,                               <span class="hljs-comment">// χωρίς δεδομένα</span>
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">Shape</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">area</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">f64</span> {
+        <span class="hljs-keyword">match</span> <span class="hljs-keyword">self</span> {
+            Shape::Circle { radius } =&gt; std::<span class="hljs-type">f64</span>::consts::PI * radius * radius,
+            Shape::Rectangle { width, height } =&gt; width * height,
+            Shape::<span class="hljs-title function_ invoke__">Triangle</span>(a, b, c) =&gt; {
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">s</span> = (a + b + c) / <span class="hljs-number">2.0</span>;              <span class="hljs-comment">// τύπος του Ήρωνα</span>
+                (s * (s - a) * (s - b) * (s - c)).<span class="hljs-title function_ invoke__">sqrt</span>()
+            }
+            Shape::Empty =&gt; <span class="hljs-number">0.0</span>,
+        }
+    }
+}
+</code></pre><p>Στην TypeScript το ίδιο είναι ένα discriminated union: <code>type Shape = { kind: &quot;circle&quot;; radius: number } | ...</code>. Στη Rust ο compiler ελέγχει ότι δεν ξέχασες καμία περίπτωση.</p>
+<h3>3. <code>match</code>: εξαντλητικό</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">describe</span>(n: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-symbol">&#x27;static</span> <span class="hljs-type">str</span> {
+    <span class="hljs-keyword">match</span> n {
+        <span class="hljs-number">0</span> =&gt; <span class="hljs-string">&quot;μηδέν&quot;</span>,
+        <span class="hljs-number">1</span> | <span class="hljs-number">2</span> | <span class="hljs-number">3</span> =&gt; <span class="hljs-string">&quot;λίγα&quot;</span>,                <span class="hljs-comment">// πολλές τιμές</span>
+        <span class="hljs-number">4</span>..=<span class="hljs-number">9</span> =&gt; <span class="hljs-string">&quot;αρκετά&quot;</span>,                  <span class="hljs-comment">// range</span>
+        x <span class="hljs-keyword">if</span> x &lt; <span class="hljs-number">0</span> =&gt; <span class="hljs-string">&quot;αρνητικό&quot;</span>,           <span class="hljs-comment">// guard: επιπλέον συνθήκη</span>
+        _ =&gt; <span class="hljs-string">&quot;πολλά&quot;</span>,                       <span class="hljs-comment">// όλα τα υπόλοιπα</span>
+    }
+}
+</code></pre><p>Αν λείπει περίπτωση, <strong>δεν κάνει compile</strong>:</p>
+<pre><code class="hljs">error[E0004]: non-exhaustive patterns: `Shape::Empty` not covered
+</code></pre><p>✅ <strong>Καλή πρακτική:</strong> σε δικά σου enums απόφυγε το <code>_</code>. Έτσι, όταν προσθέσεις νέα παραλλαγή, ο compiler σού δείχνει <strong>κάθε</strong> <code>match</code> που πρέπει να ενημερώσεις.</p>
+<h3>4. <code>Option&lt;T&gt;</code>: η τιμή που μπορεί να λείπει</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">enum</span> <span class="hljs-title class_">Option</span>&lt;T&gt; {    <span class="hljs-comment">// ήδη ορισμένο στη standard library</span>
+    <span class="hljs-title function_ invoke__">Some</span>(T),
+    <span class="hljs-literal">None</span>,
+}
+</code></pre><table>
+<thead>
+<tr>
+<th>PHP</th>
+<th>TypeScript</th>
+<th>Rust</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>?string</code></td>
+<td><code>string | null</code></td>
+<td><code>Option&lt;String&gt;</code></td>
+</tr>
+<tr>
+<td><code>null</code></td>
+<td><code>null</code> / <code>undefined</code></td>
+<td><code>None</code></td>
+</tr>
+<tr>
+<td><code>$x ?? &#39;default&#39;</code></td>
+<td><code>x ?? &quot;default&quot;</code></td>
+<td><code>x.unwrap_or(&quot;default&quot;)</code></td>
+</tr>
+</tbody></table>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">some_number</span>: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">i32</span>&gt; = <span class="hljs-title function_ invoke__">Some</span>(<span class="hljs-number">5</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">nothing</span>: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">i32</span>&gt; = <span class="hljs-literal">None</span>;
+<span class="hljs-comment">// let sum = some_number + 1;   ❌ Option&lt;i32&gt; δεν είναι i32: ΠΡΕΠΕΙ να χειριστείς το None</span>
+
+<span class="hljs-keyword">match</span> some_number {
+    <span class="hljs-title function_ invoke__">Some</span>(n) =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;έχω {n}&quot;</span>),
+    <span class="hljs-literal">None</span> =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;τίποτα&quot;</span>),
+}
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, nothing.<span class="hljs-title function_ invoke__">unwrap_or</span>(<span class="hljs-number">0</span>));   <span class="hljs-comment">// 0</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, some_number.<span class="hljs-title function_ invoke__">is_some</span>());  <span class="hljs-comment">// true</span>
+</code></pre><p>Αυτό είναι όλο το κόλπο: το «μπορεί να είναι null» φαίνεται <strong>στον τύπο</strong>, οπότε δεν υπάρχει <code>Call to a member function on null</code> ούτε <code>Cannot read properties of undefined</code>.</p>
+<p>⚠️ Το <code>.unwrap()</code> (και το <code>.expect(&quot;...&quot;)</code>) βγάζει την τιμή αλλά κάνει <strong>panic</strong> στο <code>None</code>. Κράτα τα για prototypes και για περιπτώσεις που είσαι 100% σίγουρος.</p>
+<h3>5. Option στην πράξη</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">names</span> = [<span class="hljs-string">&quot;Άννα&quot;</span>, <span class="hljs-string">&quot;Βασίλης&quot;</span>];
+<span class="hljs-keyword">let</span> <span class="hljs-variable">first</span>: <span class="hljs-type">Option</span>&lt;&amp;&amp;<span class="hljs-type">str</span>&gt; = names.<span class="hljs-title function_ invoke__">first</span>();      <span class="hljs-comment">// άδειο slice → None</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">word</span> = <span class="hljs-string">&quot;Γεια&quot;</span>.<span class="hljs-title function_ invoke__">chars</span>().<span class="hljs-title function_ invoke__">next</span>();             <span class="hljs-comment">// Option&lt;char&gt;</span>
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">find_index</span>(items: &amp;[&amp;<span class="hljs-type">str</span>], target: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Option</span>&lt;<span class="hljs-type">usize</span>&gt; {
+    <span class="hljs-keyword">for</span> (i, item) <span class="hljs-keyword">in</span> items.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">enumerate</span>() {
+        <span class="hljs-keyword">if</span> *item == target {
+            <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Some</span>(i);
+        }
+    }
+    <span class="hljs-literal">None</span>
+}
+</code></pre><h3>6. <code>if let</code>: όταν σε νοιάζει μόνο μία περίπτωση</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(i) = <span class="hljs-title function_ invoke__">find_index</span>(&amp;names, <span class="hljs-string">&quot;Βασίλης&quot;</span>) {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Βρέθηκε στη θέση {i}&quot;</span>);
+} <span class="hljs-keyword">else</span> {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Δεν βρέθηκε&quot;</span>);
+}
+</code></pre><p>Συντομία για <code>match</code> με ένα σκέλος και <code>_ =&gt; {}</code>.</p>
+<h3>7. <code>let else</code>: «βγάλε την τιμή ή φύγε»</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">greet_first</span>(names: &amp;[&amp;<span class="hljs-type">str</span>]) {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(first) = names.<span class="hljs-title function_ invoke__">first</span>() <span class="hljs-keyword">else</span> {
+        <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Κανένα όνομα&quot;</span>);
+        <span class="hljs-keyword">return</span>;                   <span class="hljs-comment">// το else ΠΡΕΠΕΙ να βγει: return, break, continue ή panic</span>
+    };
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Γεια, {first}!&quot;</span>);   <span class="hljs-comment">// εδώ το first είναι &amp;&amp;str, όχι Option</span>
+}
+</code></pre><p>Κρατάει τον κώδικα «επίπεδο», σαν τα guard clauses της PHP (<code>if (!$user) { return; }</code>). Θα το χρησιμοποιείς συνέχεια με είσοδο χρήστη:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">Ok</span>(qty) = input.<span class="hljs-title function_ invoke__">trim</span>().parse::&lt;<span class="hljs-type">u32</span>&gt;() <span class="hljs-keyword">else</span> {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;⚠️ Δώσε θετικό ακέραιο&quot;</span>);
+    <span class="hljs-keyword">continue</span>;                     <span class="hljs-comment">// μέσα σε loop</span>
+};
+</code></pre><h3>8. <code>while let</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">stack</span> = <span class="hljs-built_in">vec!</span>[<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>];
+<span class="hljs-keyword">while</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(top) = stack.<span class="hljs-title function_ invoke__">pop</span>() {   <span class="hljs-comment">// το pop επιστρέφει Option</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{top}&quot;</span>);                <span class="hljs-comment">// 3, 2, 1</span>
+}
+</code></pre><h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Από τη ρίζα: <code>cargo new week02/day05/exercise --name w02d05</code>.</li>
+<li>Γράψε το <code>enum Shape</code> με τη μέθοδο <code>area</code>. Φτιάξε ένα array με ένα σχήμα από κάθε είδος και τύπωσε το εμβαδόν του καθενός με 2 δεκαδικά.</li>
+<li>Πρόσθεσε νέα παραλλαγή <code>Square(f64)</code> και τρέξε <code>cargo check</code>. Δες το E0004 και κάλυψε την περίπτωση.</li>
+<li>Φτιάξε <code>enum TrafficLight { Red, Yellow, Green }</code> με <code>fn duration_secs(&amp;self) -&gt; u32</code> και <code>fn next(&amp;self) -&gt; TrafficLight</code>. Τύπωσε έναν πλήρη κύκλο.</li>
+<li>Γράψε <code>fn find_index</code> της θεωρίας και χρησιμοποίησέ τη με <code>match</code>, με <code>if let</code> και με <code>unwrap_or</code>.</li>
+<li>Γράψε <code>fn parse_qty(input: &amp;str) -&gt; Option&lt;u32&gt;</code> που επιστρέφει <code>None</code> για κενό ή μη αριθμό. Χρησιμοποίησε <code>let else</code> μέσα της.</li>
+<li>Φτιάξε <code>enum Command { Add(String), Remove(u32), List, Quit }</code> και <code>fn parse_command(line: &amp;str) -&gt; Option&lt;Command&gt;</code> που καταλαβαίνει <code>add γάλα</code>, <code>remove 3</code>, <code>list</code>, <code>quit</code>. Υπόδειξη: <code>line.split_once(&#39; &#39;)</code> επιστρέφει <code>Option&lt;(&amp;str, &amp;str)&gt;</code>.</li>
+<li>Σε <code>loop</code>, διάβαζε γραμμές από το τερματικό, κάνε <code>parse_command</code> και <code>match</code> στο αποτέλεσμα (για <code>None</code>: «Άγνωστη εντολή»). Στο <code>Quit</code> κάνε <code>break</code>.</li>
+<li><strong>Bonus:</strong> κράτα ένα <code>Vec&lt;String&gt;</code> και κάνε το <code>Add</code> να προσθέτει, το <code>List</code> να τυπώνει με αρίθμηση και το <code>Remove(n)</code> να αφαιρεί με <code>v.remove(n as usize)</code>, αφού ελέγξεις ότι <code>n</code> είναι μικρότερο από <code>v.len()</code>. Είναι η πρόβα για το Σ/Κ.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week02/day05/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 2 – Μέρα 5&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week02/day05/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week02/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/weekend/index.html">Επόμενη →</a></footer>
+</body>
+</html>

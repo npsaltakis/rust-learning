@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 6 – Μέρα 2: Immediate mode: widgets, κατάσταση, events 🎛️</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week06/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week06/day03/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 6 – Μέρα 2: Immediate mode: widgets, κατάσταση, events 🎛️</h1>
+<p>Χθες είδες ότι στο egui ένα κουμπί είναι ένα <code>if</code>. Σήμερα καταλαβαίνεις <strong>γιατί</strong>: το egui ξαναζωγραφίζει όλο το UI σε κάθε frame. Αυτό το μοντέλο λέγεται <strong>immediate mode</strong> και αλλάζει τον τρόπο που σκέφτεσαι την κατάσταση και τα events.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Retained vs immediate mode</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Retained (DOM, React, Qt)</th>
+<th>Immediate (egui)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Τα widgets</td>
+<td>αντικείμενα που ζουν στη μνήμη</td>
+<td>δεν «ζουν»: ξαναφτιάχνονται σε κάθε frame</td>
+</tr>
+<tr>
+<td>Events</td>
+<td>callbacks (<code>onClick</code>)</td>
+<td>ελέγχεις το αποτέλεσμα: <code>if button.clicked()</code></td>
+</tr>
+<tr>
+<td>Κατάσταση</td>
+<td>μέσα στα widgets ή σε <code>useState</code></td>
+<td><strong>μόνο</strong> στα δικά σου δεδομένα</td>
+</tr>
+<tr>
+<td>Συγχρονισμός UI ↔ δεδομένων</td>
+<td>δική σου δουλειά</td>
+<td>δεν υπάρχει, το UI είναι πάντα «φρέσκο»</td>
+</tr>
+</tbody></table>
+<p>💡 Θυμήσου ένα PHP template: σε κάθε request το <code>foreach</code> ξαναβγάζει όλη τη λίστα από τα δεδομένα. Το egui κάνει το ίδιο, αλλά 60 φορές το δευτερόλεπτο, και μόνο όταν χρειάζεται (κίνηση ποντικιού, πλήκτρο, <code>request_repaint</code>).</p>
+<h3>2. Κάθε widget επιστρέφει <code>Response</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">resp</span> = ui.<span class="hljs-title function_ invoke__">button</span>(<span class="hljs-string">&quot;Αποθήκευση&quot;</span>);
+<span class="hljs-keyword">if</span> resp.<span class="hljs-title function_ invoke__">clicked</span>() { <span class="hljs-comment">/* ... */</span> }
+<span class="hljs-keyword">if</span> resp.<span class="hljs-title function_ invoke__">hovered</span>() { <span class="hljs-comment">/* ... */</span> }
+resp.<span class="hljs-title function_ invoke__">on_hover_text</span>(<span class="hljs-string">&quot;Ctrl+S&quot;</span>);          <span class="hljs-comment">// tooltip</span>
+</code></pre><table>
+<thead>
+<tr>
+<th>Μέθοδος</th>
+<th>Πότε είναι <code>true</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>clicked()</code></td>
+<td>πατήθηκε σε αυτό το frame</td>
+</tr>
+<tr>
+<td><code>double_clicked()</code> / <code>secondary_clicked()</code></td>
+<td>διπλό / δεξί κλικ</td>
+</tr>
+<tr>
+<td><code>changed()</code></td>
+<td>άλλαξε η τιμή (checkbox, slider, text edit)</td>
+</tr>
+<tr>
+<td><code>hovered()</code></td>
+<td>το ποντίκι είναι από πάνω</td>
+</tr>
+<tr>
+<td><code>lost_focus()</code></td>
+<td>έφυγε η εστίαση (π.χ. Enter σε πεδίο)</td>
+</tr>
+</tbody></table>
+<h3>3. Τα βασικά widgets</h3>
+<pre><code class="hljs language-rust">ui.<span class="hljs-title function_ invoke__">heading</span>(<span class="hljs-string">&quot;Ρυθμίσεις&quot;</span>);
+ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Απλό κείμενο&quot;</span>);
+ui.<span class="hljs-title function_ invoke__">colored_label</span>(egui::Color32::RED, <span class="hljs-string">&quot;Προσοχή!&quot;</span>);
+ui.<span class="hljs-title function_ invoke__">hyperlink</span>(<span class="hljs-string">&quot;https://www.egui.rs&quot;</span>);
+ui.<span class="hljs-title function_ invoke__">separator</span>();
+
+ui.<span class="hljs-title function_ invoke__">text_edit_singleline</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.name);                 <span class="hljs-comment">// &amp;mut String</span>
+ui.<span class="hljs-title function_ invoke__">add</span>(egui::TextEdit::<span class="hljs-title function_ invoke__">multiline</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.notes).<span class="hljs-title function_ invoke__">hint_text</span>(<span class="hljs-string">&quot;Σημειώσεις...&quot;</span>));
+ui.<span class="hljs-title function_ invoke__">checkbox</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.subscribe, <span class="hljs-string">&quot;Θέλω newsletter&quot;</span>);      <span class="hljs-comment">// &amp;mut bool</span>
+ui.<span class="hljs-title function_ invoke__">add</span>(egui::Slider::<span class="hljs-title function_ invoke__">new</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.volume, <span class="hljs-number">0</span>..=<span class="hljs-number">100</span>).<span class="hljs-title function_ invoke__">text</span>(<span class="hljs-string">&quot;Ένταση&quot;</span>));
+ui.<span class="hljs-title function_ invoke__">add</span>(egui::DragValue::<span class="hljs-title function_ invoke__">new</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.age).<span class="hljs-title function_ invoke__">range</span>(<span class="hljs-number">0</span>..=<span class="hljs-number">120</span>));
+</code></pre><p>Πρόσεξε το μοτίβο: δίνεις <code>&amp;mut</code> στο πεδίο σου και το widget το αλλάζει <strong>επιτόπου</strong>. Δεν υπάρχει <code>value</code> + <code>onChange</code> όπως σε controlled inputs του React· το <code>&amp;mut</code> κάνει και τα δύο.</p>
+<h3>4. Επιλογές: radio, selectable, combo box</h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(PartialEq, Clone, Copy, Debug)]</span>
+<span class="hljs-keyword">enum</span> <span class="hljs-title class_">Size</span> { Small, Medium, Large }
+
+ui.<span class="hljs-title function_ invoke__">radio_value</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.size, Size::Small, <span class="hljs-string">&quot;Μικρό&quot;</span>);
+ui.<span class="hljs-title function_ invoke__">radio_value</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.size, Size::Medium, <span class="hljs-string">&quot;Μεσαίο&quot;</span>);
+ui.<span class="hljs-title function_ invoke__">selectable_value</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.size, Size::Large, <span class="hljs-string">&quot;Μεγάλο&quot;</span>);
+
+egui::ComboBox::<span class="hljs-title function_ invoke__">from_label</span>(<span class="hljs-string">&quot;Μέγεθος&quot;</span>)
+    .<span class="hljs-title function_ invoke__">selected_text</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;{:?}&quot;</span>, <span class="hljs-keyword">self</span>.size))
+    .<span class="hljs-title function_ invoke__">show_ui</span>(ui, |ui| {
+        ui.<span class="hljs-title function_ invoke__">selectable_value</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.size, Size::Small, <span class="hljs-string">&quot;Μικρό&quot;</span>);
+        ui.<span class="hljs-title function_ invoke__">selectable_value</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.size, Size::Medium, <span class="hljs-string">&quot;Μεσαίο&quot;</span>);
+        ui.<span class="hljs-title function_ invoke__">selectable_value</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.size, Size::Large, <span class="hljs-string">&quot;Μεγάλο&quot;</span>);
+    });
+</code></pre><p>Το enum θέλει <code>PartialEq</code> (για να ξέρει ποιο είναι επιλεγμένο). Ένα enum για κάθε «επιλογή» είναι πολύ πιο ασφαλές από strings: ο compiler σε αναγκάζει να χειριστείς κάθε περίπτωση σε <code>match</code>.</p>
+<h3>5. Το κλασικό λάθος του borrow checker στο UI</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">for</span> <span class="hljs-variable">task</span> <span class="hljs-keyword">in</span> &amp;<span class="hljs-keyword">self</span>.tasks {
+    <span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">button</span>(<span class="hljs-string">&quot;Σβήσε&quot;</span>).<span class="hljs-title function_ invoke__">clicked</span>() {
+        <span class="hljs-keyword">self</span>.tasks.<span class="hljs-title function_ invoke__">retain</span>(|t| t.id != task.id); <span class="hljs-comment">// ❌ E0502: mutable borrow ενώ υπάρχει immutable</span>
+    }
+}
+</code></pre><p>Δεν μπορείς να αλλάξεις το <code>Vec</code> ενώ το διατρέχεις. Η λύση στο immediate mode είναι απλή: <strong>σημείωσε</strong> τι πρέπει να γίνει, και κάν&#39; το <strong>μετά</strong> το loop.</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">to_delete</span> = <span class="hljs-literal">None</span>;
+<span class="hljs-keyword">for</span> <span class="hljs-variable">task</span> <span class="hljs-keyword">in</span> &amp;<span class="hljs-keyword">self</span>.tasks {
+    <span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">button</span>(<span class="hljs-string">&quot;Σβήσε&quot;</span>).<span class="hljs-title function_ invoke__">clicked</span>() {
+        to_delete = <span class="hljs-title function_ invoke__">Some</span>(task.id);
+    }
+}
+<span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(id) = to_delete {
+    <span class="hljs-keyword">self</span>.tasks.<span class="hljs-title function_ invoke__">retain</span>(|t| t.id != id);
+}
+</code></pre><p>✅ <strong>Καλή πρακτική:</strong> «συλλογή ενεργειών» (actions) μέσα στο loop, εφαρμογή στο τέλος. Είναι και πιο εύκολο στο testing.</p>
+<h3>6. Πληκτρολόγιο και input</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">resp</span> = ui.<span class="hljs-title function_ invoke__">text_edit_singleline</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.input);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">enter</span> = resp.<span class="hljs-title function_ invoke__">lost_focus</span>() &amp;&amp; ui.<span class="hljs-title function_ invoke__">input</span>(|i| i.<span class="hljs-title function_ invoke__">key_pressed</span>(egui::Key::Enter));
+<span class="hljs-keyword">if</span> enter { <span class="hljs-comment">/* υποβολή */</span> }
+
+<span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">input</span>(|i| i.modifiers.ctrl &amp;&amp; i.<span class="hljs-title function_ invoke__">key_pressed</span>(egui::Key::S)) { <span class="hljs-comment">/* Ctrl+S */</span> }
+</code></pre><p>Το <code>ui.input(|i| ...)</code> σου δίνει πρόσβαση στο <code>InputState</code> του frame: πλήκτρα, ποντίκι, χρόνο.</p>
+<h3>7. Ενεργό ή ανενεργό widget</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">can_save</span> = !<span class="hljs-keyword">self</span>.name.<span class="hljs-title function_ invoke__">trim</span>().<span class="hljs-title function_ invoke__">is_empty</span>();
+<span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">add_enabled</span>(can_save, egui::Button::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-string">&quot;Αποθήκευση&quot;</span>)).<span class="hljs-title function_ invoke__">clicked</span>() { <span class="hljs-comment">/* ... */</span> }
+</code></pre><p>Δεν χρειάζεσαι <code>disabled={...}</code> και ξεχωριστή κατάσταση: η συνθήκη υπολογίζεται σε κάθε frame από τα δεδομένα σου.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week06/day02/exercise --name w06d02</code> και <code>cargo add eframe</code>.</li>
+<li>Φτιάξε μια «φόρμα εγγραφής» με πεδία: όνομα (<code>String</code>), email (<code>String</code>), ηλικία (<code>u32</code>, <code>DragValue</code> 0–120), newsletter (<code>bool</code>), συνδρομή (<code>enum Plan { Free, Pro, Team }</code> με <code>ComboBox</code>).</li>
+<li>Το κουμπί «Εγγραφή» να είναι ενεργό μόνο αν το όνομα δεν είναι κενό και το email περιέχει <code>@</code> (<code>add_enabled</code>).</li>
+<li>Όταν πατηθεί, πρόσθεσε τον χρήστη σε <code>users: Vec&lt;User&gt;</code> και καθάρισε τα πεδία. Το Enter στο πεδίο email να κάνει το ίδιο.</li>
+<li>Κάτω από τη φόρμα δείξε τη λίστα των χρηστών με ένα κουμπί «Σβήσε» στον καθένα, με το μοτίβο της ενότητας 5.</li>
+<li>Πρόσθεσε tooltip (<code>on_hover_text</code>) στο κουμπί «Εγγραφή» που εξηγεί γιατί είναι ανενεργό.</li>
+<li>Πρόσθεσε ένα <code>Slider</code> «Μέγεθος γραμμάτων» (10–30) και εφάρμοσέ το στη λίστα με <code>egui::RichText::new(&amp;user.name).size(self.font_size)</code>.</li>
+<li><strong>Bonus:</strong> μέτρα πόσες φορές καλείται η <code>ui</code> (ένας μετρητής <code>frames: u64</code> που αυξάνεται σε κάθε κλήση) και δείξ&#39; το. Κούνησε το ποντίκι και άφησέ το ακίνητο: τι παρατηρείς;</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week06/day02/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 6 – Μέρα 2&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week06/day02/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week06/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week06/day03/index.html">Επόμενη →</a></footer>
+</body>
+</html>

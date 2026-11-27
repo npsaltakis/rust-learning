@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 3 – Μέρα 4: Traits: ορισμός, default methods, derive, Display 🧩</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week03/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week03/day05/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 3 – Μέρα 4: Traits: ορισμός, default methods, <code>derive</code>, <code>Display</code> 🧩</h1>
+<p>Τα traits είναι ο τρόπος της Rust να λέει «αυτός ο τύπος <strong>μπορεί να κάνει</strong> κάτι». Μοιάζουν πολύ με τα <code>interface</code> της PHP και της TypeScript, αλλά υπάρχει μια μεγάλη διαφορά: δεν υπάρχει κληρονομικότητα κλάσεων. Ό,τι στην PHP θα έκανες με <code>extends</code>, στη Rust το κάνεις με traits και σύνθεση.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Ορισμός και υλοποίηση</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">trait</span> <span class="hljs-title class_">Shape</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">area</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">f64</span>;           <span class="hljs-comment">// υποχρεωτική: χωρίς σώμα</span>
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">name</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span>;
+}
+
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Circle</span> { r: <span class="hljs-type">f64</span> }
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Rect</span> { w: <span class="hljs-type">f64</span>, h: <span class="hljs-type">f64</span> }
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">Shape</span> <span class="hljs-keyword">for</span> <span class="hljs-title class_">Circle</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">area</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">f64</span> { std::<span class="hljs-type">f64</span>::consts::PI * <span class="hljs-keyword">self</span>.r * <span class="hljs-keyword">self</span>.r }
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">name</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> { <span class="hljs-string">&quot;κύκλος&quot;</span>.<span class="hljs-title function_ invoke__">to_string</span>() }
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">Shape</span> <span class="hljs-keyword">for</span> <span class="hljs-title class_">Rect</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">area</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">f64</span> { <span class="hljs-keyword">self</span>.w * <span class="hljs-keyword">self</span>.h }
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">name</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> { <span class="hljs-string">&quot;ορθογώνιο&quot;</span>.<span class="hljs-title function_ invoke__">to_string</span>() }
+}
+</code></pre><table>
+<thead>
+<tr>
+<th>PHP</th>
+<th>Rust</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>interface Shape { public function area(): float; }</code></td>
+<td><code>trait Shape { fn area(&amp;self) -&gt; f64; }</code></td>
+</tr>
+<tr>
+<td><code>class Circle implements Shape { ... }</code></td>
+<td><code>struct Circle { ... }</code> + <code>impl Shape for Circle { ... }</code></td>
+</tr>
+</tbody></table>
+<p>Διαφορά: τα δεδομένα (<code>struct</code>) και οι υλοποιήσεις (<code>impl</code>) είναι <strong>χωριστά</strong>. Μπορείς να προσθέσεις ένα trait σε έναν τύπο αργότερα, σε άλλο αρχείο, χωρίς να αγγίξεις τον ορισμό του.</p>
+<h3>2. Default methods</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">trait</span> <span class="hljs-title class_">Shape</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">area</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">f64</span>;
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">name</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span>;
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">describe</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> {               <span class="hljs-comment">// έχει σώμα: προαιρετική</span>
+        <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;{} με εμβαδόν {:.2}&quot;</span>, <span class="hljs-keyword">self</span>.<span class="hljs-title function_ invoke__">name</span>(), <span class="hljs-keyword">self</span>.<span class="hljs-title function_ invoke__">area</span>())
+    }
+}
+</code></pre><p>Όποιος υλοποιεί το <code>Shape</code> παίρνει το <code>describe</code> δωρεάν, και μπορεί να το αντικαταστήσει αν θέλει. Σαν abstract class με μια έτοιμη μέθοδο, χωρίς την κληρονομικότητα.</p>
+<h3>3. Για να καλέσεις μέθοδο trait, το trait πρέπει να είναι «σε scope»</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::io::Write;   <span class="hljs-comment">// χωρίς αυτό, το .write_all() δεν «υπάρχει»</span>
+
+<span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">out</span> = std::io::<span class="hljs-title function_ invoke__">stdout</span>();
+out.<span class="hljs-title function_ invoke__">write_all</span>(<span class="hljs-string">b&quot;hi\n&quot;</span>).<span class="hljs-title function_ invoke__">unwrap</span>();
+</code></pre><p>Αν δεις <code>no method named ... found</code> ενώ είσαι σίγουρος ότι η μέθοδος υπάρχει, συνήθως λείπει ένα <code>use</code> για το trait. Ο compiler το προτείνει στο <code>help:</code>.</p>
+<h3>4. <code>#[derive]</code>: traits που γράφει ο compiler</h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug, Clone, PartialEq, Default)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Point</span> {
+    x: <span class="hljs-type">i32</span>,
+    y: <span class="hljs-type">i32</span>,
+}
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">a</span> = Point { x: <span class="hljs-number">1</span>, y: <span class="hljs-number">2</span> };
+<span class="hljs-keyword">let</span> <span class="hljs-variable">b</span> = a.<span class="hljs-title function_ invoke__">clone</span>();
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{a:?}&quot;</span>);              <span class="hljs-comment">// Point { x: 1, y: 2 }</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, a == b);         <span class="hljs-comment">// true</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">zero</span> = Point::<span class="hljs-title function_ invoke__">default</span>();    <span class="hljs-comment">// Point { x: 0, y: 0 }</span>
+</code></pre><table>
+<thead>
+<tr>
+<th>Trait</th>
+<th>Τι σου δίνει</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Debug</code></td>
+<td><code>{:?}</code> και <code>{:#?}</code> (όμορφη εκτύπωση)</td>
+</tr>
+<tr>
+<td><code>Clone</code> / <code>Copy</code></td>
+<td><code>.clone()</code> / αντιγραφή αντί για move (εβδ. 2)</td>
+</tr>
+<tr>
+<td><code>PartialEq</code> / <code>Eq</code></td>
+<td><code>==</code> και <code>!=</code></td>
+</tr>
+<tr>
+<td><code>PartialOrd</code> / <code>Ord</code></td>
+<td><code>&lt;</code>, <code>&gt;</code>, <code>.sort()</code></td>
+</tr>
+<tr>
+<td><code>Hash</code></td>
+<td>να μπει ως κλειδί σε <code>HashMap</code> / <code>HashSet</code> (θέλει και <code>Eq</code>)</td>
+</tr>
+<tr>
+<td><code>Default</code></td>
+<td><code>Type::default()</code> με «κενές» τιμές</td>
+</tr>
+</tbody></table>
+<p>Το <code>derive</code> δουλεύει μόνο αν <strong>όλα</strong> τα πεδία υλοποιούν ήδη το trait. Στο Σ/Κ θα δεις και τα <code>Serialize</code> / <code>Deserialize</code> του <code>serde</code>: κι αυτά είναι derive, από εξωτερικό crate.</p>
+<h3>5. <code>Display</code>: πώς τυπώνεται ένας τύπος με <code>{}</code></h3>
+<p>Το <code>Debug</code> είναι για προγραμματιστές. Το <code>Display</code> είναι για χρήστες, και <strong>δεν</strong> γίνεται derive: το γράφεις εσύ.</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::fmt;
+
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Money</span> {
+    cents: <span class="hljs-type">i64</span>,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">fmt</span>::Display <span class="hljs-keyword">for</span> <span class="hljs-title class_">Money</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">fmt</span>(&amp;<span class="hljs-keyword">self</span>, f: &amp;<span class="hljs-keyword">mut</span> fmt::Formatter) <span class="hljs-punctuation">-&gt;</span> fmt::<span class="hljs-type">Result</span> {
+        <span class="hljs-built_in">write!</span>(f, <span class="hljs-string">&quot;{},{:02} €&quot;</span>, <span class="hljs-keyword">self</span>.cents / <span class="hljs-number">100</span>, <span class="hljs-keyword">self</span>.cents % <span class="hljs-number">100</span>)
+    }
+}
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">price</span> = Money { cents: <span class="hljs-number">1250</span> };
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Τιμή: {price}&quot;</span>);          <span class="hljs-comment">// Τιμή: 12,50 €</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">s</span> = price.<span class="hljs-title function_ invoke__">to_string</span>();          <span class="hljs-comment">// δωρεάν, επειδή υλοποιείς Display</span>
+</code></pre><p>Σαν το <code>__toString()</code> της PHP. Και μάλιστα κάθε τύπος με <code>Display</code> παίρνει αυτόματα <code>.to_string()</code>.</p>
+<h3>6. Traits της standard library που αξίζει να ξέρεις</h3>
+<table>
+<thead>
+<tr>
+<th>Trait</th>
+<th>Τι σημαίνει</th>
+<th>Παράδειγμα</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>From&lt;T&gt;</code> / <code>Into&lt;T&gt;</code></td>
+<td>μετατροπή</td>
+<td><code>String::from(&quot;x&quot;)</code>, <code>let s: String = &quot;x&quot;.into();</code></td>
+</tr>
+<tr>
+<td><code>Iterator</code></td>
+<td>κάτι που δίνει τιμές μία-μία</td>
+<td>εβδ. 4</td>
+</tr>
+<tr>
+<td><code>Error</code></td>
+<td>τύπος λάθους (θέλει <code>Debug</code> + <code>Display</code>)</td>
+<td>εβδ. 4</td>
+</tr>
+<tr>
+<td><code>Drop</code></td>
+<td>κώδικας όταν η τιμή «πεθαίνει»</td>
+<td>σαν <code>__destruct</code></td>
+</tr>
+</tbody></table>
+<p>Αν υλοποιήσεις <code>From&lt;A&gt; for B</code>, παίρνεις δωρεάν το <code>Into&lt;B&gt; for A</code>. Έτσι δουλεύει και το <code>?</code> της Μέρας 1: καλεί <code>From</code> για να μετατρέψει το λάθος.</p>
+<h3>7. Ο κανόνας orphan</h3>
+<p>Μπορείς να γράψεις <code>impl Trait for Type</code> μόνο αν <strong>είτε</strong> το trait <strong>είτε</strong> ο τύπος είναι δικά σου. <code>impl Display for Vec&lt;i32&gt;</code> δεν γίνεται (και τα δύο είναι της std). Η λύση είναι ένας δικός σου τύπος-περιτύλιγμα: <code>struct Numbers(Vec&lt;i32&gt;);</code> (newtype).</p>
+<p>✅ <strong>Καλή πρακτική:</strong> βάζε <code>#[derive(Debug)]</code> σχεδόν σε κάθε struct και enum. Κοστίζει ελάχιστα και σε σώζει στο debugging (<code>dbg!(&amp;x)</code>).</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week03/day04/exercise --name w03d04</code>.</li>
+<li>Γράψε το <code>trait Shape</code> με <code>area</code>, <code>name</code> και default <code>describe</code>, και υλοποίησέ το για <code>Circle</code>, <code>Rect</code> και <code>Triangle { base, height }</code>.</li>
+<li>Στο <code>Triangle</code> αντικατέστησε το <code>describe</code> με δικό σου μήνυμα.</li>
+<li>Βάλε <code>#[derive(Debug, Clone, PartialEq)]</code> στα shapes. Τύπωσε ένα με <code>{:?}</code> και ένα με <code>{:#?}</code>. Σύγκρινε δύο κύκλους με <code>==</code>.</li>
+<li>Γράψε <code>struct Money { cents: i64 }</code> με <code>impl Display</code> που τυπώνει <code>12,50 €</code>. Τι γίνεται με αρνητικά ποσά; Διόρθωσέ το (π.χ. <code>-3,05 €</code> και όχι <code>-3,-5 €</code>).</li>
+<li>Υλοποίησε <code>impl From&lt;f64&gt; for Money</code> (στρογγύλεψε με <code>(x * 100.0).round() as i64</code>) και γράψε <code>let m: Money = 9.99.into();</code>.</li>
+<li>Γράψε <code>#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)] enum Priority { Low, Normal, High }</code>. Βάλε μερικά σε ένα <code>Vec</code>, κάνε <code>sort()</code> και τύπωσε. Τι σειρά ακολουθεί;</li>
+<li>Υλοποίησε <code>Display</code> για το <code>Priority</code> με ελληνικά ονόματα (χαμηλή, κανονική, υψηλή).</li>
+<li><strong>Bonus:</strong> γράψε <code>struct Numbers(Vec&lt;i32&gt;);</code> με <code>impl Display</code> που τυπώνει <code>1 · 2 · 3</code>.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week03/day04/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 3 – Μέρα 4&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week03/day04/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week03/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week03/day05/index.html">Επόμενη →</a></footer>
+</body>
+</html>

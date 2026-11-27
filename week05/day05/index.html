@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 5 – Μέρα 5: SQLite με rusqlite, workspaces 🗄️</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week05/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week05/weekend/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 5 – Μέρα 5: SQLite με <code>rusqlite</code>, workspaces 🗄️</h1>
+<p>Μια desktop ή mobile εφαρμογή δεν έχει MySQL δίπλα της. Έχει <strong>SQLite</strong>: ένα αρχείο, μηδέν ρυθμίσεις, και τρέχει παντού (το Android και το iOS το χρησιμοποιούν ήδη εσωτερικά). Σήμερα μαθαίνουμε το <code>rusqlite</code> και το <strong>cargo workspace</strong>, τη δομή που θα έχει το project «Ταινίες» από αύριο μέχρι το τέλος του μαθήματος.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. <code>rusqlite</code> με feature <code>bundled</code></h3>
+<pre><code class="hljs language-powershell">cargo add rusqlite <span class="hljs-literal">--features</span> bundled
+</code></pre><p>Το <code>bundled</code> κάνει compile τον κώδικα C της SQLite <strong>μέσα</strong> στο crate σου, αντί να ψάχνει μια <code>sqlite3.dll</code> / <code>libsqlite3.so</code> στο σύστημα.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Χωρίς <code>bundled</code></th>
+<th>Με <code>bundled</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Windows</td>
+<td>πρέπει να βρεις και να κάνεις link μια <code>sqlite3.lib</code></td>
+<td>δουλεύει αμέσως</td>
+</tr>
+<tr>
+<td>Android / iOS</td>
+<td>πρέπει να κάνεις link τη SQLite του target</td>
+<td>δουλεύει με τον ίδιο κώδικα</td>
+</tr>
+<tr>
+<td>Έκδοση SQLite</td>
+<td>όποια έχει το σύστημα</td>
+<td>γνωστή, ίδια παντού</td>
+</tr>
+</tbody></table>
+<p>💡 Χρειάζεται C compiler. Στα Windows τον έχεις ήδη από τα Visual Studio Build Tools (εβδ. 1).</p>
+<h3>2. Σύνδεση και πίνακας</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> rusqlite::{Connection, <span class="hljs-type">Result</span>};
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;()&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">conn</span> = Connection::<span class="hljs-title function_ invoke__">open</span>(<span class="hljs-string">&quot;notes.db&quot;</span>)?;       <span class="hljs-comment">// ή Connection::open_in_memory()?</span>
+    conn.<span class="hljs-title function_ invoke__">execute_batch</span>(
+        <span class="hljs-string">&quot;CREATE TABLE IF NOT EXISTS notes (
+            id    INTEGER PRIMARY KEY,
+            title TEXT NOT NULL,
+            done  INTEGER NOT NULL DEFAULT 0
+        );&quot;</span>,
+    )?;
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+</code></pre><ul>
+<li>Το <code>rusqlite::Result&lt;T&gt;</code> είναι <code>Result&lt;T, rusqlite::Error&gt;</code>.</li>
+<li><code>execute_batch</code> για πολλές εντολές χωρίς παραμέτρους (migrations). <code>execute</code> για μία εντολή με παραμέτρους.</li>
+</ul>
+<h3>3. INSERT με παραμέτρους (ποτέ string concatenation!)</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">title</span> = <span class="hljs-string">&quot;Αγορά γάλακτος&quot;</span>;
+conn.<span class="hljs-title function_ invoke__">execute</span>(<span class="hljs-string">&quot;INSERT INTO notes (title) VALUES (?1)&quot;</span>, (title,))?;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">id</span> = conn.<span class="hljs-title function_ invoke__">last_insert_rowid</span>();
+
+conn.<span class="hljs-title function_ invoke__">execute</span>(
+    <span class="hljs-string">&quot;UPDATE notes SET done = ?1 WHERE id = ?2&quot;</span>,
+    (<span class="hljs-literal">true</span>, id),
+)?;
+</code></pre><p>Οι παράμετροι δίνονται ως <strong>tuple</strong> (προσοχή στο κόμμα στο <code>(title,)</code>), ως <code>[]</code> / <code>()</code> όταν δεν υπάρχουν, ή με το macro <code>rusqlite::params![a, b, c]</code>. Είναι ακριβώς τα prepared statements του PDO: καμία πιθανότητα SQL injection. Το <code>execute</code> επιστρέφει πόσες γραμμές άλλαξαν (<code>usize</code>).</p>
+<h3>4. SELECT σε structs</h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Note</span> { id: <span class="hljs-type">i64</span>, title: <span class="hljs-type">String</span>, done: <span class="hljs-type">bool</span> }
+
+<span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">stmt</span> = conn.<span class="hljs-title function_ invoke__">prepare</span>(<span class="hljs-string">&quot;SELECT id, title, done FROM notes ORDER BY id&quot;</span>)?;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">notes</span> = stmt
+    .<span class="hljs-title function_ invoke__">query_map</span>([], |row| {
+        <span class="hljs-title function_ invoke__">Ok</span>(Note { id: row.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">0</span>)?, title: row.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">1</span>)?, done: row.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">2</span>)? })
+    })?
+    .collect::&lt;<span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;Note&gt;&gt;&gt;()?;
+</code></pre><ul>
+<li>Το <code>row.get(i)</code> μετατρέπει αυτόματα (<code>INTEGER</code> → <code>i64</code> / <code>bool</code>, <code>TEXT</code> → <code>String</code>, <code>NULL</code> → <code>Option&lt;T&gt;</code>).</li>
+<li>Το <code>query_map</code> δίνει iterator από <code>Result&lt;Note&gt;</code>. Το <code>.collect::&lt;Result&lt;Vec&lt;_&gt;&gt;&gt;()</code> μαζεύει τα πάντα ή σταματάει στο πρώτο λάθος (θυμήσου την εβδ. 3).</li>
+</ul>
+<h3>5. Μία γραμμή: <code>query_row</code> και <code>optional()</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> rusqlite::OptionalExtension;
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">count</span>: <span class="hljs-type">i64</span> = conn.<span class="hljs-title function_ invoke__">query_row</span>(<span class="hljs-string">&quot;SELECT COUNT(*) FROM notes&quot;</span>, [], |r| r.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">0</span>))?;
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">title</span>: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">String</span>&gt; = conn
+    .<span class="hljs-title function_ invoke__">query_row</span>(<span class="hljs-string">&quot;SELECT title FROM notes WHERE id = ?1&quot;</span>, (<span class="hljs-number">42</span>,), |r| r.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">0</span>))
+    .<span class="hljs-title function_ invoke__">optional</span>()?;           <span class="hljs-comment">// Err(QueryReturnedNoRows) → Ok(None)</span>
+</code></pre><h3>6. Transactions</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">conn</span> = Connection::<span class="hljs-title function_ invoke__">open</span>(<span class="hljs-string">&quot;notes.db&quot;</span>)?;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">tx</span> = conn.<span class="hljs-title function_ invoke__">transaction</span>()?;            <span class="hljs-comment">// θέλει &amp;mut Connection</span>
+tx.<span class="hljs-title function_ invoke__">execute</span>(<span class="hljs-string">&quot;INSERT INTO notes (title) VALUES (?1)&quot;</span>, (<span class="hljs-string">&quot;α&quot;</span>,))?;
+tx.<span class="hljs-title function_ invoke__">execute</span>(<span class="hljs-string">&quot;INSERT INTO notes (title) VALUES (?1)&quot;</span>, (<span class="hljs-string">&quot;β&quot;</span>,))?;
+tx.<span class="hljs-title function_ invoke__">commit</span>()?;                             <span class="hljs-comment">// αν δεν κληθεί, γίνεται rollback στο drop</span>
+</code></pre><p>⚠️ Το <code>Connection</code> είναι <code>Send</code> αλλά <strong>όχι</strong> <code>Sync</code>: δεν το μοιράζεις με <code>&amp;</code> σε πολλά threads. Αν χρειαστεί, <code>Arc&lt;Mutex&lt;Connection&gt;&gt;</code> (μέρα 2) ή μία σύνδεση ανά thread.</p>
+<h3>7. Cargo workspaces</h3>
+<p>Όταν ένα project μεγαλώνει, το σπας σε πολλά crates που μοιράζονται <strong>ένα</strong> <code>Cargo.lock</code> και <strong>έναν</strong> φάκελο <code>target/</code>. Σαν monorepo με npm workspaces.</p>
+<pre><code class="hljs">movies/
+├── Cargo.toml          ← μόνο [workspace], χωρίς [package] (&quot;virtual manifest&quot;)
+├── movies-core/        ← lib: η λογική
+└── movies-desktop/     ← bin/app που εξαρτάται από το core (εβδ. 7)
+</code></pre><pre><code class="hljs language-toml"><span class="hljs-comment"># movies/Cargo.toml</span>
+<span class="hljs-section">[workspace]</span>
+<span class="hljs-attr">resolver</span> = <span class="hljs-string">&quot;3&quot;</span>
+<span class="hljs-attr">members</span> = [<span class="hljs-string">&quot;movies-core&quot;</span>]
+</code></pre><ul>
+<li><code>resolver = &quot;3&quot;</code> είναι ο resolver της edition 2024. Σε virtual manifest πρέπει να δηλωθεί ρητά.</li>
+<li><code>cargo new movies-core --lib</code> μέσα στον φάκελο του workspace προσθέτει <strong>αυτόματα</strong> το crate στα <code>members</code>.</li>
+<li>Ένα crate χρησιμοποιεί άλλο μέσω <strong>path dependency</strong>:</li>
+</ul>
+<pre><code class="hljs language-powershell">cargo add movies<span class="hljs-literal">-core</span> <span class="hljs-literal">--path</span> ../movies<span class="hljs-literal">-core</span>     <span class="hljs-comment"># μέσα στο movies-desktop</span>
+</code></pre><table>
+<thead>
+<tr>
+<th>Εντολή (από τη ρίζα του workspace)</th>
+<th>Τι κάνει</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>cargo build</code></td>
+<td>χτίζει όλα τα members</td>
+</tr>
+<tr>
+<td><code>cargo test -p movies-core</code></td>
+<td>tests μόνο ενός crate</td>
+</tr>
+<tr>
+<td><code>cargo run -p movies-cli -- add &quot;x&quot;</code></td>
+<td>τρέχει συγκεκριμένο binary</td>
+</tr>
+</tbody></table>
+<p>✅ <strong>Καλή πρακτική:</strong> κράτα τη λογική (βάση, API, κανόνες) σε ένα <strong>lib</strong> crate χωρίς UI. Έτσι το ίδιο crate το χρησιμοποιούν CLI, egui, Tauri, και (εβδ. 10) Kotlin και Swift.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week05/day05/exercise --name w05d05</code> και <code>cargo add rusqlite --features bundled</code>.</li>
+<li>Γράψε <code>fn open_db(path: &amp;str) -&gt; rusqlite::Result&lt;Connection&gt;</code> που ανοίγει τη βάση και κάνει <code>CREATE TABLE IF NOT EXISTS notes (...)</code>.</li>
+<li>Γράψε <code>fn add_note(conn: &amp;Connection, title: &amp;str) -&gt; rusqlite::Result&lt;i64&gt;</code> που επιστρέφει το νέο id.</li>
+<li>Γράψε <code>fn list_notes(conn: &amp;Connection) -&gt; rusqlite::Result&lt;Vec&lt;Note&gt;&gt;</code> και <code>fn mark_done(conn: &amp;Connection, id: i64) -&gt; rusqlite::Result&lt;bool&gt;</code> (επιστρέφει <code>true</code> αν άλλαξε γραμμή).</li>
+<li>Στο <code>main</code> πρόσθεσε 3 σημειώσεις, ολοκλήρωσε τη μία και τύπωσε τη λίστα με ✅ / ⬜. Τρέξε το δύο φορές: τα δεδομένα μένουν στο <code>notes.db</code>.</li>
+<li>Γράψε ένα <code>#[test]</code> που χρησιμοποιεί <code>Connection::open_in_memory()</code> και ελέγχει ότι μετά από 2 <code>add_note</code> το <code>list_notes</code> έχει μήκος 2. Τρέξε <code>cargo test</code>.</li>
+<li>Τώρα workspace: φτιάξε φάκελο <code>week05/day05/ws/</code> με <code>Cargo.toml</code> όπως στην ενότητα 7 (<code>members = []</code>). Μέσα του <code>cargo new notes-core --lib</code> και <code>cargo new notes-cli</code>. Δες ότι τα <code>members</code> συμπληρώθηκαν μόνα τους.</li>
+<li>Μετέφερε τις functions στο <code>notes-core/src/lib.rs</code> (κάν&#39; τες <code>pub</code>), πρόσθεσε στο <code>notes-cli</code> το <code>cargo add notes-core --path ../notes-core</code> και κάλεσέ τες από το <code>main.rs</code> του. Τρέξε από το <code>ws/</code>: <code>cargo run -p notes-cli</code>.</li>
+<li><strong>Bonus:</strong> πρόσθεσε <code>fn add_many(conn: &amp;mut Connection, titles: &amp;[&amp;str])</code> που τα βάζει όλα σε <strong>ένα</strong> transaction.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week05/day05/exercise</code>, και <code>cargo run -p notes-cli</code> μέσα στο <code>week05/day05/ws</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 5 – Μέρα 5&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week05/day05/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week05/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week05/weekend/index.html">Επόμενη →</a></footer>
+</body>
+</html>

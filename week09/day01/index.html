@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 9 – Μέρα 1: Πώς τρέχει η Rust σε κινητό: targets, NDK, Xcode, cross-compilation 📱</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week08/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week09/day02/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 9 – Μέρα 1: Πώς τρέχει η Rust σε κινητό: targets, NDK, Xcode, cross-compilation 📱</h1>
+<p>Μέχρι τώρα κάθε <code>cargo build</code> έβγαζε <code>.exe</code> για το δικό σου PC. Ένα κινητό όμως έχει άλλον επεξεργαστή (ARM) και άλλο λειτουργικό. Σήμερα καταλαβαίνουμε <strong>πώς</strong> η ίδια Rust γίνεται <code>.so</code> για Android και <code>.a</code> για iOS, για να μη μας τρομάξει τίποτα από τα αυριανά βήματα.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Target triple: «για ποιον χτίζω;»</h3>
+<p>Κάθε build έχει ένα <strong>target triple</strong>: <code>αρχιτεκτονική-κατασκευαστής-σύστημα(-περιβάλλον)</code>.</p>
+<pre><code class="hljs language-powershell">rustc <span class="hljs-literal">-vV</span>          <span class="hljs-comment"># η γραμμή &quot;host:&quot; δείχνει το δικό σου: x86_64-pc-windows-msvc</span>
+rustup target list <span class="hljs-literal">--installed</span>
+</code></pre><table>
+<thead>
+<tr>
+<th>Target triple</th>
+<th>Πού τρέχει</th>
+<th>Android ABI</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>x86_64-pc-windows-msvc</code></td>
+<td>το PC σου</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>aarch64-linux-android</code></td>
+<td>σχεδόν όλα τα σημερινά κινητά Android</td>
+<td><code>arm64-v8a</code></td>
+</tr>
+<tr>
+<td><code>armv7-linux-androideabi</code></td>
+<td>παλιά 32-bit κινητά</td>
+<td><code>armeabi-v7a</code></td>
+</tr>
+<tr>
+<td><code>x86_64-linux-android</code></td>
+<td>emulator σε PC Intel/AMD</td>
+<td><code>x86_64</code></td>
+</tr>
+<tr>
+<td><code>i686-linux-android</code></td>
+<td>παλιοί 32-bit emulators</td>
+<td><code>x86</code></td>
+</tr>
+<tr>
+<td><code>aarch64-apple-ios</code></td>
+<td>iPhone / iPad (συσκευή)</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>aarch64-apple-ios-sim</code></td>
+<td>iOS simulator σε Mac με Apple Silicon</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>x86_64-apple-ios</code></td>
+<td>iOS simulator σε Mac με Intel</td>
+<td>–</td>
+</tr>
+</tbody></table>
+<p>💡 Το Android λέει το ίδιο πράγμα με άλλο όνομα: <strong>ABI</strong>. Θα το δεις στους φακέλους <code>jniLibs/arm64-v8a/</code> την εβδομάδα 10.</p>
+<h3>2. Cross-compilation</h3>
+<p><strong>Cross-compilation</strong> = χτίζεις στο μηχάνημα Α (host) κώδικα που θα τρέξει στο Β (target). Η Rust το κάνει εύκολα, γιατί ο compiler (LLVM) ξέρει ήδη όλες τις αρχιτεκτονικές. Χρειάζεσαι δύο πράγματα:</p>
+<ol>
+<li>Την <strong>standard library</strong> για το target: <code>rustup target add &lt;triple&gt;</code>.</li>
+<li>Έναν <strong>linker</strong> (και C compiler, αν κάποιο crate έχει κώδικα C) για το target: αυτό δίνει το <strong>NDK</strong> (Android) ή το <strong>Xcode</strong> (iOS).</li>
+</ol>
+<pre><code class="hljs language-powershell">rustup target add aarch64<span class="hljs-literal">-linux-android</span> armv7<span class="hljs-literal">-linux-androideabi</span> i686<span class="hljs-literal">-linux-android</span> x86_64<span class="hljs-literal">-linux-android</span>
+cargo build <span class="hljs-literal">--target</span> aarch64<span class="hljs-literal">-linux-android</span>   <span class="hljs-comment"># θα αποτύχει στο link χωρίς NDK: αναμενόμενο!</span>
+</code></pre><p>Αποτέλεσμα στο <code>target/aarch64-linux-android/debug/</code>, ξεχωριστά από το <code>target/debug/</code> του PC.</p>
+<h3>3. Το Android NDK και οι linkers</h3>
+<p>Το <strong>NDK</strong> (Native Development Kit) έχει τον <code>clang</code> της Google με έτοιμους «wrappers» ανά target και ανά ελάχιστη έκδοση Android (API level):</p>
+<pre><code class="hljs">%LOCALAPPDATA%\Android\Sdk\ndk\&lt;έκδοση&gt;\toolchains\llvm\prebuilt\windows-x86_64\bin\
+    aarch64-linux-android24-clang.cmd     ← &quot;Android 7.0+ σε ARM64&quot;
+    x86_64-linux-android24-clang.cmd
+</code></pre><p>Χειροκίνητα θα έλεγες στο cargo ποιον linker να χρησιμοποιήσει:</p>
+<pre><code class="hljs language-toml"><span class="hljs-comment"># .cargo/config.toml (ΜΟΝΟ για κατανόηση, δεν χρειάζεται να το γράψεις)</span>
+<span class="hljs-section">[target.aarch64-linux-android]</span>
+<span class="hljs-attr">linker</span> = <span class="hljs-string">&quot;C:/Users/.../ndk/&lt;έκδοση&gt;/toolchains/llvm/prebuilt/windows-x86_64/bin/aarch64-linux-android24-clang.cmd&quot;</span>
+</code></pre><p>✅ <strong>Καλή πρακτική:</strong> μην το κάνεις με το χέρι. Το <strong>Tauri CLI</strong> (αυτή την εβδομάδα) και το <strong><code>cargo-ndk</code></strong> (εβδομάδα 10) βρίσκουν το NDK από τις μεταβλητές περιβάλλοντος και ρυθμίζουν linker, <code>CC</code>, <code>AR</code> για σένα.</p>
+<h3>4. iOS: Xcode και μόνο σε Mac</h3>
+<p>Για iOS ο linker, τα SDK και η υπογραφή (code signing) υπάρχουν <strong>μόνο</strong> μέσα στο Xcode, που τρέχει <strong>μόνο σε macOS</strong>. Από Windows δεν γίνεται build για iPhone. Επιλογές αν δεν έχεις Mac:</p>
+<ul>
+<li>διαβάζεις τα μαθήματα iOS για να ξέρεις τη ροή (θα σου χρειαστεί όταν βρεθεί Mac),</li>
+<li>αργότερα χρησιμοποιείς <strong>macOS runner</strong> στο GitHub Actions (το βλέπουμε στην εβδ. 12),</li>
+<li>ή απλώς κάνεις την εναλλακτική άσκηση Android που δίνει κάθε μάθημα iOS.</li>
+</ul>
+<h3>5. Γιατί στην εβδ. 5 επιμέναμε σε <code>rustls</code> και <code>bundled</code></h3>
+<table>
+<thead>
+<tr>
+<th>Επιλογή</th>
+<th>Τι θα γινόταν αλλιώς</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>rusqlite</code> με feature <code>bundled</code></td>
+<td>Η SQLite γίνεται compile από C μαζί με το crate. Χωρίς αυτό, ο linker ψάχνει <code>libsqlite3</code> του συστήματος, που δεν υπάρχει για Android στο PC σου.</td>
+</tr>
+<tr>
+<td><code>reqwest</code> με <code>rustls</code></td>
+<td>TLS γραμμένο σε Rust. Το <code>native-tls</code> θα ήθελε OpenSSL για Android: χρόνια ταλαιπωρία με cross-compile.</td>
+</tr>
+</tbody></table>
+<p>⚠️ Με το <code>reqwest</code> 0.13 το <code>rustls</code> χρησιμοποιεί ως προεπιλογή crypto provider το <code>aws-lc-rs</code>, που έχει κώδικα C. Αν το build για Android σκάσει σε <code>aws-lc-sys</code>, εγκατάστησε <strong>CMake</strong> (υπάρχει στο Android Studio → SDK Manager → SDK Tools) ή άλλαξε provider σε <code>ring</code> σύμφωνα με τα <a href="https://docs.rs/reqwest">docs του reqwest</a>. Θέλεις <code>reqwest</code> 0.13.1 ή νεότερο, που διόρθωσε το build σε Android.</p>
+<h3>6. Πώς «φορτώνεται» η Rust στην app</h3>
+<table>
+<thead>
+<tr>
+<th>Πλατφόρμα</th>
+<th>Τι βγάζει η Rust</th>
+<th><code>crate-type</code></th>
+<th>Ποιος το φορτώνει</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Android</td>
+<td><code>libapp_lib.so</code> (shared library)</td>
+<td><code>cdylib</code></td>
+<td>η Java/Kotlin με <code>System.loadLibrary</code></td>
+</tr>
+<tr>
+<td>iOS</td>
+<td><code>libapp_lib.a</code> (static library)</td>
+<td><code>staticlib</code></td>
+<td>ο linker του Xcode, μέσα στο εκτελέσιμο</td>
+</tr>
+<tr>
+<td>Desktop</td>
+<td><code>.exe</code> που καλεί τη lib</td>
+<td><code>rlib</code></td>
+<td>το <code>main.rs</code></td>
+</tr>
+</tbody></table>
+<p>Γι&#39; αυτό το <code>src-tauri/Cargo.toml</code> του Tauri έχει ήδη:</p>
+<pre><code class="hljs language-toml"><span class="hljs-section">[lib]</span>
+<span class="hljs-attr">name</span> = <span class="hljs-string">&quot;app_lib&quot;</span>
+<span class="hljs-attr">crate-type</span> = [<span class="hljs-string">&quot;staticlib&quot;</span>, <span class="hljs-string">&quot;cdylib&quot;</span>, <span class="hljs-string">&quot;rlib&quot;</span>]
+</code></pre><p>Και το <code>lib.rs</code> έχει το <code>run()</code> με ένα attribute που λέει «αυτό είναι το σημείο εκκίνησης σε κινητό»:</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[cfg_attr(mobile, tauri::mobile_entry_point)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">run</span>() {
+    tauri::Builder::<span class="hljs-title function_ invoke__">default</span>()
+        .<span class="hljs-title function_ invoke__">run</span>(tauri::generate_context!())
+        .<span class="hljs-title function_ invoke__">expect</span>(<span class="hljs-string">&quot;error while running tauri application&quot;</span>);
+}
+</code></pre><p>Το <code>cfg_attr(mobile, ...)</code> σημαίνει «βάλε το attribute <strong>μόνο</strong> όταν χτίζω για κινητό». Στο desktop το <code>main.rs</code> απλώς καλεί <code>app_lib::run()</code>.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Τρέξε <code>rustc -vV</code> και σημείωσε το <code>host:</code>. Τρέξε <code>rustup target list --installed</code>.</li>
+<li>Πρόσθεσε τα 4 Android targets με την εντολή της ενότητας 2. Ξανατρέξε <code>rustup target list --installed</code>.</li>
+<li>Από τη ρίζα: <code>cargo new week09/day01/exercise --name w09d01</code>. Στο <code>main.rs</code> τύπωσε <code>std::env::consts::OS</code> και <code>std::env::consts::ARCH</code>.</li>
+<li>Πρόσθεσε μια function <code>fn platform() -&gt; &amp;&#39;static str</code> που με <code>#[cfg(target_os = &quot;android&quot;)]</code>, <code>#[cfg(target_os = &quot;ios&quot;)]</code> και <code>#[cfg(not(any(target_os = &quot;android&quot;, target_os = &quot;ios&quot;)))]</code> (τρεις εκδοχές της ίδιας function) επιστρέφει <code>&quot;Android&quot;</code>, <code>&quot;iOS&quot;</code> ή <code>&quot;Desktop&quot;</code>. Τύπωσέ την.</li>
+<li>Τρέξε <code>cargo build --target aarch64-linux-android</code>. Διάβασε το λάθος: σε ποιο βήμα αποτυγχάνει (compile ή link);</li>
+<li>Τρέξε <code>cargo check --target aarch64-linux-android</code>. Περνάει; Εξήγησε στο <code>README.md</code> του exercise γιατί το <code>check</code> δεν χρειάζεται linker.</li>
+<li>Άνοιξε το <code>projects/movies/movies-desktop/src-tauri/Cargo.toml</code> και <code>src/lib.rs</code> και βρες το <code>[lib]</code> και το <code>mobile_entry_point</code>.</li>
+<li><strong>Bonus:</strong> τρέξε <code>cargo tree -i cc</code> μέσα στο <code>projects/movies</code> για να δεις ποια crates έχουν κώδικα C (θα δεις το <code>libsqlite3-sys</code>). Αυτά είναι που χρειάζονται τον C compiler του NDK.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week09/day01/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 9 – Μέρα 1&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week09/day01/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week08/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week09/day02/index.html">Επόμενη →</a></footer>
+</body>
+</html>

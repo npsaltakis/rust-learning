@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 6 – Μέρα 3: Layout: panels, grids, scroll, παράθυρα 📐</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week06/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week06/day04/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 6 – Μέρα 3: Layout: panels, grids, scroll, παράθυρα 📐</h1>
+<p>Μια πραγματική εφαρμογή έχει μενού πάνω, λίστα αριστερά, λεπτομέρειες στη μέση και γραμμή κατάστασης κάτω. Στο CSS θα το έκανες με grid ή flexbox. Στο egui το κάνεις με <strong>panels</strong> και λίγα βασικά «κουτιά». Σήμερα στήνεις τον σκελετό μιας εφαρμογής δύο στηλών.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Panels: ο σκελετός του παραθύρου</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">ui</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, ui: &amp;<span class="hljs-keyword">mut</span> egui::Ui, _frame: &amp;<span class="hljs-keyword">mut</span> eframe::Frame) {
+    egui::Panel::<span class="hljs-title function_ invoke__">top</span>(<span class="hljs-string">&quot;menu&quot;</span>).<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+        ui.<span class="hljs-title function_ invoke__">heading</span>(<span class="hljs-string">&quot;Η εφαρμογή μου&quot;</span>);
+    });
+    egui::Panel::<span class="hljs-title function_ invoke__">bottom</span>(<span class="hljs-string">&quot;status&quot;</span>).<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+        ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Έτοιμο&quot;</span>);
+    });
+    egui::Panel::<span class="hljs-title function_ invoke__">left</span>(<span class="hljs-string">&quot;list&quot;</span>).<span class="hljs-title function_ invoke__">resizable</span>(<span class="hljs-literal">true</span>).<span class="hljs-title function_ invoke__">default_size</span>(<span class="hljs-number">200.0</span>).<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+        ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Λίστα&quot;</span>);
+    });
+    egui::CentralPanel::<span class="hljs-title function_ invoke__">default</span>().<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {   <span class="hljs-comment">// ΠΑΝΤΑ τελευταίο</span>
+        ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Λεπτομέρειες&quot;</span>);
+    });
+}
+</code></pre><ul>
+<li><code>Panel::top / bottom / left / right(id)</code>: κάθε panel «κόβει» ένα κομμάτι από τον χώρο που μένει. Το πρώτο που προσθέτεις είναι το εξωτερικό.</li>
+<li>Το <code>id</code> (π.χ. <code>&quot;list&quot;</code>) πρέπει να είναι μοναδικό ανάμεσα στα panels του ίδιου γονέα. Το egui το χρησιμοποιεί για να θυμάται π.χ. το πλάτος που έσυρες.</li>
+<li>Το <code>CentralPanel</code> παίρνει ό,τι περισσέψει και μπαίνει <strong>τελευταίο</strong>.</li>
+<li><code>resizable</code>, <code>default_size</code>, <code>min_size</code>, <code>max_size</code>, <code>exact_size</code>: το «size» είναι πλάτος για left/right και ύψος για top/bottom.</li>
+</ul>
+<p>🆕 Σε παλιότερα tutorials θα δεις <code>SidePanel::left(...)</code> και <code>TopBottomPanel::top(...)</code>. Από το egui 0.34 έγιναν ένα: <code>egui::Panel</code>.</p>
+<h3>2. Οριζόντια, κάθετα, στοίχιση</h3>
+<pre><code class="hljs language-rust">ui.<span class="hljs-title function_ invoke__">horizontal</span>(|ui| {
+    ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Αναζήτηση:&quot;</span>);
+    ui.<span class="hljs-title function_ invoke__">text_edit_singleline</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.query);
+    <span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">button</span>(<span class="hljs-string">&quot;🔍&quot;</span>).<span class="hljs-title function_ invoke__">clicked</span>() { <span class="hljs-comment">/* ... */</span> }
+});
+
+ui.<span class="hljs-title function_ invoke__">vertical_centered</span>(|ui| ui.<span class="hljs-title function_ invoke__">heading</span>(<span class="hljs-string">&quot;Κεντραρισμένο&quot;</span>));
+
+ui.<span class="hljs-title function_ invoke__">with_layout</span>(egui::Layout::<span class="hljs-title function_ invoke__">right_to_left</span>(egui::Align::Center), |ui| {
+    ui.<span class="hljs-title function_ invoke__">button</span>(<span class="hljs-string">&quot;Ακύρωση&quot;</span>);
+    ui.<span class="hljs-title function_ invoke__">button</span>(<span class="hljs-string">&quot;OK&quot;</span>);             <span class="hljs-comment">// δεξιά προς αριστερά: το OK μπαίνει αριστερά από το Ακύρωση</span>
+});
+</code></pre><p>Το default layout του <code>Ui</code> είναι από πάνω προς τα κάτω (σαν <code>display: block</code>). Το <code>horizontal</code> είναι σαν <code>display: flex</code> σε γραμμή.</p>
+<h3>3. <code>Grid</code>: φόρμες και πίνακες</h3>
+<pre><code class="hljs language-rust">egui::Grid::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-string">&quot;form&quot;</span>).<span class="hljs-title function_ invoke__">num_columns</span>(<span class="hljs-number">2</span>).<span class="hljs-title function_ invoke__">striped</span>(<span class="hljs-literal">true</span>).<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+    ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Όνομα:&quot;</span>);
+    ui.<span class="hljs-title function_ invoke__">text_edit_singleline</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.name);
+    ui.<span class="hljs-title function_ invoke__">end_row</span>();
+
+    ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Email:&quot;</span>);
+    ui.<span class="hljs-title function_ invoke__">text_edit_singleline</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.email);
+    ui.<span class="hljs-title function_ invoke__">end_row</span>();
+});
+</code></pre><p>Κάθε widget πάει στο επόμενο κελί, το <code>end_row()</code> αλλάζει γραμμή. Οι στήλες παίρνουν αυτόματα το πλάτος του μεγαλύτερου κελιού. Για πολλά widgets σε ένα κελί, βάλ&#39; τα σε <code>ui.horizontal(...)</code>.</p>
+<h3>4. <code>ScrollArea</code></h3>
+<pre><code class="hljs language-rust">egui::ScrollArea::<span class="hljs-title function_ invoke__">vertical</span>().<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+    <span class="hljs-keyword">for</span> <span class="hljs-variable">item</span> <span class="hljs-keyword">in</span> &amp;<span class="hljs-keyword">self</span>.items {
+        ui.<span class="hljs-title function_ invoke__">label</span>(item);
+    }
+});
+</code></pre><ul>
+<li>Χωρίς <code>ScrollArea</code>, ό,τι δεν χωράει απλώς κόβεται.</li>
+<li><code>.auto_shrink(false)</code> για να πιάνει όλο τον διαθέσιμο χώρο ακόμα κι αν έχει λίγα στοιχεία.</li>
+<li><code>.stick_to_bottom(true)</code> για logs και chat: μένει κάτω όσο έρχονται νέες γραμμές.</li>
+<li>💡 Για χιλιάδες γραμμές υπάρχει το <code>show_rows(ui, row_height, total_rows, |ui, range| ...)</code>, που σχεδιάζει μόνο όσες φαίνονται.</li>
+</ul>
+<h3>5. Μενού</h3>
+<pre><code class="hljs language-rust">egui::Panel::<span class="hljs-title function_ invoke__">top</span>(<span class="hljs-string">&quot;menu&quot;</span>).<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+    egui::MenuBar::<span class="hljs-title function_ invoke__">new</span>().<span class="hljs-title function_ invoke__">ui</span>(ui, |ui| {
+        ui.<span class="hljs-title function_ invoke__">menu_button</span>(<span class="hljs-string">&quot;Αρχείο&quot;</span>, |ui| {
+            <span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">button</span>(<span class="hljs-string">&quot;Νέο&quot;</span>).<span class="hljs-title function_ invoke__">clicked</span>() { <span class="hljs-comment">/* ... */</span> }
+            <span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">button</span>(<span class="hljs-string">&quot;Έξοδος&quot;</span>).<span class="hljs-title function_ invoke__">clicked</span>() {
+                ui.<span class="hljs-title function_ invoke__">ctx</span>().<span class="hljs-title function_ invoke__">send_viewport_cmd</span>(egui::ViewportCommand::Close);
+            }
+        });
+        ui.<span class="hljs-title function_ invoke__">menu_button</span>(<span class="hljs-string">&quot;Βοήθεια&quot;</span>, |ui| {
+            <span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">button</span>(<span class="hljs-string">&quot;Σχετικά&quot;</span>).<span class="hljs-title function_ invoke__">clicked</span>() {
+                <span class="hljs-keyword">self</span>.show_about = <span class="hljs-literal">true</span>;
+            }
+        });
+    });
+});
+</code></pre><h3>6. Αιωρούμενα παράθυρα: <code>egui::Window</code></h3>
+<pre><code class="hljs language-rust">egui::Window::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-string">&quot;Σχετικά&quot;</span>)
+    .<span class="hljs-title function_ invoke__">open</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.show_about)     <span class="hljs-comment">// κουμπί ✖ που κάνει το bool false</span>
+    .<span class="hljs-title function_ invoke__">resizable</span>(<span class="hljs-literal">false</span>)
+    .<span class="hljs-title function_ invoke__">collapsible</span>(<span class="hljs-literal">false</span>)
+    .<span class="hljs-title function_ invoke__">show</span>(ui.<span class="hljs-title function_ invoke__">ctx</span>(), |ui| {
+        ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Task tracker v0.1, φτιαγμένο με egui&quot;</span>);
+    });
+</code></pre><p>Το <code>Window</code> <strong>δεν</strong> είναι νέο παράθυρο του λειτουργικού· είναι «παράθυρο» μέσα στο δικό σου, που σέρνεται από τον τίτλο. Πρόσεξε ότι το <code>show</code> του <code>Window</code> παίρνει <code>&amp;Context</code> (<code>ui.ctx()</code>), όχι <code>ui</code>, γιατί αιωρείται πάνω από όλα τα panels. Το ανοιγοκλείνεις με ένα <code>bool</code> στο struct σου.</p>
+<h3>7. Ομαδοποίηση και απόσταση</h3>
+<pre><code class="hljs language-rust">ui.<span class="hljs-title function_ invoke__">group</span>(|ui| { ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Μέσα σε πλαίσιο&quot;</span>); });
+ui.<span class="hljs-title function_ invoke__">collapsing</span>(<span class="hljs-string">&quot;Για προχωρημένους&quot;</span>, |ui| { ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Κρυμμένες ρυθμίσεις&quot;</span>); });
+ui.<span class="hljs-title function_ invoke__">add_space</span>(<span class="hljs-number">12.0</span>);
+ui.<span class="hljs-title function_ invoke__">columns</span>(<span class="hljs-number">2</span>, |cols| {
+    cols[<span class="hljs-number">0</span>].<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Αριστερή στήλη&quot;</span>);
+    cols[<span class="hljs-number">1</span>].<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Δεξιά στήλη&quot;</span>);
+});
+</code></pre><p>✅ <strong>Καλή πρακτική:</strong> σπάσε την <code>ui</code> σε μικρές μεθόδους, μία ανά περιοχή: <code>fn list_panel(&amp;mut self, ui: &amp;mut egui::Ui)</code>, <code>fn details_panel(&amp;mut self, ui: &amp;mut egui::Ui)</code>. Σαν components στο React, χωρίς props: απλώς <code>&amp;mut self</code>.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week06/day03/exercise --name w06d03</code> και <code>cargo add eframe</code>.</li>
+<li>Φτιάξε <code>struct Contact { name: String, phone: String, email: String }</code> και ένα app με <code>contacts: Vec&lt;Contact&gt;</code> (βάλε 30 δοκιμαστικές επαφές με ένα <code>for</code> στο <code>Default</code>) και <code>selected: Option&lt;usize&gt;</code>.</li>
+<li>Πάνω panel με <code>MenuBar</code>: «Αρχείο → Έξοδος» και «Βοήθεια → Σχετικά» (ανοίγει <code>egui::Window</code>).</li>
+<li>Αριστερό panel, resizable, πλάτος 220: πεδίο αναζήτησης και <code>ScrollArea</code> με τις επαφές που ταιριάζουν, ως <code>ui.selectable_label(is_selected, c.name.as_str())</code>. Το κλικ αλλάζει το <code>selected</code>.</li>
+<li>Κεντρικό panel: τα στοιχεία της επιλεγμένης επαφής σε <code>Grid</code> δύο στηλών, με πεδία που αλλάζουν επιτόπου. Αν δεν έχει επιλεγεί τίποτα, ένα κεντραρισμένο «Διάλεξε επαφή».</li>
+<li>Κάτω panel: «30 επαφές · 4 εμφανίζονται» (ανάλογα με την αναζήτηση).</li>
+<li>Σπάσε την <code>ui</code> σε μεθόδους <code>menu</code>, <code>list_panel</code>, <code>details_panel</code>, <code>status_bar</code>.</li>
+<li><strong>Bonus:</strong> κουμπί «Διαγραφή» στο κεντρικό panel που ανοίγει <code>Window</code> επιβεβαίωσης («Σίγουρα;» με Ναι/Όχι) και σβήνει την επαφή μόνο με «Ναι».</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week06/day03/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 6 – Μέρα 3&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week06/day03/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week06/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week06/day04/index.html">Επόμενη →</a></footer>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 10 – Μέρα 2: UniFFI: proc macros, records, enums, errors, objects 🧩</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week10/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week10/day03/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 10 – Μέρα 2: UniFFI: proc macros, records, enums, errors, objects 🧩</h1>
+<p>Σήμερα γράφουμε το πραγματικό API του <code>movies-ffi</code>: τι βλέπει η Kotlin και η Swift από το <code>movies-core</code>. Πέντε macros αρκούν για όλα, και ο κώδικας μένει κανονική, ασφαλής Rust, χωρίς ούτε ένα <code>unsafe</code>.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Setup: <code>setup_scaffolding!</code> και το binary <code>uniffi-bindgen</code></h3>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> projects/movies/movies<span class="hljs-literal">-ffi</span>
+cargo add uniffi <span class="hljs-literal">--features</span> <span class="hljs-built_in">cli</span>     <span class="hljs-comment"># (το έκανες χθες)</span>
+cargo add thiserror
+cargo add tokio <span class="hljs-literal">--features</span> rt<span class="hljs-literal">-multi-thread</span>
+</code></pre><p>Στην αρχή του <code>src/lib.rs</code>, <strong>μία φορά</strong>:</p>
+<pre><code class="hljs language-rust">uniffi::setup_scaffolding!();
+</code></pre><p>Το UniFFI προτείνει να έχει το crate <strong>δικό του</strong> binary για να παράγει bindings, ώστε η έκδοση του εργαλείου να ταιριάζει πάντα με τη βιβλιοθήκη:</p>
+<pre><code class="hljs language-toml"><span class="hljs-comment"># movies-ffi/Cargo.toml</span>
+<span class="hljs-section">[lib]</span>
+<span class="hljs-attr">crate-type</span> = [<span class="hljs-string">&quot;cdylib&quot;</span>, <span class="hljs-string">&quot;staticlib&quot;</span>, <span class="hljs-string">&quot;lib&quot;</span>]
+
+<span class="hljs-section">[[bin]]</span>
+<span class="hljs-attr">name</span> = <span class="hljs-string">&quot;uniffi-bindgen&quot;</span>
+<span class="hljs-attr">path</span> = <span class="hljs-string">&quot;uniffi-bindgen.rs&quot;</span>
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-comment">// movies-ffi/uniffi-bindgen.rs</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    uniffi::<span class="hljs-title function_ invoke__">uniffi_bindgen_main</span>()
+}
+</code></pre><p>Το feature <code>cli</code> του <code>uniffi</code> είναι αυτό που φέρνει το <code>uniffi_bindgen_main</code>. Αύριο θα το τρέξουμε με <code>cargo run --bin uniffi-bindgen generate ...</code>.</p>
+<h3>2. <code>#[uniffi::export]</code>: συναρτήσεις</h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[uniffi::export]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">format_rating</span>(vote: <span class="hljs-type">f64</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> {
+    <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;{vote:.1}/10&quot;</span>)
+}
+</code></pre><p>Στην Kotlin γίνεται <code>formatRating(vote: Double): String</code>. Το UniFFI μετατρέπει τα ονόματα σε camelCase.</p>
+<h3>3. <code>uniffi::Record</code> και <code>uniffi::Enum</code>: δεδομένα</h3>
+<p>Ένα <strong>Record</strong> περνάει <strong>με τιμή</strong> (αντιγράφεται): σαν DTO. Δεν βάζουμε derive στο <code>movies_core::Movie</code> (το core δεν πρέπει να ξέρει για UniFFI), φτιάχνουμε δικό μας τύπο και μετατροπή με <code>From</code>:</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(uniffi::Record, Debug, Clone)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">struct</span> <span class="hljs-title class_">FfiMovie</span> {
+    <span class="hljs-keyword">pub</span> id: <span class="hljs-type">i64</span>,
+    <span class="hljs-keyword">pub</span> title: <span class="hljs-type">String</span>,
+    <span class="hljs-keyword">pub</span> overview: <span class="hljs-type">String</span>,
+    <span class="hljs-keyword">pub</span> release_date: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">String</span>&gt;,
+    <span class="hljs-keyword">pub</span> poster_path: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">String</span>&gt;,
+    <span class="hljs-keyword">pub</span> vote_average: <span class="hljs-type">f64</span>,
+}
+
+<span class="hljs-meta">#[derive(uniffi::Enum, Debug, Clone, Copy)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">enum</span> <span class="hljs-title class_">SortOrder</span> {
+    Title,
+    Rating,
+    Year,
+}
+</code></pre><p>Τα enums μπορούν να έχουν και δεδομένα (<code>Rated { min: f64 }</code>): στην Kotlin γίνονται <code>sealed class</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Rust</th>
+<th>Kotlin</th>
+<th>Swift</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>i64</code> / <code>f64</code> / <code>bool</code></td>
+<td><code>Long</code> / <code>Double</code> / <code>Boolean</code></td>
+<td><code>Int64</code> / <code>Double</code> / <code>Bool</code></td>
+</tr>
+<tr>
+<td><code>String</code></td>
+<td><code>String</code></td>
+<td><code>String</code></td>
+</tr>
+<tr>
+<td><code>Option&lt;T&gt;</code></td>
+<td><code>T?</code></td>
+<td><code>T?</code></td>
+</tr>
+<tr>
+<td><code>Vec&lt;T&gt;</code></td>
+<td><code>List&lt;T&gt;</code></td>
+<td><code>[T]</code></td>
+</tr>
+<tr>
+<td><code>Record</code></td>
+<td><code>data class</code></td>
+<td><code>struct</code></td>
+</tr>
+<tr>
+<td><code>Enum</code></td>
+<td><code>enum class</code> / <code>sealed class</code></td>
+<td><code>enum</code></td>
+</tr>
+</tbody></table>
+<h3>4. <code>uniffi::Error</code>: errors που γίνονται exceptions</h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug, thiserror::Error, uniffi::Error)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">enum</span> <span class="hljs-title class_">FfiError</span> {
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;Δεν έχει οριστεί TMDB API key&quot;</span>)]</span>
+    MissingApiKey,
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;{reason}&quot;</span>)]</span>
+    Core { reason: <span class="hljs-type">String</span> },
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">From</span>&lt;movies_core::MoviesError&gt; <span class="hljs-keyword">for</span> <span class="hljs-title class_">FfiError</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">from</span>(e: movies_core::MoviesError) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span> {
+        FfiError::Core { reason: e.<span class="hljs-title function_ invoke__">to_string</span>() }
+    }
+}
+</code></pre><p>Μια exported function με <code>Result&lt;T, FfiError&gt;</code> στην Kotlin επιστρέφει <code>T</code> και <strong>πετάει exception</strong> στο <code>Err</code>. Τα πεδία των variants φαίνονται στην Kotlin (<code>e.reason</code>). Δεν ονομάζουμε το πεδίο <code>message</code>, για να μη μπερδευτεί με το <code>message</code> που έχει ήδη κάθε exception της Kotlin/Java. Αν δεν θες πεδία, υπάρχει το <code>#[uniffi(flat_error)]</code>, που στέλνει μόνο το <code>to_string()</code>.</p>
+<p>💡 Στην Kotlin ένα error type που τελειώνει σε <code>Error</code> παράγεται με κατάληξη <code>Exception</code> (<code>FfiError</code> → <code>FfiException</code>), όπως συνηθίζει η Java. Αύριο θα το δεις στο παραγόμενο αρχείο.</p>
+<h3>5. <code>uniffi::Object</code>: αντικείμενα με κατάσταση</h3>
+<p>Ένα <strong>Object</strong> ζει <strong>στη Rust</strong>, πίσω από <code>Arc</code>. Η Kotlin κρατάει μόνο έναν «δείκτη». Ιδανικό για κάτι με σύνδεση βάσης και HTTP client:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::sync::{Arc, Mutex};
+<span class="hljs-keyword">use</span> movies_core::{MovieRepository, TmdbClient};
+
+<span class="hljs-meta">#[derive(uniffi::Object)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">struct</span> <span class="hljs-title class_">MoviesApp</span> {
+    repo: Mutex&lt;MovieRepository&gt;,
+    tmdb: Mutex&lt;<span class="hljs-type">Option</span>&lt;TmdbClient&gt;&gt;,
+    runtime: tokio::runtime::Runtime,
+}
+
+<span class="hljs-meta">#[uniffi::export]</span>
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">MoviesApp</span> {
+    <span class="hljs-meta">#[uniffi::constructor]</span>
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">new</span>(db_path: <span class="hljs-type">String</span>, api_key: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">String</span>&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;Arc&lt;<span class="hljs-keyword">Self</span>&gt;, FfiError&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">repo</span> = MovieRepository::<span class="hljs-title function_ invoke__">open</span>(&amp;db_path)?;
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">runtime</span> = tokio::runtime::Builder::<span class="hljs-title function_ invoke__">new_multi_thread</span>()
+            .<span class="hljs-title function_ invoke__">enable_all</span>()
+            .<span class="hljs-title function_ invoke__">build</span>()
+            .<span class="hljs-title function_ invoke__">map_err</span>(|e| FfiError::Core { reason: e.<span class="hljs-title function_ invoke__">to_string</span>() })?;
+        <span class="hljs-title function_ invoke__">Ok</span>(Arc::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-keyword">Self</span> {
+            repo: Mutex::<span class="hljs-title function_ invoke__">new</span>(repo),
+            tmdb: Mutex::<span class="hljs-title function_ invoke__">new</span>(api_key.<span class="hljs-title function_ invoke__">map</span>(TmdbClient::new)),
+            runtime,
+        }))
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">set_api_key</span>(&amp;<span class="hljs-keyword">self</span>, key: <span class="hljs-type">String</span>) {
+        *<span class="hljs-keyword">self</span>.tmdb.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">unwrap</span>() = <span class="hljs-title function_ invoke__">Some</span>(TmdbClient::<span class="hljs-title function_ invoke__">new</span>(key));
+    }
+
+    <span class="hljs-comment">/// Μπλοκάρει μέχρι να απαντήσει το TMDB: κάλεσέ το ΕΚΤΟΣ main thread.</span>
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">search</span>(&amp;<span class="hljs-keyword">self</span>, query: <span class="hljs-type">String</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;FfiMovie&gt;, FfiError&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">client</span> = <span class="hljs-keyword">self</span>.tmdb.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">unwrap</span>().<span class="hljs-title function_ invoke__">clone</span>().<span class="hljs-title function_ invoke__">ok_or</span>(FfiError::MissingApiKey)?;
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">movies</span> = <span class="hljs-keyword">self</span>.runtime.<span class="hljs-title function_ invoke__">block_on</span>(client.<span class="hljs-title function_ invoke__">search</span>(&amp;query))?;
+        <span class="hljs-title function_ invoke__">Ok</span>(movies.<span class="hljs-title function_ invoke__">into_iter</span>().<span class="hljs-title function_ invoke__">map</span>(FfiMovie::from).<span class="hljs-title function_ invoke__">collect</span>())
+    }
+}
+</code></pre><p>Κανόνες για Objects:</p>
+<ul>
+<li>Πρέπει να είναι <strong><code>Send + Sync</code></strong>: θα κληθούν από threads της Kotlin/Swift.</li>
+<li>Οι μέθοδοι παίρνουν <strong><code>&amp;self</code></strong>, ποτέ <code>&amp;mut self</code>. Για αλλαγές: interior mutability (<code>Mutex</code>, <code>RwLock</code>, atomics). Το <code>rusqlite::Connection</code> δεν είναι <code>Sync</code>, γι&#39; αυτό το <code>Mutex</code>.</li>
+<li>Ο constructor μπορεί να επιστρέφει <code>Self</code> ή <code>Arc&lt;Self&gt;</code>, και μπορεί να είναι <code>Result</code>.</li>
+</ul>
+<h3>6. Async: <code>block_on</code> ή <code>async fn</code>;</h3>
+<p>Το UniFFI υποστηρίζει και <code>#[uniffi::export] async fn</code>: στην Kotlin γίνεται <code>suspend fun</code>, στη Swift <code>async</code>. Επειδή όμως το <code>reqwest</code> θέλει <strong>tokio</strong> runtime, χρειάζεται <code>#[uniffi::export(async_runtime = &quot;tokio&quot;)]</code> και το feature <code>tokio</code> του <code>uniffi</code>. Τα docs του UniFFI σημειώνουν ότι η υποστήριξη αυτού του attribute συζητιέται για το μέλλον. Εμείς κρατάμε το απλό: <strong>sync API</strong> που κάνει <code>block_on</code> σε δικό του runtime, και η Kotlin το καλεί από <code>Dispatchers.IO</code> (Μέρα 4).</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p>Στο <code>projects/movies/movies-ffi/</code>. Τα ονόματα του <code>movies-core</code> εδώ (<code>Movie</code>, <code>MovieRepository::open</code>, <code>add_favorite</code>, <code>remove_favorite</code>, <code>list_favorites</code>, <code>TmdbClient::new</code>, <code>search</code>, <code>MoviesError</code>) είναι αυτά της εβδ. 5· αν τα δικά σου διαφέρουν, χρησιμοποίησε τα δικά σου.</p>
+<ol>
+<li>Φτιάξε το <code>[[bin]]</code> και το <code>uniffi-bindgen.rs</code> της ενότητας 1. Τρέξε <code>cargo build -p movies-ffi</code> από το <code>projects/movies</code>.</li>
+<li>Γράψε <code>FfiMovie</code>, <code>impl From&lt;movies_core::Movie&gt; for FfiMovie</code> και <code>impl From&lt;FfiMovie&gt; for movies_core::Movie</code>.</li>
+<li>Γράψε το <code>FfiError</code> με το <code>From&lt;MoviesError&gt;</code>.</li>
+<li>Γράψε το <code>MoviesApp</code> με <code>new</code>, <code>set_api_key</code>, <code>search</code>. Βάλε <code>#[derive(Clone)]</code> στον <code>TmdbClient</code> του core αν δεν το έχει.</li>
+<li>Πρόσθεσε <code>add_favorite(&amp;self, movie: FfiMovie)</code>, <code>remove_favorite(&amp;self, id: i64)</code>, <code>is_favorite(&amp;self, id: i64) -&gt; Result&lt;bool, FfiError&gt;</code>: το core έχει ήδη <code>is_favorite</code> από την εβδ. 5, άρα είναι μια γραμμή.</li>
+<li>Πρόσθεσε <code>list_favorites(&amp;self, order: SortOrder)</code>: ταξινόμηση με <code>sort_by</code> (τίτλος με <code>cmp</code>, βαθμολογία με <code>total_cmp</code> φθίνουσα, έτος από τα 4 πρώτα γράμματα του <code>release_date</code>).</li>
+<li>Γράψε tests στο <code>src/lib.rs</code> με βάση στο <code>std::env::temp_dir()</code>: (α) <code>search</code> χωρίς key δίνει <code>Err(FfiError::MissingApiKey)</code> (έλεγχος με <code>matches!</code>), (β) add → list → remove → list άδεια.</li>
+<li>Τρέξε <code>cargo test -p movies-ffi</code> και <code>cargo clippy -p movies-ffi</code>.</li>
+<li><strong>Bonus:</strong> πρόσθεσε ένα <code>#[uniffi::export] fn format_rating(vote: f64) -&gt; String</code> και ένα enum με δεδομένα <code>Filter { All, MinRating { value: f64 } }</code> που το δέχεται η <code>list_favorites</code>.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo test -p movies-ffi</code> μέσα στο <code>projects/movies</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 10 – Μέρα 2&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week10/day02/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week10/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week10/day03/index.html">Επόμενη →</a></footer>
+</body>
+</html>

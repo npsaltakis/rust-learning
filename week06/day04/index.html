@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 6 – Μέρα 4: Αποθήκευση ρυθμίσεων, θέματα, γραμματοσειρές (ελληνικά) 🎨</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week06/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week06/day05/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 6 – Μέρα 4: Αποθήκευση ρυθμίσεων, θέματα, γραμματοσειρές (ελληνικά) 🎨</h1>
+<p>Ένα desktop app που ξεχνάει το μέγεθος του παραθύρου και τις ρυθμίσεις σου κάθε φορά που το κλείνεις, φαίνεται «ερασιτεχνικό». Σήμερα κάνουμε το app μας να <strong>θυμάται</strong>, να έχει σκοτεινό και φωτεινό θέμα, και βεβαιωνόμαστε ότι τα ελληνικά εμφανίζονται σωστά.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Το feature <code>persistence</code></h3>
+<pre><code class="hljs language-powershell">cargo add eframe <span class="hljs-literal">--features</span> persistence
+cargo add serde <span class="hljs-literal">--features</span> derive
+</code></pre><p>Με το <code>persistence</code> το eframe:</p>
+<ul>
+<li>θυμάται θέση και μέγεθος παραθύρου (<code>NativeOptions::persist_window</code>),</li>
+<li>θυμάται την κατάσταση του egui (π.χ. πλάτος panels, ανοιχτά collapsing),</li>
+<li>σου δίνει ένα <code>Storage</code> για τα δικά σου δεδομένα, σε μορφή RON (σαν JSON, για Rust).</li>
+</ul>
+<p>Τα αρχεία γράφονται στον φάκελο δεδομένων εφαρμογών του χρήστη (στα Windows κάτω από το <code>%APPDATA%</code>), σε υποφάκελο με το όνομα που έδωσες στο <code>run_native</code>. Αλλάζεις τη θέση με <code>NativeOptions::persistence_path</code>.</p>
+<h3>2. Αποθήκευση της κατάστασης του app</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> eframe::egui;
+<span class="hljs-keyword">use</span> serde::{Deserialize, Serialize};
+
+<span class="hljs-meta">#[derive(Serialize, Deserialize)]</span>
+<span class="hljs-meta">#[serde(default)]</span>             <span class="hljs-comment">// αν λείπει πεδίο (νέα έκδοση του app), πάρε το default</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">SettingsApp</span> {
+    user_name: <span class="hljs-type">String</span>,
+    dark_mode: <span class="hljs-type">bool</span>,
+    font_size: <span class="hljs-type">f32</span>,
+    <span class="hljs-meta">#[serde(skip)]</span>            <span class="hljs-comment">// ΔΕΝ αποθηκεύεται</span>
+    search: <span class="hljs-type">String</span>,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">Default</span> <span class="hljs-keyword">for</span> <span class="hljs-title class_">SettingsApp</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">default</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span> {
+        <span class="hljs-keyword">Self</span> { user_name: <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">new</span>(), dark_mode: <span class="hljs-literal">true</span>, font_size: <span class="hljs-number">16.0</span>, search: <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">new</span>() }
+    }
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">SettingsApp</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">new</span>(cc: &amp;eframe::CreationContext&lt;<span class="hljs-symbol">&#x27;_</span>&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span> {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">app</span>: <span class="hljs-keyword">Self</span> = cc
+            .storage
+            .<span class="hljs-title function_ invoke__">and_then</span>(|s| eframe::<span class="hljs-title function_ invoke__">get_value</span>(s, eframe::APP_KEY))
+            .<span class="hljs-title function_ invoke__">unwrap_or_default</span>();
+        app.<span class="hljs-title function_ invoke__">apply_theme</span>(&amp;cc.egui_ctx);
+        app
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">apply_theme</span>(&amp;<span class="hljs-keyword">self</span>, ctx: &amp;egui::Context) {
+        ctx.<span class="hljs-title function_ invoke__">set_theme</span>(<span class="hljs-keyword">if</span> <span class="hljs-keyword">self</span>.dark_mode { egui::Theme::Dark } <span class="hljs-keyword">else</span> { egui::Theme::Light });
+    }
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">eframe</span>::App <span class="hljs-keyword">for</span> <span class="hljs-title class_">SettingsApp</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">save</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, storage: &amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">dyn</span> eframe::Storage) {
+        eframe::<span class="hljs-title function_ invoke__">set_value</span>(storage, eframe::APP_KEY, <span class="hljs-keyword">self</span>);
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">ui</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, ui: &amp;<span class="hljs-keyword">mut</span> egui::Ui, _frame: &amp;<span class="hljs-keyword">mut</span> eframe::Frame) {
+        egui::CentralPanel::<span class="hljs-title function_ invoke__">default</span>().<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+            ui.<span class="hljs-title function_ invoke__">text_edit_singleline</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.user_name);
+            <span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">checkbox</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>.dark_mode, <span class="hljs-string">&quot;Σκοτεινό θέμα&quot;</span>).<span class="hljs-title function_ invoke__">changed</span>() {
+                <span class="hljs-keyword">self</span>.<span class="hljs-title function_ invoke__">apply_theme</span>(ui.<span class="hljs-title function_ invoke__">ctx</span>());
+            }
+        });
+    }
+}
+</code></pre><p>Και στο <code>main</code>: <code>Box::new(|cc| Ok(Box::new(SettingsApp::new(cc))))</code>.</p>
+<ul>
+<li><code>eframe::get_value(storage, key) -&gt; Option&lt;T&gt;</code>: <code>None</code> αν δεν υπάρχει ή δεν διαβάζεται.</li>
+<li><code>eframe::set_value(storage, key, &amp;value)</code>: σειριοποιεί σε RON.</li>
+<li>Η <code>save</code> καλείται αυτόματα κατά διαστήματα (<code>App::auto_save_interval</code>) και στο κλείσιμο. Δεν χρειάζεται «κουμπί αποθήκευσης».</li>
+</ul>
+<p>⚠️ Το <code>#[serde(default)]</code> στο struct είναι σημαντικό: όταν προσθέσεις αύριο ένα πεδίο, το παλιό αρχείο θα διαβαστεί κανονικά αντί να αποτύχει και να χάσει ο χρήστης όλες τις ρυθμίσεις του.</p>
+<h3>3. Θέματα</h3>
+<pre><code class="hljs language-rust">ui.<span class="hljs-title function_ invoke__">ctx</span>().<span class="hljs-title function_ invoke__">set_theme</span>(egui::ThemePreference::System);  <span class="hljs-comment">// Dark, Light ή System</span>
+egui::widgets::<span class="hljs-title function_ invoke__">global_theme_preference_buttons</span>(ui); <span class="hljs-comment">// έτοιμα κουμπιά ☀ / 🌙 / 💻</span>
+</code></pre><p>Τα χρώματα, οι αποστάσεις και τα μεγέθη ζουν στο <code>egui::Style</code>:</p>
+<pre><code class="hljs language-rust">ctx.<span class="hljs-title function_ invoke__">all_styles_mut</span>(|style| {                      <span class="hljs-comment">// και για τα δύο θέματα</span>
+    style.spacing.item_spacing = egui::<span class="hljs-title function_ invoke__">vec2</span>(<span class="hljs-number">10.0</span>, <span class="hljs-number">8.0</span>);
+    style.text_styles.<span class="hljs-title function_ invoke__">insert</span>(egui::TextStyle::Body, egui::FontId::<span class="hljs-title function_ invoke__">proportional</span>(<span class="hljs-number">18.0</span>));
+});
+ctx.<span class="hljs-title function_ invoke__">set_zoom_factor</span>(<span class="hljs-number">1.25</span>);                          <span class="hljs-comment">// όλο το UI 25% μεγαλύτερο</span>
+</code></pre><p>🆕 Στο egui 0.34+ το <code>ctx.style_mut(...)</code> έγινε <code>global_style_mut(...)</code> (μόνο το τρέχον θέμα) / <code>all_styles_mut(...)</code> (και τα δύο). Σε παλιό κώδικα θα δεις τα παλιά ονόματα.</p>
+<h3>4. Ελληνικά: χρειάζεται κάτι;</h3>
+<p>Με τα default features του <code>eframe</code>, το egui έχει ενσωματωμένες γραμματοσειρές (μια proportional, την Ubuntu-Light, και μια monospace, τη Hack, συν δύο για emoji/εικονίδια). Η Ubuntu-Light περιέχει το ελληνικό αλφάβητο με τόνους, οπότε τα ελληνικά εμφανίζονται <strong>χωρίς καμία ρύθμιση</strong>. Επιπλέον, το eframe 0.37 έχει ενεργό το <code>NativeOptions::system_font_fallback</code>: για χαρακτήρες που λείπουν (π.χ. κινέζικα, αραβικά) φορτώνει γραμματοσειρές του συστήματος.</p>
+<p>Γραμματοσειρά φορτώνεις μόνο όταν θες <strong>άλλη εμφάνιση</strong> ή όταν θες ίδιο αποτέλεσμα σε κάθε μηχάνημα (π.χ. απενεργοποιείς το system fallback). Δοκίμασε πάντα με ένα δύσκολο κείμενο: <code>«Άλφα, Ϊ, ΰ, ΐ, € — ελληνικά!»</code>. Αν δεις κουτάκια ☐, λείπουν glyphs.</p>
+<h3>5. Δική σου γραμματοσειρά</h3>
+<p>Κατέβασε π.χ. το <strong>Noto Sans</strong> από το <a href="https://fonts.google.com/noto/specimen/Noto+Sans">Google Fonts</a> και βάλε το <code>NotoSans-Regular.ttf</code> (από τον φάκελο <code>static/</code> του zip) στο <code>assets/</code> του crate.</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::sync::Arc;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">setup_fonts</span>(ctx: &amp;egui::Context) {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">fonts</span> = egui::FontDefinitions::<span class="hljs-title function_ invoke__">default</span>();     <span class="hljs-comment">// ξεκινάμε από τις default</span>
+    fonts.font_data.<span class="hljs-title function_ invoke__">insert</span>(
+        <span class="hljs-string">&quot;noto&quot;</span>.<span class="hljs-title function_ invoke__">to_owned</span>(),
+        Arc::<span class="hljs-title function_ invoke__">new</span>(egui::FontData::<span class="hljs-title function_ invoke__">from_static</span>(<span class="hljs-built_in">include_bytes!</span>(<span class="hljs-string">&quot;../assets/NotoSans-Regular.ttf&quot;</span>))),
+    );
+    fonts
+        .families
+        .<span class="hljs-title function_ invoke__">get_mut</span>(&amp;egui::FontFamily::Proportional)
+        .<span class="hljs-title function_ invoke__">unwrap</span>()
+        .<span class="hljs-title function_ invoke__">insert</span>(<span class="hljs-number">0</span>, <span class="hljs-string">&quot;noto&quot;</span>.<span class="hljs-title function_ invoke__">to_owned</span>());                   <span class="hljs-comment">// πρώτη επιλογή· οι υπόλοιπες ως fallback</span>
+    ctx.<span class="hljs-title function_ invoke__">set_fonts</span>(fonts);
+}
+</code></pre><p>Κάλεσέ τη μία φορά, μέσα στο <code>new(cc)</code>: <code>setup_fonts(&amp;cc.egui_ctx);</code>.</p>
+<ul>
+<li>Το <code>include_bytes!</code> ενσωματώνει το αρχείο στο <code>.exe</code> την ώρα του compile (η διαδρομή είναι σχετική με το αρχείο <code>.rs</code>). Δεν χρειάζεται να το μοιράζεις χωριστά.</li>
+<li>Η σειρά στο <code>families</code> είναι λίστα fallback: αν ένα glyph λείπει από την πρώτη, ψάχνει στην επόμενη. Σαν το <code>font-family: &quot;Noto Sans&quot;, sans-serif;</code> του CSS.</li>
+<li>⚠️ Πρόσεξε την <strong>άδεια</strong> της γραμματοσειράς. Οι Noto είναι SIL Open Font License: επιτρέπεται η ενσωμάτωση.</li>
+</ul>
+<p>✅ <strong>Καλή πρακτική:</strong> μη βάζεις μεγάλες γραμματοσειρές (π.χ. CJK των 15MB) αν δεν τις χρειάζεσαι: μεγαλώνουν το <code>.exe</code> και τον χρόνο εκκίνησης.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week06/day04/exercise --name w06d04</code>, <code>cargo add eframe --features persistence</code> και <code>cargo add serde --features derive</code>.</li>
+<li>Γράψε το <code>SettingsApp</code> της ενότητας 2 με πεδία: όνομα χρήστη, σκοτεινό θέμα, μέγεθος γραμμάτων (<code>Slider</code> 12–28), «γλώσσα» (<code>enum Lang { El, En }</code> με <code>Serialize</code>/<code>Deserialize</code> και <code>ComboBox</code>).</li>
+<li>Εφάρμοσε το μέγεθος γραμμάτων σε όλο το UI με <code>all_styles_mut</code> + <code>text_styles</code> (ή με <code>set_zoom_factor</code>) όταν αλλάζει.</li>
+<li>Κλείσε και ξανάνοιξε το app: όνομα, θέμα, μέγεθος, και μέγεθος/θέση παραθύρου πρέπει να έχουν μείνει.</li>
+<li>Βρες το αρχείο <code>.ron</code> κάτω από το <code>%APPDATA%</code> (<code>Get-ChildItem $env:APPDATA -Recurse -Filter *.ron</code>) και άνοιξέ το. Αναγνωρίζεις τα πεδία σου;</li>
+<li>Πρόσθεσε ένα νέο πεδίο στο struct και ξανατρέξε: χάρη στο <code>#[serde(default)]</code> οι παλιές ρυθμίσεις μένουν. Βγάλε για λίγο το <code>#[serde(default)]</code> και δες τι γίνεται.</li>
+<li>Δείξε με <code>ui.label</code> το κείμενο <code>«Άλφα, Ϊ, ΰ, ΐ, € — ελληνικά!»</code> σε όλα τα μεγέθη και επιβεβαίωσε ότι δεν υπάρχουν κουτάκια.</li>
+<li><strong>Bonus:</strong> φόρτωσε μια δική σου γραμματοσειρά (ενότητα 5), βάλε <code>system_font_fallback: false</code> στα <code>NativeOptions</code> και ένα κουμπί που εναλλάσσει ανάμεσα σε default και δική σου γραμματοσειρά.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week06/day04/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 6 – Μέρα 4&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week06/day04/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week06/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week06/day05/index.html">Επόμενη →</a></footer>
+</body>
+</html>

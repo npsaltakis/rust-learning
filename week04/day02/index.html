@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 4 – Μέρα 2: Closures και iterators 🔁</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week04/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/day03/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 4 – Μέρα 2: Closures και iterators 🔁</h1>
+<p>Αν ξέρεις τα <code>map</code>, <code>filter</code>, <code>reduce</code> της JavaScript ή τα <code>array_map</code> / <code>array_filter</code> της PHP, ξέρεις ήδη το μισό μάθημα. Οι iterators της Rust είναι <strong>lazy</strong> και γίνονται compile σε κώδικα τόσο γρήγορο όσο ένα χειροποίητο <code>for</code>. Θα τους γράφεις παντού από εδώ και πέρα.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Closures</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">add</span> = |a: <span class="hljs-type">i32</span>, b: <span class="hljs-type">i32</span>| a + b;          <span class="hljs-comment">// σαν (a, b) =&gt; a + b</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">square</span> = |x| x * x;                    <span class="hljs-comment">// οι τύποι συνήθως συμπεραίνονται</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">greet</span> = |name: &amp;<span class="hljs-type">str</span>| {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">msg</span> = <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;Γεια, {name}&quot;</span>);
+    msg                                     <span class="hljs-comment">// πολλές γραμμές: με { }</span>
+};
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{} {} {}&quot;</span>, <span class="hljs-title function_ invoke__">add</span>(<span class="hljs-number">2</span>, <span class="hljs-number">3</span>), <span class="hljs-title function_ invoke__">square</span>(<span class="hljs-number">4</span>), <span class="hljs-title function_ invoke__">greet</span>(<span class="hljs-string">&quot;Νίκο&quot;</span>));
+</code></pre><p>Ένα closure «πιάνει» (capture) μεταβλητές από το περιβάλλον του, όπως στη JS. Στην PHP θα έγραφες <code>function ($x) use ($rate)</code> ή <code>fn($x) =&gt; $x * $rate</code>.</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">rate</span> = <span class="hljs-number">0.24</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">with_vat</span> = |price: <span class="hljs-type">f64</span>| price * (<span class="hljs-number">1.0</span> + rate);   <span class="hljs-comment">// δανείζεται το `rate`</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:.2}&quot;</span>, <span class="hljs-title function_ invoke__">with_vat</span>(<span class="hljs-number">100.0</span>));                  <span class="hljs-comment">// 124.00</span>
+</code></pre><h3>2. <code>Fn</code>, <code>FnMut</code>, <code>FnOnce</code> και <code>move</code></h3>
+<p>Ο compiler διαλέγει πώς θα πιάσει κάθε μεταβλητή, με τον πιο «ελαφρύ» τρόπο που αρκεί:</p>
+<table>
+<thead>
+<tr>
+<th>Trait</th>
+<th>Τι κάνει στο περιβάλλον</th>
+<th>Πόσες φορές καλείται</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Fn</code></td>
+<td>μόνο διαβάζει (<code>&amp;</code>)</td>
+<td>όσες θες</td>
+</tr>
+<tr>
+<td><code>FnMut</code></td>
+<td>αλλάζει (<code>&amp;mut</code>)</td>
+<td>όσες θες, αλλά χρειάζεται <code>mut</code></td>
+</tr>
+<tr>
+<td><code>FnOnce</code></td>
+<td>καταναλώνει (move)</td>
+<td>μία φορά</td>
+</tr>
+</tbody></table>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">count</span> = <span class="hljs-number">0</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">inc</span> = || count += <span class="hljs-number">1</span>;      <span class="hljs-comment">// FnMut: αλλάζει το count</span>
+<span class="hljs-title function_ invoke__">inc</span>();
+<span class="hljs-title function_ invoke__">inc</span>();
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{count}&quot;</span>);              <span class="hljs-comment">// 2</span>
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">name</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;Rust&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">consume</span> = <span class="hljs-keyword">move</span> || name;       <span class="hljs-comment">// move: το closure κατέχει πλέον το `name`</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">n</span> = <span class="hljs-title function_ invoke__">consume</span>();                <span class="hljs-comment">// FnOnce: δίνει το name έξω</span>
+</code></pre><p>Το <code>move</code> αναγκάζει το closure να <strong>κατέχει</strong> ό,τι πιάνει. Θα το χρειαστείς στην εβδ. 5 με threads, όπου το closure πρέπει να ζει περισσότερο από τη function που το έφτιαξε.</p>
+<p>Functions που δέχονται closures:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">apply</span>&lt;F: <span class="hljs-title function_ invoke__">Fn</span>(<span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span>&gt;(f: F, x: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span> { <span class="hljs-title function_ invoke__">f</span>(x) }
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">make_adder</span>(n: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">impl</span> <span class="hljs-title class_">Fn</span>(<span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span> { <span class="hljs-keyword">move</span> |x| x + n }
+</code></pre><h3>3. Iterators: <code>iter</code>, <code>iter_mut</code>, <code>into_iter</code></h3>
+<table>
+<thead>
+<tr>
+<th>Μέθοδος</th>
+<th>Δίνει</th>
+<th>Η συλλογή μετά</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>v.iter()</code></td>
+<td><code>&amp;T</code></td>
+<td>ίδια</td>
+</tr>
+<tr>
+<td><code>v.iter_mut()</code></td>
+<td><code>&amp;mut T</code></td>
+<td>αλλαγμένη</td>
+</tr>
+<tr>
+<td><code>v.into_iter()</code></td>
+<td><code>T</code> (owned)</td>
+<td>δεν υπάρχει πια (move)</td>
+</tr>
+</tbody></table>
+<p>Το <code>for x in &amp;v</code> είναι ίδιο με <code>for x in v.iter()</code>. Το <code>for x in v</code> είναι <code>into_iter()</code> και καταναλώνει το <code>v</code>.</p>
+<h3>4. Adapters (lazy) και consumers</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">nums</span> = <span class="hljs-built_in">vec!</span>[<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>, <span class="hljs-number">4</span>, <span class="hljs-number">5</span>, <span class="hljs-number">6</span>];
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">even_squares</span>: <span class="hljs-type">Vec</span>&lt;<span class="hljs-type">i32</span>&gt; = nums
+    .<span class="hljs-title function_ invoke__">iter</span>()
+    .<span class="hljs-title function_ invoke__">filter</span>(|&amp;&amp;x| x % <span class="hljs-number">2</span> == <span class="hljs-number">0</span>)     <span class="hljs-comment">// 2, 4, 6</span>
+    .<span class="hljs-title function_ invoke__">map</span>(|&amp;x| x * x)              <span class="hljs-comment">// 4, 16, 36</span>
+    .<span class="hljs-title function_ invoke__">collect</span>();
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">total</span>: <span class="hljs-type">i32</span> = nums.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">sum</span>();                    <span class="hljs-comment">// 21</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">big</span> = nums.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">filter</span>(|&amp;&amp;x| x &gt; <span class="hljs-number">3</span>).<span class="hljs-title function_ invoke__">count</span>();     <span class="hljs-comment">// 3</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">first_big</span> = nums.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">find</span>(|&amp;&amp;x| x &gt; <span class="hljs-number">3</span>);         <span class="hljs-comment">// Some(&amp;4)</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">any_neg</span> = nums.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">any</span>(|&amp;x| x &lt; <span class="hljs-number">0</span>);             <span class="hljs-comment">// false</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">product</span> = nums.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">fold</span>(<span class="hljs-number">1</span>, |acc, &amp;x| acc * x);  <span class="hljs-comment">// 720</span>
+</code></pre><p><strong>Adapters</strong> (<code>map</code>, <code>filter</code>, <code>enumerate</code>, <code>zip</code>, <code>take</code>, <code>skip</code>, <code>rev</code>, <code>chain</code>) φτιάχνουν νέο iterator και <strong>δεν κάνουν τίποτα</strong> μέχρι να τον καταναλώσεις. <strong>Consumers</strong> (<code>collect</code>, <code>sum</code>, <code>count</code>, <code>fold</code>, <code>find</code>, <code>any</code>, <code>all</code>, <code>max</code>, <code>min</code>, <code>for</code>) τον τρέχουν.</p>
+<pre><code class="hljs language-rust">nums.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">map</span>(|x| <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{x}&quot;</span>));   <span class="hljs-comment">// ⚠️ warning: unused `Map` that must be used. Δεν τυπώνει τίποτα!</span>
+</code></pre><table>
+<thead>
+<tr>
+<th>JavaScript</th>
+<th>Rust</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>arr.map(f)</code></td>
+<td><code>v.iter().map(f).collect::&lt;Vec&lt;_&gt;&gt;()</code></td>
+</tr>
+<tr>
+<td><code>arr.filter(f)</code></td>
+<td><code>.filter(f)</code></td>
+</tr>
+<tr>
+<td><code>arr.reduce(f, init)</code></td>
+<td><code>.fold(init, f)</code></td>
+</tr>
+<tr>
+<td><code>arr.find(f)</code></td>
+<td><code>.find(f)</code> (δίνει <code>Option</code>)</td>
+</tr>
+<tr>
+<td><code>arr.some(f)</code> / <code>arr.every(f)</code></td>
+<td><code>.any(f)</code> / <code>.all(f)</code></td>
+</tr>
+<tr>
+<td><code>arr.forEach((x, i) =&gt; …)</code></td>
+<td><code>for (i, x) in v.iter().enumerate()</code></td>
+</tr>
+</tbody></table>
+<p>💡 Γιατί <code>|&amp;&amp;x|</code> στο <code>filter</code>; Το <code>iter()</code> δίνει <code>&amp;i32</code> και το <code>filter</code> περνά <strong>reference</strong> στο στοιχείο, άρα <code>&amp;&amp;i32</code>. Το pattern <code>&amp;&amp;x</code> τα «ξεπακετάρει». Αν σε μπερδεύει, γράψε <code>|x| **x % 2 == 0</code> ή <code>.filter(|x| *x % 2 == 0)</code> και άσε τον compiler να σε καθοδηγήσει.</p>
+<h3>5. <code>collect</code> σε διάφορους τύπους</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::collections::HashMap;
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">words</span> = [<span class="hljs-string">&quot;α&quot;</span>, <span class="hljs-string">&quot;β&quot;</span>, <span class="hljs-string">&quot;γ&quot;</span>];
+<span class="hljs-keyword">let</span> <span class="hljs-variable">v</span>: <span class="hljs-type">Vec</span>&lt;<span class="hljs-type">String</span>&gt; = words.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">map</span>(|w| w.<span class="hljs-title function_ invoke__">to_uppercase</span>()).<span class="hljs-title function_ invoke__">collect</span>();
+<span class="hljs-keyword">let</span> <span class="hljs-variable">joined</span> = v.<span class="hljs-title function_ invoke__">join</span>(<span class="hljs-string">&quot;, &quot;</span>);                                         <span class="hljs-comment">// &quot;Α, Β, Γ&quot;</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">index</span>: HashMap&lt;&amp;<span class="hljs-type">str</span>, <span class="hljs-type">usize</span>&gt; = words.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">enumerate</span>().<span class="hljs-title function_ invoke__">map</span>(|(i, w)| (*w, i)).<span class="hljs-title function_ invoke__">collect</span>();
+<span class="hljs-keyword">let</span> <span class="hljs-variable">parsed</span>: <span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;<span class="hljs-type">i32</span>&gt;, _&gt; = [<span class="hljs-string">&quot;1&quot;</span>, <span class="hljs-string">&quot;2&quot;</span>, <span class="hljs-string">&quot;x&quot;</span>].<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">map</span>(|s| s.parse::&lt;<span class="hljs-type">i32</span>&gt;()).<span class="hljs-title function_ invoke__">collect</span>();
+<span class="hljs-comment">// parsed = Err(...): σταματά στο πρώτο λάθος</span>
+</code></pre><p>Το τελευταίο είναι πολύ χρήσιμο: ένα iterator από <code>Result</code> γίνεται <code>collect</code> σε <code>Result&lt;Vec&lt;_&gt;, _&gt;</code>.</p>
+<h3>6. Δικός σου iterator</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">struct</span> <span class="hljs-title class_">Countdown</span>(<span class="hljs-type">u32</span>);
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">Iterator</span> <span class="hljs-keyword">for</span> <span class="hljs-title class_">Countdown</span> {
+    <span class="hljs-keyword">type</span> <span class="hljs-title class_">Item</span> = <span class="hljs-type">u32</span>;
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">next</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Option</span>&lt;<span class="hljs-type">u32</span>&gt; {
+        <span class="hljs-keyword">if</span> <span class="hljs-keyword">self</span>.<span class="hljs-number">0</span> == <span class="hljs-number">0</span> {
+            <span class="hljs-literal">None</span>
+        } <span class="hljs-keyword">else</span> {
+            <span class="hljs-keyword">self</span>.<span class="hljs-number">0</span> -= <span class="hljs-number">1</span>;
+            <span class="hljs-title function_ invoke__">Some</span>(<span class="hljs-keyword">self</span>.<span class="hljs-number">0</span> + <span class="hljs-number">1</span>)
+        }
+    }
+}
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">v</span>: <span class="hljs-type">Vec</span>&lt;<span class="hljs-type">u32</span>&gt; = <span class="hljs-title function_ invoke__">Countdown</span>(<span class="hljs-number">3</span>).<span class="hljs-title function_ invoke__">collect</span>();   <span class="hljs-comment">// [3, 2, 1]</span>
+</code></pre><p>Γράφεις <strong>μόνο</strong> το <code>next</code>, και παίρνεις δωρεάν όλα τα <code>map</code>, <code>filter</code>, <code>sum</code>... (default methods του trait <code>Iterator</code>).</p>
+<p>✅ <strong>Καλή πρακτική:</strong> προτίμησε iterators από <code>for</code> με δείκτες (<code>v[i]</code>). Είναι εξίσου γρήγοροι (συχνά γρηγορότεροι, χωρίς bounds checks) και δεν πέφτουν σε «off by one».</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week04/day02/exercise --name w04d02</code>.</li>
+<li>Φτιάξε <code>#[derive(Debug, Clone)] struct Product { name: String, price: f64, qty: u32 }</code> και ένα <code>Vec</code> με 6 προϊόντα.</li>
+<li>Με iterators (χωρίς <code>for</code>): τα ονόματα των προϊόντων με <code>qty == 0</code> σε <code>Vec&lt;String&gt;</code>.</li>
+<li>Η συνολική αξία της αποθήκης (<code>price * qty</code>) με <code>map</code> + <code>sum</code>.</li>
+<li>Το ακριβότερο προϊόν: <code>max_by(|a, b| a.price.total_cmp(&amp;b.price))</code>. (Γιατί όχι <code>max()</code>; Το <code>f64</code> δεν είναι <code>Ord</code> λόγω του <code>NaN</code>.)</li>
+<li>Τύπωσε αριθμημένη λίστα <code>1. Μήλα — 2.50 €</code> με <code>enumerate</code>.</li>
+<li>Γράψε <code>fn apply_discount(products: &amp;mut [Product], pct: f64)</code> με <code>iter_mut</code>.</li>
+<li>Γράψε <code>fn make_filter(min: f64) -&gt; impl Fn(&amp;Product) -&gt; bool</code> και χρησιμοποίησέ τη σε <code>filter</code>.</li>
+<li>Υλοποίησε <code>Iterator</code> για <code>struct Fibonacci { a: u64, b: u64 }</code> και τύπωσε τους 10 πρώτους με <code>.take(10)</code>.</li>
+<li><strong>Bonus:</strong> μετάτρεψε <code>[&quot;3&quot;, &quot;7&quot;, &quot;x&quot;, &quot;10&quot;]</code> σε <code>Result&lt;Vec&lt;i32&gt;, _&gt;</code> με <code>collect</code> και τύπωσε το λάθος. Μετά κράτα μόνο τα έγκυρα με <code>filter_map(|s| s.parse().ok())</code>.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week04/day02/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 4 – Μέρα 2&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week04/day02/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week04/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/day03/index.html">Επόμενη →</a></footer>
+</body>
+</html>

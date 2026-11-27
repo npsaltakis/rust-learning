@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 7 – Μέρα 1: Αρχιτεκτονική Tauri, create-tauri-app, δομή project 🖥️</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week06/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week07/day02/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 7 – Μέρα 1: Αρχιτεκτονική Tauri, <code>create-tauri-app</code>, δομή project 🖥️</h1>
+<p>Στην εβδ. 6 έφτιαξες GUI με egui, όπου όλο το UI ζωγραφίζεται από Rust. Το <strong>Tauri</strong> κάνει κάτι άλλο: το UI είναι <strong>web</strong> (React, που ήδη ξέρεις) και η λογική είναι <strong>Rust</strong>. Το ίδιο project βγαίνει σε Windows, macOS, Linux και (εβδ. 9) Android/iOS. Σήμερα καταλαβαίνουμε πώς δουλεύει και στήνουμε το πρώτο app.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Η αρχιτεκτονική με μια ματιά</h3>
+<pre><code class="hljs">┌──────────────────────────────┐        invoke(&quot;greet&quot;, {...})       ┌───────────────────────┐
+│  Frontend (React + TS)       │  ─────────────────────────────────▶ │  Core (Rust)          │
+│  τρέχει σε WebView του OS    │  ◀───────────────────────────────── │  commands, state,     │
+│  HTML / CSS / JS             │        Promise / events             │  plugins, αρχεία, DB  │
+└──────────────────────────────┘                                     └───────────────────────┘
+</code></pre><ul>
+<li>Το Tauri <strong>δεν</strong> κουβαλάει δικό του browser. Χρησιμοποιεί το WebView του λειτουργικού.</li>
+<li>Η επικοινωνία γίνεται με <strong>IPC</strong>: το JS καλεί <strong>commands</strong> της Rust και η Rust στέλνει <strong>events</strong> πίσω.</li>
+<li>Το frontend δεν έχει απευθείας πρόσβαση σε αρχεία ή δίκτυο. Ό,τι «επικίνδυνο» περνά από Rust και από <strong>permissions</strong> (Μέρα 5).</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Πλατφόρμα</th>
+<th>WebView</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Windows</td>
+<td>Microsoft Edge <strong>WebView2</strong> (Chromium)</td>
+</tr>
+<tr>
+<td>macOS / iOS</td>
+<td>WKWebView (Safari)</td>
+</tr>
+<tr>
+<td>Linux</td>
+<td>WebKitGTK</td>
+</tr>
+<tr>
+<td>Android</td>
+<td>Android System WebView</td>
+</tr>
+</tbody></table>
+<h3>2. Tauri vs Electron vs egui</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Tauri 2</th>
+<th>Electron</th>
+<th>egui (εβδ. 6)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>UI</td>
+<td>web, στο WebView του OS</td>
+<td>web, με δικό του Chromium</td>
+<td>Rust, immediate mode</td>
+</tr>
+<tr>
+<td>Backend</td>
+<td>Rust</td>
+<td>Node.js</td>
+<td>Rust</td>
+</tr>
+<tr>
+<td>Μέγεθος installer</td>
+<td>λίγα MB</td>
+<td>συνήθως 80 MB+</td>
+<td>λίγα MB</td>
+</tr>
+<tr>
+<td>Mobile</td>
+<td>✅ (Android/iOS)</td>
+<td>❌</td>
+<td>περιορισμένο</td>
+</tr>
+<tr>
+<td>Ασφάλεια</td>
+<td>permissions ανά command</td>
+<td>ό,τι επιτρέπει το Node</td>
+<td>δεν υπάρχει IPC</td>
+</tr>
+</tbody></table>
+<p>⚠️ Επειδή το WebView διαφέρει ανά OS, ένα CSS/JS feature μπορεί να δουλεύει στο Windows (Chromium) και όχι στο Linux (WebKit). Δοκίμαζε σε όλες τις πλατφόρμες που στοχεύεις.</p>
+<h3>3. Προαπαιτούμενα στα Windows</h3>
+<ol>
+<li><strong>Microsoft C++ Build Tools</strong> με το workload <em>Desktop development with C++</em> (το έχεις ήδη από την εβδ. 1).</li>
+<li><strong>WebView2</strong>: είναι ήδη εγκατεστημένο σε Windows 10 (1803+) και Windows 11.</li>
+<li>Rust με MSVC toolchain: <code>rustup default stable-msvc</code> αν έχεις αλλάξει toolchain.</li>
+<li><strong>Node.js</strong> (το έχεις από το rn-learning).</li>
+<li>Για MSI installers (εβδ. 8) χρειάζεται και το optional feature <strong>VBSCRIPT</strong> των Windows.</li>
+</ol>
+<p>💡 Σε macOS αρκούν τα Xcode Command Line Tools για desktop. Σε Linux θέλεις πακέτα όπως <code>libwebkit2gtk-4.1-dev</code>. Δες το <a href="https://v2.tauri.app/start/prerequisites/">Prerequisites</a>.</p>
+<h3>4. Δημιουργία project</h3>
+<pre><code class="hljs language-powershell">npm create tauri<span class="hljs-literal">-app</span>@latest
+</code></pre><p>Ο οδηγός ρωτά:</p>
+<table>
+<thead>
+<tr>
+<th>Ερώτηση</th>
+<th>Απάντηση για σήμερα</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Project name</td>
+<td><code>tauri-lab</code></td>
+</tr>
+<tr>
+<td>Identifier</td>
+<td><code>com.example.tauri-lab</code> (μοναδικό, αντίστροφο domain)</td>
+</tr>
+<tr>
+<td>Frontend language</td>
+<td>TypeScript / JavaScript</td>
+</tr>
+<tr>
+<td>Package manager</td>
+<td>npm</td>
+</tr>
+<tr>
+<td>UI template</td>
+<td>React</td>
+</tr>
+<tr>
+<td>UI flavor</td>
+<td>TypeScript</td>
+</tr>
+</tbody></table>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> tauri<span class="hljs-literal">-lab</span>
+npm install
+npm run tauri dev      <span class="hljs-comment"># ανοίγει Vite + compile της Rust + παράθυρο</span>
+</code></pre><p>Το πρώτο <code>tauri dev</code> αργεί (compile όλου του Tauri). Μετά, αλλαγές στο React γίνονται hot reload, και αλλαγές στη Rust κάνουν rebuild και επανεκκίνηση του παραθύρου.</p>
+<h3>5. Η δομή</h3>
+<pre><code class="hljs">tauri-lab/
+├── package.json          ← scripts: dev, build, &quot;tauri&quot;: &quot;tauri&quot;
+├── index.html, src/       ← το React app (Vite, port 1420)
+└── src-tauri/             ← ένα κανονικό Cargo project
+    ├── Cargo.toml         ← tauri, tauri-build, serde...
+    ├── build.rs           ← tauri_build::build()
+    ├── tauri.conf.json    ← ρυθμίσεις app, παράθυρα, bundle
+    ├── capabilities/
+    │   └── default.json   ← τι επιτρέπεται στο παράθυρο &quot;main&quot;
+    ├── icons/
+    └── src/
+        ├── main.rs        ← entry point για desktop: μην το αλλάζεις
+        └── lib.rs         ← ΟΛΟΣ ο κώδικας σου, και το mobile entry point
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-comment">// src-tauri/src/main.rs</span>
+<span class="hljs-comment">// Prevents additional console window on Windows in release, DO NOT REMOVE!!</span>
+<span class="hljs-meta">#![cfg_attr(not(debug_assertions), windows_subsystem = <span class="hljs-string">&quot;windows&quot;</span>)]</span>
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    tauri_lab_lib::<span class="hljs-title function_ invoke__">run</span>()
+}
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-comment">// src-tauri/src/lib.rs</span>
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">greet</span>(name: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> {
+    <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;Hello, {}! You&#x27;ve been greeted from Rust!&quot;</span>, name)
+}
+
+<span class="hljs-meta">#[cfg_attr(mobile, tauri::mobile_entry_point)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">run</span>() {
+    tauri::Builder::<span class="hljs-title function_ invoke__">default</span>()
+        .<span class="hljs-title function_ invoke__">plugin</span>(tauri_plugin_opener::<span class="hljs-title function_ invoke__">init</span>())
+        .<span class="hljs-title function_ invoke__">invoke_handler</span>(tauri::generate_handler![greet])
+        .<span class="hljs-title function_ invoke__">run</span>(tauri::generate_context!())
+        .<span class="hljs-title function_ invoke__">expect</span>(<span class="hljs-string">&quot;error while running tauri application&quot;</span>);
+}
+</code></pre><p>🆕 Γιατί <code>lib.rs</code> και όχι <code>main.rs</code>; Στο mobile το app γίνεται compile ως <strong>βιβλιοθήκη</strong> που φορτώνει η Android/iOS εφαρμογή. Γι&#39; αυτό το <code>Cargo.toml</code> έχει <code>[lib] name = &quot;tauri_lab_lib&quot;</code> με <code>crate-type = [&quot;staticlib&quot;, &quot;cdylib&quot;, &quot;rlib&quot;]</code>, και το <code>main.rs</code> απλώς καλεί το <code>run()</code>.</p>
+<h3>6. <code>tauri.conf.json</code>: τα βασικά πεδία</h3>
+<pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;productName&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;tauri-lab&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;version&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;0.1.0&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;identifier&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;com.example.tauri-lab&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;build&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;beforeDevCommand&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;npm run dev&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;devUrl&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:1420&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;beforeBuildCommand&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;npm run build&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;frontendDist&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;../dist&quot;</span>
+  <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;app&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;windows&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;tauri-lab&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;width&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">800</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;height&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">600</span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;security&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;csp&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span> <span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;bundle&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;active&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;targets&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;all&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;icon&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;icons/32x32.png&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;icons/icon.ico&quot;</span><span class="hljs-punctuation">]</span> <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span>
+</code></pre><ul>
+<li>Στο <code>dev</code> το παράθυρο φορτώνει το <code>devUrl</code> (Vite). Στο <code>build</code> ενσωματώνει τα στατικά αρχεία του <code>frontendDist</code>.</li>
+<li>Το <code>&quot;csp&quot;: null</code> σημαίνει «χωρίς CSP». Θα το διορθώσουμε τη Μέρα 5.</li>
+</ul>
+<p>✅ <strong>Καλή πρακτική:</strong> το <code>identifier</code> δεν αλλάζει μετά την πρώτη δημοσίευση. Από αυτό εξαρτώνται ο φάκελος δεδομένων του app, οι ενημερώσεις και τα stores.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Έλεγξε τα προαπαιτούμενα: <code>rustc --version</code>, <code>node --version</code>, <code>rustup show</code> (πρέπει να δείχνει <code>x86_64-pc-windows-msvc</code>).</li>
+<li>Από τον φάκελο <code>week07/</code>: <code>npm create tauri-app@latest</code> με τις απαντήσεις του πίνακα (React + TypeScript, npm). Θα φτιαχτεί το <code>week07/tauri-lab/</code>, που θα χρησιμοποιείς όλη την εβδομάδα.</li>
+<li><code>npm install</code> και <code>npm run tauri dev</code>. Γράψε ένα όνομα και πάτα <strong>Greet</strong>.</li>
+<li>Άλλαξε το μήνυμα του <code>greet</code> στο <code>lib.rs</code> στα ελληνικά. Δες ότι το παράθυρο ξαναχτίζεται μόνο του.</li>
+<li>Στο <code>tauri.conf.json</code> άλλαξε τίτλο σε «Εργαστήριο Tauri», μέγεθος σε <code>1000 x 700</code> και πρόσθεσε <code>&quot;minWidth&quot;: 600, &quot;minHeight&quot;: 400</code>.</li>
+<li>Άνοιξε τα DevTools με δεξί κλικ → <em>Inspect</em> (μόνο σε debug build). Γράψε στην console <code>window.__TAURI_INTERNALS__</code> και δες ότι υπάρχει.</li>
+<li>Βρες στο <code>capabilities/default.json</code> ποια permissions έχει το παράθυρο <code>main</code>. Σημείωσε τα, θα τα εξηγήσουμε τη Μέρα 5.</li>
+<li><strong>Bonus:</strong> τρέξε <code>npm run tauri info</code> και διάβασε τι εκδόσεις Tauri CLI, <code>tauri</code> crate και WebView2 έχεις.</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri dev</code> μέσα στο <code>week07/tauri-lab</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 7 – Μέρα 1&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week07/day01/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week06/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week07/day02/index.html">Επόμενη →</a></footer>
+</body>
+</html>

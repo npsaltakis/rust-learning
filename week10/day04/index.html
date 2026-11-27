@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 10 – Μέρα 4: Jetpack Compose που καλεί Rust 🧪</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week10/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week10/day05/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 10 – Μέρα 4: Jetpack Compose που καλεί Rust 🧪</h1>
+<p>Το <code>.so</code> φορτώνεται, η Kotlin βλέπει το <code>MoviesApp</code>. Σήμερα φτιάχνουμε πραγματική οθόνη: πεδίο αναζήτησης, λίστα αποτελεσμάτων, «φορτώνει...» και μηνύματα λάθους, με <strong>Jetpack Compose</strong>. Αν ξέρεις React, θα νιώσεις σαν στο σπίτι σου. Το καινούργιο είναι ένα: η Rust δεν πρέπει <strong>ποτέ</strong> να τρέχει στο main thread.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Compose για όποιον ξέρει React</h3>
+<table>
+<thead>
+<tr>
+<th>React</th>
+<th>Jetpack Compose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>function component</td>
+<td><code>@Composable fun</code></td>
+</tr>
+<tr>
+<td>JSX</td>
+<td>κλήσεις συναρτήσεων: <code>Column { Text(&quot;...&quot;) }</code></td>
+</tr>
+<tr>
+<td><code>useState</code></td>
+<td><code>remember { mutableStateOf(...) }</code></td>
+</tr>
+<tr>
+<td>custom hook / store (Zustand)</td>
+<td><code>ViewModel</code> + <code>StateFlow</code></td>
+</tr>
+<tr>
+<td><code>props</code></td>
+<td>παράμετροι της συνάρτησης</td>
+</tr>
+<tr>
+<td><code>map</code> σε λίστα</td>
+<td><code>LazyColumn { items(list) { ... } }</code></td>
+</tr>
+<tr>
+<td><code>style</code> / CSS</td>
+<td><code>Modifier.padding(16.dp).fillMaxWidth()</code></td>
+</tr>
+</tbody></table>
+<h3>2. Γιατί όχι στο main thread</h3>
+<p>Το <code>search()</code> της Rust κάνει <code>block_on</code>: <strong>μπλοκάρει</strong> το thread μέχρι να απαντήσει το TMDB. Αν αυτό είναι το main (UI) thread:</p>
+<ul>
+<li>η οθόνη παγώνει, δεν ζωγραφίζεται τίποτα,</li>
+<li>μετά από ~5 δευτερόλεπτα το Android δείχνει <strong>ANR</strong> («Η εφαρμογή δεν αποκρίνεται»).</li>
+</ul>
+<p>Η λύση στην Kotlin είναι οι <strong>coroutines</strong>: <code>withContext(Dispatchers.IO) { ... }</code> τρέχει το μπλοκ σε ένα thread pool για «αργές» δουλειές (δίκτυο, δίσκο) και επιστρέφει το αποτέλεσμα στο main thread. Σαν <code>await fetch(...)</code>, μόνο που εδώ διαλέγεις ρητά το thread.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> <strong>κάθε</strong> κλήση στη Rust που αγγίζει δίκτυο ή βάση πάει σε <code>Dispatchers.IO</code>. Το <code>MoviesApp</code> είναι <code>Send + Sync</code> (Μέρα 2), άρα επιτρέπεται να το καλείς από οποιοδήποτε thread.</p>
+<h3>3. Ένα <code>MoviesApp</code> για όλη την app</h3>
+<p>Η βάση πρέπει να ανοίγει <strong>μία</strong> φορά. Το κρατάμε στο <code>Application</code>, που ζει όσο η διεργασία:</p>
+<pre><code class="hljs language-kotlin"><span class="hljs-keyword">class</span> <span class="hljs-title class_">MoviesApplication</span> : <span class="hljs-type">Application</span>() {
+    <span class="hljs-keyword">val</span> core: MoviesApp <span class="hljs-keyword">by</span> lazy {
+        MoviesApp(filesDir.resolve(<span class="hljs-string">&quot;movies.db&quot;</span>).absolutePath, <span class="hljs-literal">null</span>)
+    }
+}
+</code></pre><pre><code class="hljs language-xml"><span class="hljs-comment">&lt;!-- AndroidManifest.xml --&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">application</span>
+    <span class="hljs-attr">android:name</span>=<span class="hljs-string">&quot;.MoviesApplication&quot;</span>
+    <span class="hljs-attr">...</span> &gt;</span>
+</code></pre><h3>4. Ο ViewModel</h3>
+<p>Ο <strong>ViewModel</strong> κρατάει την κατάσταση της οθόνης και <strong>επιβιώνει</strong> την περιστροφή της συσκευής (που στο Android ξαναφτιάχνει την Activity). Πρόσθεσε τη βιβλιοθήκη <code>androidx.lifecycle:lifecycle-viewmodel-compose</code> στο <code>app/build.gradle.kts</code> (το Android Studio προτείνει την τρέχουσα έκδοση με Alt+Enter, ή βάλ&#39; την στο <code>libs.versions.toml</code>).</p>
+<pre><code class="hljs language-kotlin"><span class="hljs-keyword">data</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">SearchUiState</span>(
+    <span class="hljs-keyword">val</span> query: String = <span class="hljs-string">&quot;&quot;</span>,
+    <span class="hljs-keyword">val</span> results: List&lt;FfiMovie&gt; = emptyList(),
+    <span class="hljs-keyword">val</span> loading: <span class="hljs-built_in">Boolean</span> = <span class="hljs-literal">false</span>,
+    <span class="hljs-keyword">val</span> error: String? = <span class="hljs-literal">null</span>,
+)
+
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">SearchViewModel</span>(application: Application) : AndroidViewModel(application) {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">val</span> core = (application <span class="hljs-keyword">as</span> MoviesApplication).core
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">val</span> _state = MutableStateFlow(SearchUiState())
+    <span class="hljs-keyword">val</span> state: StateFlow&lt;SearchUiState&gt; = _state.asStateFlow()
+
+    <span class="hljs-function"><span class="hljs-keyword">fun</span> <span class="hljs-title">onQueryChange</span><span class="hljs-params">(q: <span class="hljs-type">String</span>)</span></span> = _state.update { it.copy(query = q) }
+
+    <span class="hljs-function"><span class="hljs-keyword">fun</span> <span class="hljs-title">search</span><span class="hljs-params">()</span></span> {
+        <span class="hljs-keyword">val</span> q = _state.value.query.trim()
+        <span class="hljs-keyword">if</span> (q.isEmpty()) <span class="hljs-keyword">return</span>
+        _state.update { it.copy(loading = <span class="hljs-literal">true</span>, error = <span class="hljs-literal">null</span>) }
+        viewModelScope.launch {
+            <span class="hljs-keyword">try</span> {
+                <span class="hljs-keyword">val</span> movies = withContext(Dispatchers.IO) { core.search(q) }   <span class="hljs-comment">// Rust, εκτός main thread</span>
+                _state.update { it.copy(results = movies, loading = <span class="hljs-literal">false</span>) }
+            } <span class="hljs-keyword">catch</span> (e: FfiException.MissingApiKey) {
+                _state.update { it.copy(loading = <span class="hljs-literal">false</span>, error = <span class="hljs-string">&quot;Βάλε TMDB API key στις Ρυθμίσεις&quot;</span>) }
+            } <span class="hljs-keyword">catch</span> (e: FfiException.Core) {
+                _state.update { it.copy(loading = <span class="hljs-literal">false</span>, error = e.reason) }
+            }
+        }
+    }
+}
+</code></pre><ul>
+<li><code>viewModelScope</code>: οι coroutines ακυρώνονται όταν φύγει η οθόνη (σαν το cleanup του <code>useEffect</code>).</li>
+<li><code>copy(...)</code>: immutable ενημέρωση, όπως το <code>{ ...state, loading: true }</code> στο React.</li>
+<li>Τα exceptions του UniFFI είναι κανονικά Kotlin exceptions: <code>try/catch</code> όπως παντού.</li>
+</ul>
+<h3>5. Η οθόνη</h3>
+<pre><code class="hljs language-kotlin"><span class="hljs-meta">@Composable</span>
+<span class="hljs-function"><span class="hljs-keyword">fun</span> <span class="hljs-title">SearchScreen</span><span class="hljs-params">(modifier: <span class="hljs-type">Modifier</span> = Modifier, vm: <span class="hljs-type">SearchViewModel</span> = viewModel()</span></span>) {
+    <span class="hljs-keyword">val</span> state <span class="hljs-keyword">by</span> vm.state.collectAsState()
+
+    Column(modifier.fillMaxSize().padding(<span class="hljs-number">16.</span>dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = vm::onQueryChange,
+                label = { Text(<span class="hljs-string">&quot;Ταινία&quot;</span>) },
+                singleLine = <span class="hljs-literal">true</span>,
+                modifier = Modifier.weight(<span class="hljs-number">1f</span>),
+            )
+            Spacer(Modifier.width(<span class="hljs-number">8.</span>dp))
+            Button(onClick = vm::search, enabled = !state.loading) { Text(<span class="hljs-string">&quot;Αναζήτηση&quot;</span>) }
+        }
+        <span class="hljs-keyword">if</span> (state.loading) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = <span class="hljs-number">8.</span>dp))
+        }
+        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(state.results, key = { it.id }) { movie -&gt; MovieRow(movie) }
+        }
+    }
+}
+
+<span class="hljs-meta">@Composable</span>
+<span class="hljs-function"><span class="hljs-keyword">fun</span> <span class="hljs-title">MovieRow</span><span class="hljs-params">(movie: <span class="hljs-type">FfiMovie</span>)</span></span> {
+    Column(Modifier.fillMaxWidth().padding(vertical = <span class="hljs-number">8.</span>dp)) {
+        Text(movie.title, style = MaterialTheme.typography.titleMedium)
+        Text(<span class="hljs-string">&quot;<span class="hljs-subst">${movie.releaseDate?.take(<span class="hljs-number">4</span>) ?: <span class="hljs-string">&quot;—&quot;</span>}</span> · ★ <span class="hljs-subst">${<span class="hljs-string">&quot;%.1f&quot;</span>.format(movie.voteAverage)}</span>&quot;</span>)
+    }
+}
+</code></pre><p>Το <code>viewModel()</code> (από το <code>androidx.lifecycle.viewmodel.compose</code>) φτιάχνει τον ViewModel την πρώτη φορά και τον ξαναδίνει μετά την περιστροφή.</p>
+<h3>6. Edge-to-edge: τα «safe areas» της Compose</h3>
+<p>Το template καλεί <code>enableEdgeToEdge()</code> και βάζει <code>Scaffold</code>. Το <code>innerPadding</code> του <code>Scaffold</code> είναι το αντίστοιχο του <code>env(safe-area-inset-*)</code> της εβδ. 9:</p>
+<pre><code class="hljs language-kotlin">Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding -&gt;
+    SearchScreen(modifier = Modifier.padding(innerPadding))
+}
+</code></pre><h2>Άσκηση (40&#39;)</h2>
+<p>Στο <code>projects/movies-android/</code>:</p>
+<ol>
+<li>Φτιάξε το <code>MoviesApplication</code> και δήλωσέ το στο manifest με <code>android:name</code>.</li>
+<li>Πρόσθεσε το <code>lifecycle-viewmodel-compose</code> και κάνε Gradle sync.</li>
+<li>Γράψε <code>SearchUiState</code> και <code>SearchViewModel</code> σε αρχείο <code>SearchViewModel.kt</code>.</li>
+<li>Γράψε <code>SearchScreen</code> και <code>MovieRow</code> στο <code>SearchScreen.kt</code> και κάλεσε το <code>SearchScreen</code> μέσα στο <code>Scaffold</code> της <code>MainActivity</code>.</li>
+<li>Προσωρινά, για δοκιμή: στο <code>MoviesApplication</code> πέρασε ένα key από <code>BuildConfig</code> (ενότητα «Bonus» παρακάτω) ή κάλεσε <code>core.setApiKey(...)</code> από ένα πεδίο. <strong>Όχι</strong> key γραμμένο μέσα σε <code>.kt</code> αρχείο που πάει στο git.</li>
+<li>Τρέξε στον emulator, ψάξε «Matrix». Γύρνα τον emulator οριζόντια: τα αποτελέσματα μένουν;</li>
+<li>Δοκίμασε επίτηδες το λάθος: βγάλε το <code>withContext(Dispatchers.IO)</code> και ψάξε. Τι βλέπεις (πάγωμα, ANR σε αργό δίκτυο); Ξαναβάλ&#39; το.</li>
+<li>Πρόσθεσε σε κάθε <code>MovieRow</code> ένα <code>IconButton</code> ☆/★ που καλεί <code>addFavorite</code>/<code>removeFavorite</code> μέσω του ViewModel (πάλι σε <code>Dispatchers.IO</code>).</li>
+<li><strong>Bonus:</strong> για δοκιμές, διάβασε το key από το <code>local.properties</code> (που <strong>δεν</strong> μπαίνει στο git) και πέρασέ το σε <code>buildConfigField</code> με <code>buildFeatures { buildConfig = true }</code>. Θυμήσου την εβδ. 9: αυτό ενσωματώνει το key στο APK, άρα μόνο για τον εαυτό σου.</li>
+</ol>
+<p>Τρέξιμο: <code>.\build-rust.ps1</code> και <em>Run</em> στο Android Studio, μέσα στο <code>projects/movies-android</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 10 – Μέρα 4&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week10/day04/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week10/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week10/day05/index.html">Επόμενη →</a></footer>
+</body>
+</html>

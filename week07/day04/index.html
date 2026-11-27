@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 7 – Μέρα 4: Plugins: fs, dialog, store, http 🧩</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week07/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week07/day05/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 7 – Μέρα 4: Plugins: <code>fs</code>, <code>dialog</code>, <code>store</code>, <code>http</code> 🧩</h1>
+<p>Στο Tauri 2 ο πυρήνας είναι μικρός. Αρχεία, διάλογοι, ρυθμίσεις, HTTP, ειδοποιήσεις, updater: όλα είναι <strong>plugins</strong>, σαν τα composer packages ενός framework. Κάθε plugin έχει <strong>δύο</strong> μέρη, ένα crate για τη Rust και ένα npm package για το JS, και φέρνει τα δικά του <strong>permissions</strong>.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. <code>npm run tauri add &lt;plugin&gt;</code>: τι αλλάζει</h3>
+<pre><code class="hljs language-powershell">npm run tauri add dialog
+</code></pre><p>Μία εντολή κάνει τέσσερα πράγματα:</p>
+<table>
+<thead>
+<tr>
+<th>Αρχείο</th>
+<th>Αλλαγή</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>src-tauri/Cargo.toml</code></td>
+<td>dependency <code>tauri-plugin-dialog</code></td>
+</tr>
+<tr>
+<td><code>package.json</code></td>
+<td>dependency <code>@tauri-apps/plugin-dialog</code></td>
+</tr>
+<tr>
+<td><code>src-tauri/src/lib.rs</code></td>
+<td><code>.plugin(tauri_plugin_dialog::init())</code> στον <code>Builder</code></td>
+</tr>
+<tr>
+<td><code>src-tauri/capabilities/default.json</code></td>
+<td>permission <code>&quot;dialog:default&quot;</code></td>
+</tr>
+</tbody></table>
+<p>✅ <strong>Καλή πρακτική:</strong> μετά από κάθε <code>tauri add</code>, κοίτα το diff (<code>git diff</code>). Θέλεις να ξέρεις ποια permissions μπήκαν.</p>
+<p>💡 Χειροκίνητα θα ήταν: <code>cargo add tauri-plugin-dialog</code> στο <code>src-tauri</code>, <code>npm install @tauri-apps/plugin-dialog</code>, το <code>.plugin(...)</code> και το permission με το χέρι. Κάποια plugins (π.χ. <code>store</code>) καταχωρίζονται με <code>Builder::new().build()</code> αντί για <code>init()</code>. Το <code>tauri add</code> το ξέρει.</p>
+<p>⚠️ Τα επίσημα plugins θέλουν πρόσφατη Rust (η σελίδα κάθε plugin γράφει την ελάχιστη έκδοση). Αν δεις error για MSRV, <code>rustup update</code>.</p>
+<h3>2. <code>dialog</code>: open / save / message</h3>
+<pre><code class="hljs language-ts"><span class="hljs-keyword">import</span> { open, save, message, ask } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-dialog&quot;</span>;
+
+<span class="hljs-keyword">const</span> file = <span class="hljs-keyword">await</span> <span class="hljs-title function_">open</span>({ <span class="hljs-attr">multiple</span>: <span class="hljs-literal">false</span>, <span class="hljs-attr">filters</span>: [{ <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;Κείμενο&quot;</span>, <span class="hljs-attr">extensions</span>: [<span class="hljs-string">&quot;txt&quot;</span>, <span class="hljs-string">&quot;md&quot;</span>] }] });
+<span class="hljs-keyword">if</span> (file) <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">&quot;Επιλέχθηκε:&quot;</span>, file);        <span class="hljs-comment">// string με το path, ή null αν ακύρωσε</span>
+
+<span class="hljs-keyword">const</span> target = <span class="hljs-keyword">await</span> <span class="hljs-title function_">save</span>({ <span class="hljs-attr">filters</span>: [{ <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;JSON&quot;</span>, <span class="hljs-attr">extensions</span>: [<span class="hljs-string">&quot;json&quot;</span>] }] });
+<span class="hljs-keyword">const</span> ok = <span class="hljs-keyword">await</span> <span class="hljs-title function_">ask</span>(<span class="hljs-string">&quot;Να διαγραφεί;&quot;</span>, { <span class="hljs-attr">title</span>: <span class="hljs-string">&quot;Επιβεβαίωση&quot;</span>, <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;warning&quot;</span> });
+<span class="hljs-keyword">await</span> <span class="hljs-title function_">message</span>(<span class="hljs-string">&quot;Αποθηκεύτηκε!&quot;</span>, { <span class="hljs-attr">title</span>: <span class="hljs-string">&quot;OK&quot;</span> });
+</code></pre><p>Και από τη Rust, με το extension trait:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> tauri_plugin_dialog::DialogExt;
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">picked</span> = app.<span class="hljs-title function_ invoke__">dialog</span>().<span class="hljs-title function_ invoke__">file</span>().<span class="hljs-title function_ invoke__">blocking_pick_file</span>(); <span class="hljs-comment">// Option&lt;FilePath&gt;, μην το καλείς στο main thread</span>
+</code></pre><h3>3. <code>fs</code>: αρχεία με <strong>scope</strong></h3>
+<pre><code class="hljs language-ts"><span class="hljs-keyword">import</span> { readTextFile, writeTextFile, <span class="hljs-title class_">BaseDirectory</span> } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-fs&quot;</span>;
+
+<span class="hljs-keyword">await</span> <span class="hljs-title function_">writeTextFile</span>(<span class="hljs-string">&quot;notes.md&quot;</span>, <span class="hljs-string">&quot;# Σημειώσεις&quot;</span>, { <span class="hljs-attr">baseDir</span>: <span class="hljs-title class_">BaseDirectory</span>.<span class="hljs-property">AppData</span> });
+<span class="hljs-keyword">const</span> text = <span class="hljs-keyword">await</span> <span class="hljs-title function_">readTextFile</span>(<span class="hljs-string">&quot;notes.md&quot;</span>, { <span class="hljs-attr">baseDir</span>: <span class="hljs-title class_">BaseDirectory</span>.<span class="hljs-property">AppData</span> });
+</code></pre><p>Το <code>fs:default</code> δίνει <strong>μόνο ανάγνωση</strong> στους φακέλους του ίδιου του app (<code>$APPDATA</code>, <code>$APPCONFIG</code>, ...). Για εγγραφή ή για άλλους φακέλους, πρόσθεσε permissions με <strong>scope</strong>:</p>
+<pre><code class="hljs language-json"><span class="hljs-attr">&quot;permissions&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+  <span class="hljs-string">&quot;core:default&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-string">&quot;fs:default&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-string">&quot;fs:allow-write-text-file&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;identifier&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;fs:scope&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;allow&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;path&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;$APPDATA&quot;</span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;path&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;$APPDATA/**/*&quot;</span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span> <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">]</span>
+</code></pre><p>Αν λείπει το scope, το JS παίρνει <code>forbidden path</code>. Οι κανόνες <code>deny</code> νικούν πάντα τους <code>allow</code>.</p>
+<p>💡 Τα paths που διαλέγει ο χρήστης σε <code>open()</code> / <code>save()</code> του <code>dialog</code> προστίθενται <strong>αυτόματα</strong> στο scope του <code>fs</code>, αλλά μόνο μέχρι να κλείσει το app. Χρειάζεσαι όμως και το permission της εντολής (π.χ. <code>fs:allow-read-text-file</code>).</p>
+<p>💡 Στη Rust <strong>δεν</strong> χρειάζεσαι το <code>fs</code> plugin: έχεις <code>std::fs</code>, χωρίς permissions. Το plugin υπάρχει για να μπορεί το <strong>JS</strong> να αγγίξει αρχεία, ελεγχόμενα.</p>
+<h3>4. <code>store</code>: ρυθμίσεις key-value</h3>
+<p>Σαν <code>localStorage</code>, αλλά σε αρχείο JSON στον φάκελο του app, και κοινό για JS και Rust.</p>
+<pre><code class="hljs language-ts"><span class="hljs-keyword">import</span> { load } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-store&quot;</span>;
+
+<span class="hljs-keyword">const</span> store = <span class="hljs-keyword">await</span> <span class="hljs-title function_">load</span>(<span class="hljs-string">&quot;settings.json&quot;</span>, { <span class="hljs-attr">autoSave</span>: <span class="hljs-literal">true</span> });
+<span class="hljs-keyword">await</span> store.<span class="hljs-title function_">set</span>(<span class="hljs-string">&quot;theme&quot;</span>, <span class="hljs-string">&quot;dark&quot;</span>);
+<span class="hljs-keyword">const</span> theme = <span class="hljs-keyword">await</span> store.<span class="hljs-property">get</span>&lt;<span class="hljs-built_in">string</span>&gt;(<span class="hljs-string">&quot;theme&quot;</span>);      <span class="hljs-comment">// &quot;dark&quot; ή undefined</span>
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> serde_json::json;
+<span class="hljs-keyword">use</span> tauri_plugin_store::StoreExt;
+
+<span class="hljs-comment">// μέσα στο .setup(|app| { ... })</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">store</span> = app.<span class="hljs-title function_ invoke__">store</span>(<span class="hljs-string">&quot;settings.json&quot;</span>)?;
+store.<span class="hljs-title function_ invoke__">set</span>(<span class="hljs-string">&quot;theme&quot;</span>, json!(<span class="hljs-string">&quot;dark&quot;</span>));
+<span class="hljs-keyword">let</span> <span class="hljs-variable">theme</span> = store.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-string">&quot;theme&quot;</span>);                      <span class="hljs-comment">// Option&lt;serde_json::Value&gt;</span>
+</code></pre><p>Οι τιμές στη Rust είναι <code>serde_json::Value</code>, ώστε να τις διαβάζει και το JS.</p>
+<h3>5. <code>http</code>: fetch χωρίς CORS, με λίστα επιτρεπτών URLs</h3>
+<pre><code class="hljs language-ts"><span class="hljs-keyword">import</span> { fetch } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-http&quot;</span>;
+
+<span class="hljs-keyword">const</span> res = <span class="hljs-keyword">await</span> <span class="hljs-title function_">fetch</span>(<span class="hljs-string">&quot;https://api.github.com/repos/tauri-apps/tauri&quot;</span>);
+<span class="hljs-keyword">const</span> repo = <span class="hljs-keyword">await</span> res.<span class="hljs-title function_">json</span>();
+</code></pre><p>Το request το κάνει η <strong>Rust</strong>, άρα δεν υπάρχει CORS. Το <code>http:default</code> όμως <strong>δεν</strong> επιτρέπει κανένα URL μέχρι να το δηλώσεις:</p>
+<pre><code class="hljs language-json"><span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;identifier&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http:default&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;allow&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;url&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;https://api.github.com/*&quot;</span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span> <span class="hljs-punctuation">}</span>
+</code></pre><p>💡 Στα «Ταινίες» δεν θα χρησιμοποιήσουμε το <code>http</code> plugin: τα requests στο TMDB τα κάνει το <code>movies-core</code> με <code>reqwest</code>, μέσα σε command. Έτσι το API key <strong>δεν φτάνει ποτέ</strong> στο JS.</p>
+<h3>6. Ποιο plugin για ποια δουλειά</h3>
+<table>
+<thead>
+<tr>
+<th>Θέλω</th>
+<th>Plugin</th>
+<th>Default permission</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>επιλογή αρχείου / μηνύματα</td>
+<td><code>dialog</code></td>
+<td><code>dialog:default</code></td>
+</tr>
+<tr>
+<td>αρχεία από το JS</td>
+<td><code>fs</code></td>
+<td><code>fs:default</code> (+ scopes)</td>
+</tr>
+<tr>
+<td>ρυθμίσεις χρήστη</td>
+<td><code>store</code></td>
+<td><code>store:default</code></td>
+</tr>
+<tr>
+<td>HTTP από το JS</td>
+<td><code>http</code></td>
+<td><code>http:default</code> (+ allow URLs)</td>
+</tr>
+<tr>
+<td>ειδοποιήσεις (εβδ. 8)</td>
+<td><code>notification</code></td>
+<td><code>notification:default</code></td>
+</tr>
+<tr>
+<td>ενημερώσεις (εβδ. 8)</td>
+<td><code>updater</code></td>
+<td><code>updater:default</code></td>
+</tr>
+</tbody></table>
+<h2>Άσκηση (40&#39;)</h2>
+<p>Στο <code>week07/tauri-lab</code> φτιάξε έναν μικρό <strong>επεξεργαστή σημειώσεων</strong>:</p>
+<ol>
+<li><code>npm run tauri add dialog</code>, <code>npm run tauri add fs</code>, <code>npm run tauri add store</code>. Μετά από κάθε μία, δες τι άλλαξε στα <code>Cargo.toml</code>, <code>package.json</code>, <code>lib.rs</code> και <code>capabilities/default.json</code>.</li>
+<li>React: ένα <code>&lt;textarea&gt;</code> και κουμπιά <strong>Άνοιγμα</strong>, <strong>Αποθήκευση ως…</strong>.</li>
+<li><strong>Άνοιγμα:</strong> <code>open()</code> με filter <code>.txt</code>/<code>.md</code>, και <code>readTextFile(path)</code>. Αν πάρεις error, διάβασέ το: λείπει permission εντολής ή scope; Πρόσθεσε στο <code>default.json</code> μόνο ό,τι χρειάζεται (π.χ. <code>fs:allow-read-text-file</code>).</li>
+<li><strong>Αποθήκευση ως…:</strong> <code>save()</code> και <code>writeTextFile(path, text)</code> (θέλει <code>fs:allow-write-text-file</code>). Πριν από την αντικατάσταση, <code>ask(&quot;Να αντικατασταθεί;&quot;)</code>.</li>
+<li>Κράτα στο <code>store</code> τα 5 τελευταία αρχεία που άνοιξες (<code>recentFiles</code>) και δείξ&#39; τα ως λίστα που ανοίγει με ένα κλικ.</li>
+<li>Κλείσε το app, ξανάνοιξέ το και άνοιξε ένα αρχείο από τη λίστα <strong>χωρίς</strong> διάλογο. Γιατί πήρες <code>forbidden path</code>; Λύσε το με <code>fs:scope</code> για <code>$DOCUMENT/**</code> (όχι όλο τον δίσκο!).</li>
+<li>Γράψε ένα Rust command <code>word_count_file(path: String) -&gt; Result&lt;usize, String&gt;</code> που διαβάζει με <code>std::fs</code>. Παρατήρησε ότι <strong>δεν</strong> χρειάστηκε κανένα permission. Γιατί είναι αυτό λόγος να ελέγχεις τα ορίσματα των commands σου;</li>
+<li><strong>Bonus:</strong> <code>npm run tauri add http</code>, επέτρεψε μόνο το <code>https://api.github.com/*</code> και δείξε τα αστέρια του repo <code>tauri-apps/tauri</code>. Δοκίμασε ένα άλλο URL και δες το error.</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri dev</code> μέσα στο <code>week07/tauri-lab</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 7 – Μέρα 4&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week07/day04/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week07/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week07/day05/index.html">Επόμενη →</a></footer>
+</body>
+</html>

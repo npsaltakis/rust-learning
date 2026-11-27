@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 8 – Μέρα 1: Menus, system tray, πολλά παράθυρα, ειδοποιήσεις 🔔</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week07/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week08/day02/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 8 – Μέρα 1: Menus, system tray, πολλά παράθυρα, ειδοποιήσεις 🔔</h1>
+<p>Ένα desktop app δεν είναι απλώς μια web σελίδα σε παράθυρο. Οι χρήστες περιμένουν menu «Αρχείο / Βοήθεια», εικονίδιο δίπλα στο ρολόι, δεύτερο παράθυρο για ρυθμίσεις και ειδοποιήσεις του λειτουργικού. Σήμερα τα προσθέτουμε όλα από τη Rust.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Menu του παραθύρου</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> tauri::menu::{MenuBuilder, SubmenuBuilder};
+
+tauri::Builder::<span class="hljs-title function_ invoke__">default</span>()
+    .<span class="hljs-title function_ invoke__">setup</span>(|app| {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">file</span> = SubmenuBuilder::<span class="hljs-title function_ invoke__">new</span>(app, <span class="hljs-string">&quot;Αρχείο&quot;</span>)
+            .<span class="hljs-title function_ invoke__">text</span>(<span class="hljs-string">&quot;new&quot;</span>, <span class="hljs-string">&quot;Νέο&quot;</span>)
+            .<span class="hljs-title function_ invoke__">separator</span>()
+            .<span class="hljs-title function_ invoke__">quit_with_text</span>(<span class="hljs-string">&quot;Έξοδος&quot;</span>)                <span class="hljs-comment">// έτοιμο (predefined) item, με δικό μας κείμενο</span>
+            .<span class="hljs-title function_ invoke__">build</span>()?;
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">help</span> = SubmenuBuilder::<span class="hljs-title function_ invoke__">new</span>(app, <span class="hljs-string">&quot;Βοήθεια&quot;</span>)
+            .<span class="hljs-title function_ invoke__">text</span>(<span class="hljs-string">&quot;about&quot;</span>, <span class="hljs-string">&quot;Σχετικά&quot;</span>)
+            .<span class="hljs-title function_ invoke__">build</span>()?;
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">menu</span> = MenuBuilder::<span class="hljs-title function_ invoke__">new</span>(app).<span class="hljs-title function_ invoke__">items</span>(&amp;[&amp;file, &amp;help]).<span class="hljs-title function_ invoke__">build</span>()?;
+        app.<span class="hljs-title function_ invoke__">set_menu</span>(menu)?;
+
+        app.<span class="hljs-title function_ invoke__">on_menu_event</span>(|app, event| <span class="hljs-keyword">match</span> event.<span class="hljs-title function_ invoke__">id</span>().<span class="hljs-number">0</span>.<span class="hljs-title function_ invoke__">as_str</span>() {
+            <span class="hljs-string">&quot;new&quot;</span> =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Νέο!&quot;</span>),
+            <span class="hljs-string">&quot;about&quot;</span> =&gt; { <span class="hljs-comment">/* άνοιξε το παράθυρο «Σχετικά», βλ. §4 */</span> }
+            _ =&gt; {}
+        });
+        <span class="hljs-title function_ invoke__">Ok</span>(())
+    })
+</code></pre><ul>
+<li>Κάθε item έχει <strong>id</strong> (<code>&quot;new&quot;</code>) και κείμενο (<code>&quot;Νέο&quot;</code>). Στα events ταιριάζεις με το id.</li>
+<li>Τα predefined items (<code>quit</code>, <code>copy</code>, <code>paste</code>, <code>select_all</code>...) έχουν σωστή συμπεριφορά και συντομεύσεις ανά OS.</li>
+</ul>
+<p>💡 Στο macOS το menu είναι στην κορυφή της οθόνης και το πρώτο submenu γίνεται το menu της εφαρμογής. Στα Windows/Linux είναι μέσα στο παράθυρο.</p>
+<h3>2. System tray: χρειάζεται το feature <code>tray-icon</code></h3>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> src<span class="hljs-literal">-tauri</span>
+cargo add tauri <span class="hljs-literal">--features</span> tray<span class="hljs-literal">-icon</span>
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    Manager,
+};
+
+<span class="hljs-comment">// μέσα στο .setup(|app| { ... })</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">show</span> = MenuItem::<span class="hljs-title function_ invoke__">with_id</span>(app, <span class="hljs-string">&quot;show&quot;</span>, <span class="hljs-string">&quot;Εμφάνιση&quot;</span>, <span class="hljs-literal">true</span>, None::&lt;&amp;<span class="hljs-type">str</span>&gt;)?;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">quit</span> = MenuItem::<span class="hljs-title function_ invoke__">with_id</span>(app, <span class="hljs-string">&quot;quit&quot;</span>, <span class="hljs-string">&quot;Έξοδος&quot;</span>, <span class="hljs-literal">true</span>, None::&lt;&amp;<span class="hljs-type">str</span>&gt;)?;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">tray_menu</span> = Menu::<span class="hljs-title function_ invoke__">with_items</span>(app, &amp;[&amp;show, &amp;quit])?;
+
+TrayIconBuilder::<span class="hljs-title function_ invoke__">new</span>()
+    .<span class="hljs-title function_ invoke__">icon</span>(app.<span class="hljs-title function_ invoke__">default_window_icon</span>().<span class="hljs-title function_ invoke__">unwrap</span>().<span class="hljs-title function_ invoke__">clone</span>())
+    .<span class="hljs-title function_ invoke__">tooltip</span>(<span class="hljs-string">&quot;Ταινίες&quot;</span>)
+    .<span class="hljs-title function_ invoke__">menu</span>(&amp;tray_menu)
+    .<span class="hljs-title function_ invoke__">show_menu_on_left_click</span>(<span class="hljs-literal">false</span>)                   <span class="hljs-comment">// αριστερό κλικ: δικός μας χειρισμός</span>
+    .<span class="hljs-title function_ invoke__">on_menu_event</span>(|app, event| <span class="hljs-keyword">match</span> event.id.<span class="hljs-title function_ invoke__">as_ref</span>() {
+        <span class="hljs-string">&quot;show&quot;</span> =&gt; <span class="hljs-title function_ invoke__">show_main</span>(app),
+        <span class="hljs-string">&quot;quit&quot;</span> =&gt; app.<span class="hljs-title function_ invoke__">exit</span>(<span class="hljs-number">0</span>),
+        _ =&gt; {}
+    })
+    .<span class="hljs-title function_ invoke__">on_tray_icon_event</span>(|tray, event| {
+        <span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">TrayIconEvent</span>::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+            <span class="hljs-title function_ invoke__">show_main</span>(tray.<span class="hljs-title function_ invoke__">app_handle</span>());
+        }
+    })
+    .<span class="hljs-title function_ invoke__">build</span>(app)?;
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">show_main</span>(app: &amp;tauri::AppHandle) {
+    <span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(w) = app.<span class="hljs-title function_ invoke__">get_webview_window</span>(<span class="hljs-string">&quot;main&quot;</span>) {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">_</span> = w.<span class="hljs-title function_ invoke__">unminimize</span>();
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">_</span> = w.<span class="hljs-title function_ invoke__">show</span>();
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">_</span> = w.<span class="hljs-title function_ invoke__">set_focus</span>();
+    }
+}
+</code></pre><p>⚠️ Στο Linux τα κλικ στο tray icon <strong>δεν</strong> στέλνουν events. Το icon φαίνεται και το menu ανοίγει με δεξί κλικ, άρα βάλε πάντα τις βασικές ενέργειες και στο menu.</p>
+<h3>3. «Κλείσιμο στο tray» αντί για έξοδο</h3>
+<pre><code class="hljs language-rust">tauri::Builder::<span class="hljs-title function_ invoke__">default</span>()
+    .<span class="hljs-title function_ invoke__">on_window_event</span>(|window, event| {
+        <span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">tauri</span>::WindowEvent::CloseRequested { api, .. } = event {
+            <span class="hljs-keyword">if</span> window.<span class="hljs-title function_ invoke__">label</span>() == <span class="hljs-string">&quot;main&quot;</span> {
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">_</span> = window.<span class="hljs-title function_ invoke__">hide</span>();
+                api.<span class="hljs-title function_ invoke__">prevent_close</span>();          <span class="hljs-comment">// το app συνεχίζει να τρέχει στο tray</span>
+            }
+        }
+    })
+</code></pre><p>✅ <strong>Καλή πρακτική:</strong> αν κρύβεις στο tray, βάλε <strong>οπωσδήποτε</strong> «Έξοδος» στο menu του tray. Αλλιώς ο χρήστης θα πρέπει να ανοίξει το Task Manager.</p>
+<h3>4. Πολλά παράθυρα</h3>
+<p>Στατικά, στο <code>tauri.conf.json</code> (κάθε παράθυρο με δικό του <code>label</code>):</p>
+<pre><code class="hljs language-json"><span class="hljs-attr">&quot;windows&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+  <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;label&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;main&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Ταινίες&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;width&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1000</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;height&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">700</span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;label&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;about&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Σχετικά&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;url&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;about.html&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;width&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">360</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;height&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">240</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;visible&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span> <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">]</span>
+</code></pre><p>Ή δυναμικά, από τη Rust:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> tauri::{WebviewUrl, WebviewWindowBuilder};
+
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">open_about</span>(app: tauri::AppHandle) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), <span class="hljs-type">String</span>&gt; {
+    <span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(w) = app.<span class="hljs-title function_ invoke__">get_webview_window</span>(<span class="hljs-string">&quot;about&quot;</span>) {
+        <span class="hljs-keyword">return</span> w.<span class="hljs-title function_ invoke__">set_focus</span>().<span class="hljs-title function_ invoke__">map_err</span>(|e| e.<span class="hljs-title function_ invoke__">to_string</span>());   <span class="hljs-comment">// υπάρχει ήδη: απλώς focus</span>
+    }
+    WebviewWindowBuilder::<span class="hljs-title function_ invoke__">new</span>(&amp;app, <span class="hljs-string">&quot;about&quot;</span>, WebviewUrl::<span class="hljs-title function_ invoke__">App</span>(<span class="hljs-string">&quot;about.html&quot;</span>.<span class="hljs-title function_ invoke__">into</span>()))
+        .<span class="hljs-title function_ invoke__">title</span>(<span class="hljs-string">&quot;Σχετικά&quot;</span>)
+        .<span class="hljs-title function_ invoke__">inner_size</span>(<span class="hljs-number">360.0</span>, <span class="hljs-number">240.0</span>)
+        .<span class="hljs-title function_ invoke__">resizable</span>(<span class="hljs-literal">false</span>)
+        .<span class="hljs-title function_ invoke__">build</span>()
+        .<span class="hljs-title function_ invoke__">map_err</span>(|e| e.<span class="hljs-title function_ invoke__">to_string</span>())?;
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+</code></pre><p>⚠️ Στα Windows, η δημιουργία παραθύρου μέσα σε <strong>sync</strong> command ή event handler μπορεί να κάνει <strong>deadlock</strong> (γνωστό θέμα του WebView2). Χρησιμοποίησε <code>async</code> command, όπως παραπάνω.</p>
+<p>💡 Το <code>about.html</code> είναι δεύτερο HTML entry του Vite (ή χρησιμοποίησε <code>index.html#/about</code> με router). Κάθε παράθυρο είναι ξεχωριστό JS context: δεν μοιράζονται React state. Μοιράζονται μέσω Rust state και events (<code>emit_to(&quot;about&quot;, ...)</code>). Και μην ξεχάσεις: η <strong>capability</strong> πρέπει να αναφέρει και το label <code>about</code>.</p>
+<h3>5. Ειδοποιήσεις: plugin <code>notification</code></h3>
+<pre><code class="hljs language-powershell">npm run tauri add notification
+</code></pre><pre><code class="hljs language-ts"><span class="hljs-keyword">import</span> { isPermissionGranted, requestPermission, sendNotification } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-notification&quot;</span>;
+
+<span class="hljs-keyword">let</span> granted = <span class="hljs-keyword">await</span> <span class="hljs-title function_">isPermissionGranted</span>();
+<span class="hljs-keyword">if</span> (!granted) granted = (<span class="hljs-keyword">await</span> <span class="hljs-title function_">requestPermission</span>()) === <span class="hljs-string">&quot;granted&quot;</span>;
+<span class="hljs-keyword">if</span> (granted) <span class="hljs-title function_">sendNotification</span>({ <span class="hljs-attr">title</span>: <span class="hljs-string">&quot;Ταινίες&quot;</span>, <span class="hljs-attr">body</span>: <span class="hljs-string">&quot;Προστέθηκε στα αγαπημένα ⭐&quot;</span> });
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> tauri_plugin_notification::NotificationExt;
+
+app.<span class="hljs-title function_ invoke__">notification</span>().<span class="hljs-title function_ invoke__">builder</span>().<span class="hljs-title function_ invoke__">title</span>(<span class="hljs-string">&quot;Ταινίες&quot;</span>).<span class="hljs-title function_ invoke__">body</span>(<span class="hljs-string">&quot;Καλώς ήρθες!&quot;</span>).<span class="hljs-title function_ invoke__">show</span>()?;
+</code></pre><p>⚠️ Στα Windows οι ειδοποιήσεις δουλεύουν σωστά μόνο σε <strong>εγκατεστημένο</strong> app. Στο <code>tauri dev</code> εμφανίζονται με όνομα και εικονίδιο του PowerShell. Θα το δεις σωστά αύριο, μετά το installer.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p>Στο <code>projects/movies/movies-desktop</code>:</p>
+<ol>
+<li>Φτιάξε <code>src-tauri/src/desktop.rs</code> με <code>pub fn setup_menu(app: &amp;tauri::App) -&gt; tauri::Result&lt;()&gt;</code> και <code>pub fn setup_tray(app: &amp;tauri::App) -&gt; tauri::Result&lt;()&gt;</code>. Κάλεσέ τα από το <code>setup</code>, με <code>#[cfg(desktop)]</code> (στο mobile δεν υπάρχουν menu και tray).</li>
+<li>Menu: <strong>Αρχείο</strong> (Αναζήτηση, Έξοδος), <strong>Προβολή</strong> (Αγαπημένα), <strong>Βοήθεια</strong> (Σχετικά).</li>
+<li>Τα «Αναζήτηση» και «Αγαπημένα» στέλνουν <code>app.emit(&quot;navigate&quot;, &quot;search&quot;)</code> / <code>&quot;favorites&quot;</code>. Στο React, <code>listen&lt;string&gt;(&quot;navigate&quot;, ...)</code> αλλάζει tab.</li>
+<li><code>cargo add tauri --features tray-icon</code> και tray με «Εμφάνιση» και «Έξοδος». Αριστερό κλικ εμφανίζει το κύριο παράθυρο.</li>
+<li>Το «✕» του κύριου παραθύρου το <strong>κρύβει</strong> στο tray. Η «Έξοδος» (menu ή tray) κλείνει το app.</li>
+<li>Φτιάξε <code>about.html</code> (δεύτερο entry στο <code>vite.config.ts</code>, <code>build.rollupOptions.input</code>) και το command <code>open_about</code>. Πρόσθεσε το <code>&quot;about&quot;</code> στα <code>windows</code> της capability.</li>
+<li><code>npm run tauri add notification</code> και ειδοποίηση «Προστέθηκε στα αγαπημένα ⭐ &lt;τίτλος&gt;» σε κάθε <code>add_favorite</code> (από το JS ή από τη Rust, διάλεξε ένα).</li>
+<li><strong>Bonus:</strong> άλλαξε το tooltip του tray ώστε να δείχνει πόσα αγαπημένα έχεις (<code>tray.set_tooltip(...)</code> μετά από κάθε αλλαγή, με <code>app.tray_by_id(...)</code> ή κρατώντας το <code>TrayIcon</code> στο state).</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri dev</code> μέσα στο <code>projects/movies/movies-desktop</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 8 – Μέρα 1&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week08/day01/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week07/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week08/day02/index.html">Επόμενη →</a></footer>
+</body>
+</html>

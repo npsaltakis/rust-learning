@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 4 – Μέρα 3: Smart pointers: Box, Rc, RefCell, Arc 📦</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week04/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/day04/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 4 – Μέρα 3: Smart pointers: <code>Box</code>, <code>Rc</code>, <code>RefCell</code>, <code>Arc</code> 📦</h1>
+<p>Ο κανόνας «ένας owner, και είτε πολλοί αναγνώστες είτε ένας που γράφει» καλύπτει το 90% του κώδικα. Για το υπόλοιπο 10% (αναδρομικές δομές, δεδομένα με πολλούς ιδιοκτήτες, κατάσταση που αλλάζει μέσα από κοινή reference) υπάρχουν οι smart pointers. Θα τους συναντήσεις σε GUI (egui, Tauri state) και στο async.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Η εικόνα με μια ματιά</h3>
+<table>
+<thead>
+<tr>
+<th>Τύπος</th>
+<th>Τι λύνει</th>
+<th>Κόστος</th>
+<th>Threads</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Box&lt;T&gt;</code></td>
+<td>τιμή στο heap, ένας owner</td>
+<td>μία δέσμευση</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>Rc&lt;T&gt;</code></td>
+<td><strong>πολλοί owners</strong> (μόνο ανάγνωση)</td>
+<td>μετρητής references</td>
+<td>❌</td>
+</tr>
+<tr>
+<td><code>RefCell&lt;T&gt;</code></td>
+<td>αλλαγή μέσα από <code>&amp;</code> (έλεγχος στο <strong>runtime</strong>)</td>
+<td>μετρητής δανεισμών</td>
+<td>❌</td>
+</tr>
+<tr>
+<td><code>Arc&lt;T&gt;</code></td>
+<td>σαν <code>Rc</code>, για πολλά threads</td>
+<td>ατομικός μετρητής</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>Mutex&lt;T&gt;</code></td>
+<td>σαν <code>RefCell</code>, για πολλά threads</td>
+<td>κλείδωμα</td>
+<td>✅ (εβδ. 5)</td>
+</tr>
+</tbody></table>
+<p>Στην PHP και τη JS <strong>κάθε</strong> object είναι ουσιαστικά <code>Rc&lt;RefCell&lt;T&gt;&gt;</code>: κοινόχρηστο και μεταβλητό από παντού. Η Rust σε βάζει να το ζητήσεις ρητά, μόνο εκεί που το χρειάζεσαι.</p>
+<h3>2. <code>Box&lt;T&gt;</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">b</span> = <span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-number">5</span>);         <span class="hljs-comment">// το 5 ζει στο heap</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, *b + <span class="hljs-number">1</span>);      <span class="hljs-comment">// 6: το Box συμπεριφέρεται σαν reference</span>
+</code></pre><p>Πότε το χρειάζεσαι:</p>
+<ul>
+<li><strong>Αναδρομικοί τύποι</strong>, που αλλιώς θα είχαν άπειρο μέγεθος:</li>
+</ul>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">enum</span> <span class="hljs-title class_">Expr</span> {
+    <span class="hljs-title function_ invoke__">Num</span>(<span class="hljs-type">f64</span>),
+    <span class="hljs-title function_ invoke__">Add</span>(<span class="hljs-type">Box</span>&lt;Expr&gt;, <span class="hljs-type">Box</span>&lt;Expr&gt;),
+    <span class="hljs-title function_ invoke__">Mul</span>(<span class="hljs-type">Box</span>&lt;Expr&gt;, <span class="hljs-type">Box</span>&lt;Expr&gt;),
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">eval</span>(e: &amp;Expr) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">f64</span> {
+    <span class="hljs-keyword">match</span> e {
+        Expr::<span class="hljs-title function_ invoke__">Num</span>(n) =&gt; *n,
+        Expr::<span class="hljs-title function_ invoke__">Add</span>(a, b) =&gt; <span class="hljs-title function_ invoke__">eval</span>(a) + <span class="hljs-title function_ invoke__">eval</span>(b),
+        Expr::<span class="hljs-title function_ invoke__">Mul</span>(a, b) =&gt; <span class="hljs-title function_ invoke__">eval</span>(a) * <span class="hljs-title function_ invoke__">eval</span>(b),
+    }
+}
+
+<span class="hljs-comment">// (2 + 3) * 4</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">e</span> = Expr::<span class="hljs-title function_ invoke__">Mul</span>(
+    <span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(Expr::<span class="hljs-title function_ invoke__">Add</span>(<span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(Expr::<span class="hljs-title function_ invoke__">Num</span>(<span class="hljs-number">2.0</span>)), <span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(Expr::<span class="hljs-title function_ invoke__">Num</span>(<span class="hljs-number">3.0</span>)))),
+    <span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(Expr::<span class="hljs-title function_ invoke__">Num</span>(<span class="hljs-number">4.0</span>)),
+);
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-title function_ invoke__">eval</span>(&amp;e));    <span class="hljs-comment">// 20</span>
+</code></pre><ul>
+<li><strong>Trait objects</strong>: <code>Box&lt;dyn Shape&gt;</code>, <code>Box&lt;dyn Error&gt;</code> (εβδ. 3).</li>
+<li>Μεγάλα δεδομένα που θες να μετακινείς φθηνά (μετακινείται μόνο ο δείκτης).</li>
+</ul>
+<h3>3. <code>Rc&lt;T&gt;</code>: πολλοί ιδιοκτήτες</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::rc::Rc;
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">config</span> = Rc::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;dark&quot;</span>));
+<span class="hljs-keyword">let</span> <span class="hljs-variable">a</span> = Rc::<span class="hljs-title function_ invoke__">clone</span>(&amp;config);      <span class="hljs-comment">// ΔΕΝ αντιγράφει το String, αυξάνει τον μετρητή</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">b</span> = Rc::<span class="hljs-title function_ invoke__">clone</span>(&amp;config);
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, Rc::<span class="hljs-title function_ invoke__">strong_count</span>(&amp;config));   <span class="hljs-comment">// 3</span>
+<span class="hljs-title function_ invoke__">drop</span>(a);
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, Rc::<span class="hljs-title function_ invoke__">strong_count</span>(&amp;config));   <span class="hljs-comment">// 2</span>
+</code></pre><p>Η τιμή καταστρέφεται όταν φύγει ο <strong>τελευταίος</strong> owner. Το <code>Rc</code> δίνει μόνο <code>&amp;T</code>: δεν μπορείς να αλλάξεις το περιεχόμενο.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> γράφε <code>Rc::clone(&amp;x)</code> αντί για <code>x.clone()</code>. Λειτουργούν ίδια, αλλά έτσι φαίνεται ότι είναι φθηνό clone δείκτη και όχι βαθιά αντιγραφή.</p>
+<h3>4. <code>RefCell&lt;T&gt;</code>: interior mutability</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::cell::RefCell;
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">log</span> = RefCell::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-type">Vec</span>::<span class="hljs-title function_ invoke__">new</span>());
+log.<span class="hljs-title function_ invoke__">borrow_mut</span>().<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-string">&quot;ξεκίνησε&quot;</span>);        <span class="hljs-comment">// &amp;mut μέσα από &amp;</span>
+log.<span class="hljs-title function_ invoke__">borrow_mut</span>().<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-string">&quot;τελείωσε&quot;</span>);
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:?}&quot;</span>, log.<span class="hljs-title function_ invoke__">borrow</span>());           <span class="hljs-comment">// [&quot;ξεκίνησε&quot;, &quot;τελείωσε&quot;]</span>
+</code></pre><p>Οι κανόνες του borrow checker ισχύουν <strong>ακόμα</strong>, αλλά ελέγχονται στο runtime. Αν τους παραβιάσεις, έχεις panic:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">cell</span> = RefCell::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-number">5</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r1</span> = cell.<span class="hljs-title function_ invoke__">borrow_mut</span>();
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r2</span> = cell.<span class="hljs-title function_ invoke__">borrow_mut</span>();   <span class="hljs-comment">// 💥 panic: already borrowed</span>
+</code></pre><p>⚠️ Κράτα τα <code>borrow()</code> / <code>borrow_mut()</code> όσο πιο σύντομα γίνεται, ιδανικά μέσα σε μία έκφραση.</p>
+<h3>5. <code>Rc&lt;RefCell&lt;T&gt;&gt;</code>: κοινή, μεταβλητή κατάσταση</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::cell::RefCell;
+<span class="hljs-keyword">use</span> std::rc::Rc;
+
+<span class="hljs-meta">#[derive(Debug)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Account</span> { balance: <span class="hljs-type">i64</span> }
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">shared</span> = Rc::<span class="hljs-title function_ invoke__">new</span>(RefCell::<span class="hljs-title function_ invoke__">new</span>(Account { balance: <span class="hljs-number">100</span> }));
+<span class="hljs-keyword">let</span> <span class="hljs-variable">wallet</span> = Rc::<span class="hljs-title function_ invoke__">clone</span>(&amp;shared);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">bank</span> = Rc::<span class="hljs-title function_ invoke__">clone</span>(&amp;shared);
+
+wallet.<span class="hljs-title function_ invoke__">borrow_mut</span>().balance -= <span class="hljs-number">30</span>;
+bank.<span class="hljs-title function_ invoke__">borrow_mut</span>().balance += <span class="hljs-number">5</span>;
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, shared.<span class="hljs-title function_ invoke__">borrow</span>().balance);    <span class="hljs-comment">// 75</span>
+</code></pre><p>Το κλασικό μοτίβο για γράφους, UI δέντρα και callbacks σε single-thread κώδικα.</p>
+<p>💡 Δύο <code>Rc</code> που δείχνουν το ένα το άλλο δεν φτάνουν ποτέ μετρητή 0, άρα έχεις διαρροή μνήμης. Για «πίσω» συνδέσεις (παιδί → γονιός) χρησιμοποιείς <code>std::rc::Weak</code> (<code>Rc::downgrade</code>), που δεν μετράει ως owner.</p>
+<h3>6. <code>Arc&lt;T&gt;</code>: το ίδιο, για threads</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::sync::Arc;
+<span class="hljs-keyword">use</span> std::thread;
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">data</span> = Arc::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-built_in">vec!</span>[<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>]);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">d</span> = Arc::<span class="hljs-title function_ invoke__">clone</span>(&amp;data);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">handle</span> = thread::<span class="hljs-title function_ invoke__">spawn</span>(<span class="hljs-keyword">move</span> || d.<span class="hljs-title function_ invoke__">iter</span>().sum::&lt;<span class="hljs-type">i32</span>&gt;());
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, handle.<span class="hljs-title function_ invoke__">join</span>().<span class="hljs-title function_ invoke__">unwrap</span>());     <span class="hljs-comment">// 6</span>
+</code></pre><p>Το <code>Rc</code> δεν κάνει compile με <code>thread::spawn</code>: ο compiler το απορρίπτει γιατί ο μετρητής του δεν είναι ασφαλής για threads (δεν είναι <code>Send</code>). Για αλλαγές από πολλά threads: <code>Arc&lt;Mutex&lt;T&gt;&gt;</code>. Αυτά αναλυτικά στην εβδ. 5.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> ξεκίνα πάντα <strong>χωρίς</strong> smart pointers. Αν ο borrow checker σε στριμώχνει, δοκίμασε πρώτα αλλαγή δομής (π.χ. αποθήκευση ids σε <code>Vec</code> αντί για references). Το <code>Rc&lt;RefCell&lt;T&gt;&gt;</code> είναι εργαλείο, όχι default.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week04/day03/exercise --name w04d03</code>.</li>
+<li>Γράψε το <code>enum Expr</code> με <code>Num</code>, <code>Add</code>, <code>Sub</code>, <code>Mul</code>, <code>Div</code> και τη <code>fn eval(e: &amp;Expr) -&gt; Result&lt;f64, String&gt;</code> (λάθος για διαίρεση με 0). Υπολόγισε το <code>(10 - 4) / (1 + 2)</code>.</li>
+<li>Υλοποίησε <code>Display</code> για το <code>Expr</code> ώστε να τυπώνει <code>((10 - 4) / (1 + 2))</code>.</li>
+<li>Φτιάξε <code>Rc&lt;String&gt;</code> και τρία clones. Τύπωσε το <code>strong_count</code> μετά από κάθε <code>drop</code> (και μετά από ένα inner block <code>{ }</code>).</li>
+<li>Γράψε <code>struct Logger { lines: RefCell&lt;Vec&lt;String&gt;&gt; }</code> με <code>fn log(&amp;self, msg: &amp;str)</code>: πρόσεξε ότι παίρνει <code>&amp;self</code> και όχι <code>&amp;mut self</code>.</li>
+<li>Μοιράσου ένα <code>Rc&lt;Logger&gt;</code> ανάμεσα σε δύο structs <code>Service { logger: Rc&lt;Logger&gt; }</code>. Γράψε από τα δύο και τύπωσε όλες τις γραμμές στο τέλος.</li>
+<li>Προκάλεσε επίτηδες το panic «already borrowed» με δύο <code>borrow_mut()</code>. Διόρθωσέ το περιορίζοντας το πρώτο σε ένα block.</li>
+<li>Δοκίμασε να στείλεις ένα <code>Rc</code> σε <code>thread::spawn(move || ...)</code>. Διάβασε το λάθος (<code>cannot be sent between threads safely</code>) και άλλαξέ το σε <code>Arc</code>.</li>
+<li><strong>Bonus:</strong> μια λίστα <code>Rc&lt;RefCell&lt;Account&gt;&gt;</code> και μια function <code>transfer(from, to, amount)</code> που αρνείται αν δεν φτάνει το υπόλοιπο. Τι γίνεται αν καλέσεις <code>transfer(&amp;a, &amp;a, 10)</code>; (Υπόδειξη: δύο <code>borrow_mut()</code> στο ίδιο <code>RefCell</code>.)</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week04/day03/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 4 – Μέρα 3&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week04/day03/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week04/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/day04/index.html">Επόμενη →</a></footer>
+</body>
+</html>

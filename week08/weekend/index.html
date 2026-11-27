@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 8 – Σαββατοκύριακο: Release v1.0 των «Ταινιών» με installers 🚀</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week08/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week08/quiz/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 8 – Σαββατοκύριακο: Release v1.0 των «Ταινιών» με installers 🚀</h1>
+<p>Όλη η εβδομάδα σε ένα κουμπί: σπρώχνεις το tag <code>v1.0.0</code>, το GitHub Actions χτίζει installers για <strong>Windows, macOS και Linux</strong>, τα ανεβάζει σε draft release, και μετά το δημοσιεύεις. Και επειδή ένα release χωρίς δεύτερο release δεν αποδεικνύει τίποτα, βγάζεις και τη <code>v1.0.1</code> για να δεις τον updater να δουλεύει.</p>
+<p><strong>Χρόνος:</strong> 1 ώρα.</p>
+<h2>Τι φτιάχνεις</h2>
+<ul>
+<li>Ένα app που δουλεύει <strong>εγκατεστημένο</strong>, όχι μόνο στο <code>tauri dev</code> (το TMDB key χωρίς <code>.env</code>).</li>
+<li>Το πρώτο δημόσιο release <code>v1.0.0</code> με installers για 3 λειτουργικά.</li>
+<li>Ένα δεύτερο release <code>v1.0.1</code> που οι χρήστες της <code>v1.0.0</code> παίρνουν αυτόματα.</li>
+</ul>
+<h2>Βήματα</h2>
+<h3>1. Το TMDB key σε εγκατεστημένο app</h3>
+<p>Στη Μέρα 2 είδες ότι το εγκατεστημένο app δεν έχει <code>.env</code>. Λύση: αν λείπει η μεταβλητή περιβάλλοντος, το app ζητά το key <strong>μία φορά</strong> από τον χρήστη (το δικό του TMDB key) και το κρατά στο <code>store</code> plugin, στον φάκελο δεδομένων του.</p>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> projects/movies/movies<span class="hljs-literal">-desktop</span>
+npm run tauri add store
+</code></pre><p>Το JS δεν χρειάζεται το store, άρα <strong>αφαίρεσε</strong> το <code>store:default</code> από το <code>capabilities/default.json</code> (least privilege). Στο <code>error.rs</code> πρόσθεσε:</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[error(<span class="hljs-string">&quot;Δεν έχει οριστεί TMDB API key&quot;</span>)]</span>
+MissingApiKey,
+<span class="hljs-meta">#[error(transparent)]</span>
+<span class="hljs-title function_ invoke__">Store</span>(<span class="hljs-meta">#[from]</span> tauri_plugin_store::Error),
+</code></pre><p>Στο <code>lib.rs</code> ο client γίνεται «προαιρετικός»:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::sync::{Arc, Mutex};
+<span class="hljs-keyword">use</span> tauri::AppHandle;
+<span class="hljs-keyword">use</span> tauri_plugin_store::StoreExt;
+
+<span class="hljs-keyword">type</span> <span class="hljs-title class_">Tmdb</span> = Mutex&lt;<span class="hljs-type">Option</span>&lt;Arc&lt;TmdbClient&gt;&gt;&gt;;
+
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">search_movies</span>(query: <span class="hljs-type">String</span>, tmdb: State&lt;<span class="hljs-symbol">&#x27;_</span>, Tmdb&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;Movie&gt;, Error&gt; {
+    <span class="hljs-comment">// το guard πέφτει στο τέλος της εντολής, ΠΡΙΝ από το .await</span>
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">client</span> = tmdb.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">map_err</span>(|_| Error::LockPoisoned)?.<span class="hljs-title function_ invoke__">clone</span>().<span class="hljs-title function_ invoke__">ok_or</span>(Error::MissingApiKey)?;
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">query</span> = query.<span class="hljs-title function_ invoke__">trim</span>();
+    <span class="hljs-keyword">if</span> query.<span class="hljs-title function_ invoke__">is_empty</span>() {
+        <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Ok</span>(<span class="hljs-type">Vec</span>::<span class="hljs-title function_ invoke__">new</span>());
+    }
+    <span class="hljs-title function_ invoke__">Ok</span>(client.<span class="hljs-title function_ invoke__">search</span>(query).<span class="hljs-keyword">await</span>?)
+}
+
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">has_api_key</span>(tmdb: State&lt;<span class="hljs-symbol">&#x27;_</span>, Tmdb&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">bool</span>, Error&gt; {
+    <span class="hljs-title function_ invoke__">Ok</span>(tmdb.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">map_err</span>(|_| Error::LockPoisoned)?.<span class="hljs-title function_ invoke__">is_some</span>())
+}
+
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">set_api_key</span>(key: <span class="hljs-type">String</span>, app: AppHandle, tmdb: State&lt;<span class="hljs-symbol">&#x27;_</span>, Tmdb&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), Error&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">key</span> = key.<span class="hljs-title function_ invoke__">trim</span>().<span class="hljs-title function_ invoke__">to_string</span>();
+    <span class="hljs-keyword">if</span> key.<span class="hljs-title function_ invoke__">is_empty</span>() {
+        <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Err</span>(Error::MissingApiKey);
+    }
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">store</span> = app.<span class="hljs-title function_ invoke__">store</span>(<span class="hljs-string">&quot;settings.json&quot;</span>)?;
+    store.<span class="hljs-title function_ invoke__">set</span>(<span class="hljs-string">&quot;tmdb_api_key&quot;</span>, key.<span class="hljs-title function_ invoke__">clone</span>());
+    store.<span class="hljs-title function_ invoke__">save</span>()?;
+    *tmdb.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">map_err</span>(|_| Error::LockPoisoned)? = <span class="hljs-title function_ invoke__">Some</span>(Arc::<span class="hljs-title function_ invoke__">new</span>(TmdbClient::<span class="hljs-title function_ invoke__">new</span>(key)));
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+</code></pre><p>Και στο <code>setup</code> (αντί για το <code>std::env::var(...)?</code> της εβδ. 7):</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">key</span> = std::env::<span class="hljs-title function_ invoke__">var</span>(<span class="hljs-string">&quot;TMDB_API_KEY&quot;</span>).<span class="hljs-title function_ invoke__">ok</span>().<span class="hljs-title function_ invoke__">or_else</span>(|| {
+    app.<span class="hljs-title function_ invoke__">store</span>(<span class="hljs-string">&quot;settings.json&quot;</span>).<span class="hljs-title function_ invoke__">ok</span>()?.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-string">&quot;tmdb_api_key&quot;</span>)?.<span class="hljs-title function_ invoke__">as_str</span>().<span class="hljs-title function_ invoke__">map</span>(<span class="hljs-type">String</span>::from)
+});
+app.manage::&lt;Tmdb&gt;(Mutex::<span class="hljs-title function_ invoke__">new</span>(key.<span class="hljs-title function_ invoke__">map</span>(|k| Arc::<span class="hljs-title function_ invoke__">new</span>(TmdbClient::<span class="hljs-title function_ invoke__">new</span>(k)))));
+</code></pre><p>Πρόσθεσε <code>has_api_key</code> και <code>set_api_key</code> στο <code>generate_handler!</code>. Στο React: στην εκκίνηση <code>invoke&lt;boolean&gt;(&quot;has_api_key&quot;)</code>, και αν είναι <code>false</code>, δείξε οθόνη «Ρυθμίσεις» με ένα password input και link για το πώς παίρνει κανείς key από το TMDB.</p>
+<p>💡 Το key είναι του χρήστη και μένει στον υπολογιστή του. Για κάτι πιο ασφαλές από JSON αρχείο, το OS keychain (Windows Credential Manager) μέσω του crate <code>keyring</code> είναι το επόμενο βήμα.</p>
+<h3>2. Έλεγχος πριν από το release</h3>
+<ul>
+<li><input disabled="" type="checkbox"> <code>tauri.conf.json</code>: <code>&quot;version&quot;: &quot;1.0.0&quot;</code>, <code>productName: &quot;Ταινίες&quot;</code>, τελικό <code>identifier</code> (δεν αλλάζει ποτέ μετά!)</li>
+<li><input disabled="" type="checkbox"> Ίδια έκδοση και στο <code>src-tauri/Cargo.toml</code> (<code>version = &quot;1.0.0&quot;</code>), για να μη σε μπερδεύει</li>
+<li><input disabled="" type="checkbox"> Εικονίδια από <code>npm run tauri icon</code>, CSP ενεργή, capabilities μόνο με ό,τι χρειάζεται</li>
+<li><input disabled="" type="checkbox"> Updater: <code>pubkey</code>, <code>endpoints</code> προς το δικό σου repo, <code>createUpdaterArtifacts: true</code></li>
+<li><input disabled="" type="checkbox"> Στο παράθυρο «Σχετικά»: έκδοση (<code>getVersion()</code> από <code>@tauri-apps/api/app</code>) και η αναφορά που ζητούν οι όροι του TMDB («This product uses the TMDB API but is not endorsed or certified by TMDB.»)</li>
+<li><input disabled="" type="checkbox"> <code>git grep -i &quot;tmdb_api_key=&quot;</code> και <code>git status</code>: κανένα <code>.env</code>, <code>.key</code>, <code>.pfx</code> στο repo</li>
+<li><input disabled="" type="checkbox"> <code>projects/movies/CHANGELOG.md</code> με ενότητα <code>## 1.0.0</code></li>
+</ul>
+<h3>3. Tag και push</h3>
+<pre><code class="hljs language-powershell">git add .
+git commit <span class="hljs-literal">-m</span> <span class="hljs-string">&quot;Ταινίες v1.0.0&quot;</span>
+git tag v1.<span class="hljs-number">0.0</span>
+git push
+git push origin v1.<span class="hljs-number">0.0</span>
+</code></pre><p>Το push του tag ξεκινά το <code>release-movies.yml</code> της Μέρας 4. Παρακολούθησε στο Actions τα 4 jobs.</p>
+<h3>4. Έλεγχος και δημοσίευση</h3>
+<ol>
+<li>Άνοιξε το <strong>draft</strong> release <code>Ταινίες v1.0.0</code>. Πρέπει να δεις <code>.msi</code>, <code>-setup.exe</code>, <code>.dmg</code> (δύο αρχιτεκτονικές), <code>.AppImage</code>, <code>.deb</code>, <code>.rpm</code>, τα <code>.sig</code> και το <code>latest.json</code>.</li>
+<li>Κατέβασε και εγκατάστησε το <code>-setup.exe</code> σε καθαρό λογαριασμό χρήστη ή σε VM (Windows Sandbox είναι αρκετό). Δες τι λέει το SmartScreen χωρίς code signing.</li>
+<li>Δώσε το key σου στην οθόνη «Ρυθμίσεις», ψάξε ταινία, πρόσθεσε αγαπημένο, κλείσε στο tray, ξανάνοιξε.</li>
+<li>Γράψε release notes από το <code>CHANGELOG.md</code> και πάτα <strong>Publish release</strong>. Από αυτή τη στιγμή το <code>releases/latest/download/latest.json</code> απαντά.</li>
+</ol>
+<h3>5. Το δεύτερο release: δοκιμή του updater</h3>
+<ol>
+<li>Κάνε μια μικρή αλλαγή (π.χ. υπότιτλος «v1.0.1» στο header) και ανέβασε την έκδοση σε <code>1.0.1</code> σε <code>tauri.conf.json</code> και <code>Cargo.toml</code>.</li>
+<li><code>CHANGELOG.md</code> → <code>## 1.0.1</code>, commit, <code>git tag v1.0.1</code>, <code>git push origin v1.0.1</code>.</li>
+<li>Περίμενε το workflow και <strong>δημοσίευσε</strong> το νέο draft.</li>
+<li>Άνοιξε την εγκατεστημένη <code>1.0.0</code>. Πρέπει να σε ρωτήσει για ενημέρωση, να κατεβάσει, να εγκαταστήσει (passive) και να ξαναξεκινήσει ως <code>1.0.1</code>.</li>
+</ol>
+<p>⚠️ Αν δεν βλέπει update: έλεγξε ότι το release <strong>δεν</strong> είναι draft, ότι το <code>latest.json</code> έχει <code>&quot;version&quot;: &quot;1.0.1&quot;</code>, ότι το <code>pubkey</code> του app είναι του ίδιου ζεύγους με το secret, και ότι στις capabilities υπάρχουν <code>updater:default</code> και <code>process:default</code>.</p>
+<h2>Κριτήρια επιτυχίας</h2>
+<ul>
+<li><input disabled="" type="checkbox"> Το εγκατεστημένο app δουλεύει χωρίς <code>.env</code> (ζητά και θυμάται το TMDB key)</li>
+<li><input disabled="" type="checkbox"> Το push του <code>v1.0.0</code> έβγαλε installers για Windows, macOS και Linux σε draft release</li>
+<li><input disabled="" type="checkbox"> Το release <code>v1.0.0</code> είναι δημοσιευμένο, με release notes</li>
+<li><input disabled="" type="checkbox"> Η <code>1.0.0</code> ενημερώθηκε μόνη της σε <code>1.0.1</code></li>
+<li><input disabled="" type="checkbox"> Κανένα secret στο git: ούτε TMDB key, ούτε updater private key, ούτε πιστοποιητικά</li>
+<li><input disabled="" type="checkbox"> Το <code>RELEASING.md</code> περιγράφει τα βήματα ενός release και πού φυλάσσεται το κλειδί</li>
+<li><input disabled="" type="checkbox"> Το «Σχετικά» δείχνει έκδοση και αναφορά στο TMDB</li>
+</ul>
+<h2>Bonus</h2>
+<ul>
+<li>Σύνδεσε τον updater με το UI: banner «Υπάρχει νέα έκδοση» αντί για διάλογο, με πρόοδο λήψης από τα events του <code>downloadAndInstall</code> (<code>Started</code>, <code>Progress</code>, <code>Finished</code>).</li>
+<li>Αν έχεις πρόσβαση σε Mac: τρέξε το <code>.dmg</code> και δες τι κάνει το Gatekeeper με ad-hoc υπογραφή.</li>
+<li>Γράψε στο <code>RELEASING.md</code> ένα σχέδιο για code signing (Windows: πιστοποιητικό ή Azure Artifact Signing, macOS: Developer ID + notarization), με κόστος και ποιος εγκρίνει.</li>
+</ul>
+<h2>Κλείσιμο της εβδομάδας</h2>
+<p>Τσέκαρε το Σ/Κ (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 8 – Σ/Κ&quot;</code>, <code>git push</code>. Μετά λύσε το κουίζ της εβδομάδας: menus, bundling, updater, CI και Slint. Την επόμενη εβδομάδα η ίδια app πάει στο κινητό!</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week08/weekend/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week08/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week08/quiz/index.html">Επόμενη →</a></footer>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 4 – Μέρα 5: clippy, rustfmt, cargo doc, thiserror / anyhow 🧹</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week04/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/weekend/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 4 – Μέρα 5: <code>clippy</code>, <code>rustfmt</code>, <code>cargo doc</code>, <code>thiserror</code> / <code>anyhow</code> 🧹</h1>
+<p>Η Rust έχει ενσωματωμένα τα εργαλεία που στην PHP μαζεύεις ένα-ένα: formatter (σαν PHP-CS-Fixer / Prettier), linter (σαν PHPStan / ESLint) και γεννήτρια τεκμηρίωσης. Σήμερα τα βάζεις στη ρουτίνα σου, και μαθαίνεις τα δύο crates που χρησιμοποιεί όλο το οικοσύστημα για errors.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. <code>rustfmt</code>: ένα στυλ για όλους</h3>
+<pre><code class="hljs language-powershell">cargo fmt              <span class="hljs-comment"># μορφοποιεί όλο το crate</span>
+cargo fmt <span class="hljs-literal">--check</span>      <span class="hljs-comment"># μόνο ελέγχει (για CI): exit code ≠ 0 αν κάτι δεν είναι μορφοποιημένο</span>
+</code></pre><p>Δεν υπάρχουν συζητήσεις για tabs και αγκύλες: όλο το οικοσύστημα έχει το ίδιο στυλ. Αν θες μικρές αλλαγές, βάζεις <code>rustfmt.toml</code> στη ρίζα του crate:</p>
+<pre><code class="hljs language-toml"><span class="hljs-attr">max_width</span> = <span class="hljs-number">110</span>
+</code></pre><p>💡 Στο VS Code: <code>&quot;editor.formatOnSave&quot;: true</code> και το rust-analyzer τρέχει το <code>rustfmt</code> σε κάθε αποθήκευση.</p>
+<h3>2. <code>clippy</code>: ο linter</h3>
+<pre><code class="hljs language-powershell">cargo clippy                                   <span class="hljs-comment"># προτάσεις</span>
+cargo clippy <span class="hljs-literal">--all-targets</span> <span class="hljs-literal">--</span> <span class="hljs-literal">-D</span> warnings      <span class="hljs-comment"># και στα tests, κάθε warning = λάθος (για CI)</span>
+cargo clippy <span class="hljs-literal">--fix</span>                             <span class="hljs-comment"># διορθώνει αυτόματα όσα μπορεί</span>
+</code></pre><p>Παραδείγματα από τα 700+ lints του:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">if</span> v.<span class="hljs-title function_ invoke__">len</span>() == <span class="hljs-number">0</span> { }               <span class="hljs-comment">// clippy: len_zero → γράψε v.is_empty()</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">y</span> = x.<span class="hljs-title function_ invoke__">clone</span>();                <span class="hljs-comment">// clone_on_copy: το x είναι i32 (Copy)</span>
+<span class="hljs-keyword">for</span> <span class="hljs-variable">i</span> <span class="hljs-keyword">in</span> <span class="hljs-number">0</span>..v.<span class="hljs-title function_ invoke__">len</span>() { <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, v[i]); }   <span class="hljs-comment">// needless_range_loop → for x in &amp;v</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">f</span>(v: &amp;<span class="hljs-type">Vec</span>&lt;<span class="hljs-type">i32</span>&gt;) { }            <span class="hljs-comment">// ptr_arg → δέξου &amp;[i32]</span>
+</code></pre><p>Κάθε μήνυμα έχει link με εξήγηση. Αν διαφωνείς σε ένα συγκεκριμένο σημείο:</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[allow(clippy::too_many_arguments)]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">build</span>(a: <span class="hljs-type">i32</span>, b: <span class="hljs-type">i32</span>, c: <span class="hljs-type">i32</span>, d: <span class="hljs-type">i32</span>, e: <span class="hljs-type">i32</span>, f: <span class="hljs-type">i32</span>, g: <span class="hljs-type">i32</span>, h: <span class="hljs-type">i32</span>) { }
+</code></pre><p>✅ <strong>Καλή πρακτική:</strong> <code>-D warnings</code> στο CI από την πρώτη μέρα. Είναι πολύ πιο εύκολο να κρατήσεις 0 warnings παρά να καθαρίσεις 200 αργότερα.</p>
+<h3>3. <code>cargo doc</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-comment">//! Τεκμηρίωση για ολόκληρο το crate/module (στην αρχή του lib.rs).</span>
+
+<span class="hljs-comment">/// Μια εργασία του task tracker.</span>
+<span class="hljs-comment">///</span>
+<span class="hljs-comment">/// # Παράδειγμα</span>
+<span class="hljs-comment">/// ```</span>
+<span class="hljs-comment">/// let t = task_tracker::Task::new(1, &quot;Γάλα&quot;);</span>
+<span class="hljs-comment">/// assert!(!t.done);</span>
+<span class="hljs-comment">/// ```</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">struct</span> <span class="hljs-title class_">Task</span> { <span class="hljs-comment">/* ... */</span> }
+</code></pre><pre><code class="hljs language-powershell">cargo doc <span class="hljs-literal">--open</span>       <span class="hljs-comment"># HTML τεκμηρίωση του crate σου ΚΑΙ των dependencies, offline</span>
+</code></pre><p>Τα <code>///</code> υποστηρίζουν markdown. Συνηθισμένες ενότητες: <code># Examples</code>, <code># Errors</code> (πότε επιστρέφει <code>Err</code>), <code># Panics</code>. Είναι το ίδιο εργαλείο που φτιάχνει το docs.rs.</p>
+<h3>4. Το πρόβλημα με τα errors μέχρι τώρα</h3>
+<table>
+<thead>
+<tr>
+<th>Τύπος λάθους</th>
+<th>Πρόβλημα</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>String</code></td>
+<td>ο κώδικας που καλεί δεν μπορεί να κάνει <code>match</code> στο είδος του λάθους</td>
+</tr>
+<tr>
+<td><code>Box&lt;dyn Error&gt;</code></td>
+<td>ίδιο πρόβλημα, και χάνεις το πλαίσιο («ποιο αρχείο;»)</td>
+</tr>
+<tr>
+<td>δικό σου <code>enum</code> με χειροποίητα <code>Display</code> + <code>Error</code> + <code>From</code></td>
+<td>σωστό, αλλά πολύ boilerplate</td>
+</tr>
+</tbody></table>
+<p>Η κοινότητα έχει καταλήξει σε δύο crates, του ίδιου συγγραφέα (dtolnay):</p>
+<ul>
+<li><strong><code>thiserror</code></strong> για <strong>βιβλιοθήκες</strong>: φτιάχνει εύκολα δικά σου error enums.</li>
+<li><strong><code>anyhow</code></strong> για <strong>εφαρμογές</strong> (<code>main</code>, CLI): ένας τύπος για «οποιοδήποτε λάθος», με πλαίσιο.</li>
+</ul>
+<h3>5. <code>thiserror</code></h3>
+<pre><code class="hljs language-powershell">cargo add thiserror
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> thiserror::Error;
+
+<span class="hljs-meta">#[derive(Debug, Error)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">enum</span> <span class="hljs-title class_">StoreError</span> {
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;δεν υπάρχει εργασία #{0}&quot;</span>)]</span>
+    <span class="hljs-title function_ invoke__">NotFound</span>(<span class="hljs-type">u32</span>),
+
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;ο τίτλος δεν μπορεί να είναι κενός&quot;</span>)]</span>
+    EmptyTitle,
+
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;σφάλμα ανάγνωσης/εγγραφής&quot;</span>)]</span>
+    <span class="hljs-title function_ invoke__">Io</span>(<span class="hljs-meta">#[from]</span> std::io::Error),          <span class="hljs-comment">// From&lt;io::Error&gt; δωρεάν → δουλεύει το `?`</span>
+
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;άκυρο JSON&quot;</span>)]</span>
+    <span class="hljs-title function_ invoke__">Json</span>(<span class="hljs-meta">#[from]</span> serde_json::Error),
+}
+</code></pre><ul>
+<li><code>#[error(&quot;...&quot;)]</code> γράφει το <code>Display</code>. Το <code>{0}</code> είναι το πρώτο πεδίο της variant.</li>
+<li><code>#[from]</code> γράφει το <code>impl From&lt;...&gt;</code>, ώστε το <code>?</code> να μετατρέπει αυτόματα το <code>io::Error</code> σε <code>StoreError::Io</code>. Κρατά και το αρχικό λάθος ως <strong>source</strong> (αιτία).</li>
+<li>Ο κώδικας που καλεί μπορεί να κάνει <code>match</code>: <code>Err(StoreError::NotFound(id)) =&gt; ...</code>. Όπως τα δικά σου exception classes στην PHP.</li>
+</ul>
+<h3>6. <code>anyhow</code></h3>
+<pre><code class="hljs language-powershell">cargo add anyhow
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> anyhow::{Context, <span class="hljs-type">Result</span>, bail};
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">read_port</span>(path: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">u16</span>&gt; {             <span class="hljs-comment">// = Result&lt;u16, anyhow::Error&gt;</span>
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">text</span> = std::fs::<span class="hljs-title function_ invoke__">read_to_string</span>(path)
+        .<span class="hljs-title function_ invoke__">with_context</span>(|| <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;δεν διαβάζεται το {path}&quot;</span>))?;
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">port</span> = text.<span class="hljs-title function_ invoke__">trim</span>().parse::&lt;<span class="hljs-type">u16</span>&gt;().<span class="hljs-title function_ invoke__">context</span>(<span class="hljs-string">&quot;άκυρος αριθμός θύρας&quot;</span>)?;
+    <span class="hljs-keyword">if</span> port &lt; <span class="hljs-number">1024</span> {
+        bail!(<span class="hljs-string">&quot;η θύρα {port} είναι δεσμευμένη&quot;</span>);      <span class="hljs-comment">// = return Err(anyhow!(...))</span>
+    }
+    <span class="hljs-title function_ invoke__">Ok</span>(port)
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;()&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">port</span> = <span class="hljs-title function_ invoke__">read_port</span>(<span class="hljs-string">&quot;port.txt&quot;</span>)?;
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Θύρα {port}&quot;</span>);
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+</code></pre><p>Αν λείπει το αρχείο, το πρόγραμμα τυπώνει όλη την αλυσίδα:</p>
+<pre><code class="hljs">Error: δεν διαβάζεται το port.txt
+
+Caused by:
+    The system cannot find the file specified. (os error 2)
+</code></pre><p>(Το τελευταίο μήνυμα έρχεται από το λειτουργικό, γι&#39; αυτό είναι στα αγγλικά.)</p>
+<h3>7. Ποιο πότε</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>thiserror</code></th>
+<th><code>anyhow</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Για</td>
+<td>βιβλιοθήκες, «πυρήνα» (<code>lib.rs</code>)</td>
+<td>εφαρμογές, <code>main.rs</code>, scripts</td>
+</tr>
+<tr>
+<td>Ο caller κάνει <code>match</code> στο είδος</td>
+<td>✅</td>
+<td>δύσκολα (<code>downcast_ref</code>)</td>
+</tr>
+<tr>
+<td>Πρόσθετο πλαίσιο (<code>.context</code>)</td>
+<td>με το χέρι</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Μαζί;</td>
+<td>✅ τα errors του <code>thiserror</code> περνούν με <code>?</code> σε <code>anyhow::Result</code></td>
+<td></td>
+</tr>
+</tbody></table>
+<p>Αυτό είναι ακριβώς το σχέδιο για το Σ/Κ: <code>thiserror</code> στο <code>lib.rs</code> του Task tracker, <code>anyhow</code> στο <code>main.rs</code>. Και στην εβδ. 5 το <code>movies-core</code> θα έχει errors με <code>thiserror</code>.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week04/day05/exercise --name w04d05</code>, <code>cargo add thiserror anyhow serde_json</code> και <code>cargo add serde --features derive</code>.</li>
+<li>Γράψε επίτηδες «κακό» κώδικα: <code>if v.len() == 0</code>, <code>fn f(v: &amp;Vec&lt;String&gt;)</code>, <code>for i in 0..v.len()</code>, ένα <code>.clone()</code> σε <code>i32</code>. Τρέξε <code>cargo clippy</code> και διόρθωσε κάθε warning με βάση το μήνυμα.</li>
+<li>Χάλασε τις εσοχές, τρέξε <code>cargo fmt --check</code> (δες το diff και το exit code στο <code>$LASTEXITCODE</code>) και μετά <code>cargo fmt</code>.</li>
+<li>Φτιάξε <code>src/config.rs</code> με <code>#[derive(Deserialize)] pub struct Config { pub name: String, pub port: u16 }</code> και <code>#[derive(Debug, Error)] pub enum ConfigError</code> με variants <code>Io(#[from] io::Error)</code>, <code>Json(#[from] serde_json::Error)</code>, <code>InvalidPort(u16)</code>.</li>
+<li>Γράψε <code>pub fn load(path: &amp;str) -&gt; Result&lt;Config, ConfigError&gt;</code> με <code>?</code> και έλεγχο ότι <code>port &gt;= 1024</code>.</li>
+<li>Στο <code>main.rs</code> γράψε <code>fn main() -&gt; anyhow::Result&lt;()&gt;</code> που καλεί <code>config::load(&quot;config.json&quot;).context(&quot;φόρτωση ρυθμίσεων&quot;)?</code>.</li>
+<li>Δοκίμασε τρία σενάρια: αρχείο που λείπει, χαλασμένο JSON, <code>port: 80</code>. Δες τα μηνύματα και το <code>Caused by:</code>.</li>
+<li>Γράψε <code>///</code> σχόλια στο <code>Config</code> και στο <code>load</code> (με ενότητα <code># Errors</code>) και τρέξε <code>cargo doc --open</code>.</li>
+<li><strong>Bonus:</strong> στο <code>main</code> κάνε <code>match</code> στο λάθος του <code>load</code> πριν το περάσεις στο <code>anyhow</code>: για <code>ConfigError::InvalidPort(p)</code> τύπωσε φιλικό μήνυμα και χρησιμοποίησε την 8080.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week04/day05/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 4 – Μέρα 5&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week04/day05/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week04/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/weekend/index.html">Επόμενη →</a></footer>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 11 – Μέρα 5: Ποιο framework πότε: egui vs Tauri vs UniFFI vs Dioxus vs Slint ⚖️</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week11/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week11/weekend/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 11 – Μέρα 5: Ποιο framework πότε: egui vs Tauri vs UniFFI vs Dioxus vs Slint ⚖️</h1>
+<p>Σε 11 εβδομάδες δοκίμασες πέντε διαφορετικούς τρόπους να φτιάξεις UI με Rust. Σήμερα δεν γράφουμε πολύ κώδικα: φτιάχνουμε έναν <strong>πίνακα απόφασης</strong> για να διαλέγεις τεκμηριωμένα, και τον εφαρμόζεις σε τρία σενάρια. Θα τον ξαναχρησιμοποιήσεις στο τελικό project της εβδ. 12.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Οι πέντε υποψήφιοι σε μία γραμμή</h3>
+<table>
+<thead>
+<tr>
+<th>Framework</th>
+<th>Τι είναι</th>
+<th>Το είδαμε</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>egui</strong> (<code>eframe</code>)</td>
+<td>immediate mode GUI, ζωγραφίζει μόνο του με GPU</td>
+<td>Εβδ. 6</td>
+</tr>
+<tr>
+<td><strong>Tauri 2</strong></td>
+<td>Rust backend + web frontend (React) σε system WebView</td>
+<td>Εβδ. 7–9</td>
+</tr>
+<tr>
+<td><strong>UniFFI + native</strong></td>
+<td>λογική σε Rust, UI σε Kotlin/Compose και Swift/SwiftUI</td>
+<td>Εβδ. 10</td>
+</tr>
+<tr>
+<td><strong>Dioxus</strong></td>
+<td>UI σε Rust με μοντέλο React, σε WebView (ή πειραματικά native)</td>
+<td>Εβδ. 11</td>
+</tr>
+<tr>
+<td><strong>Slint</strong></td>
+<td>δηλωτική γλώσσα <code>.slint</code>, δικός του renderer</td>
+<td>Εβδ. 8 Μ5</td>
+</tr>
+</tbody></table>
+<h3>2. Ο πίνακας απόφασης</h3>
+<p>Οι εκτιμήσεις είναι για τέλη 2026 και <strong>αλλάζουν γρήγορα</strong>. Πριν από μια σοβαρή απόφαση, κοίτα το changelog και τα issues του κάθε project.</p>
+<table>
+<thead>
+<tr>
+<th>Κριτήριο</th>
+<th>egui</th>
+<th>Tauri 2</th>
+<th>UniFFI + native</th>
+<th>Dioxus 0.7</th>
+<th>Slint</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Desktop</td>
+<td>ώριμο</td>
+<td>ώριμο</td>
+<td>– (το UI είναι mobile)</td>
+<td>καλό</td>
+<td>ώριμο</td>
+</tr>
+<tr>
+<td>Android / iOS</td>
+<td>πειραματικό</td>
+<td>σταθερό από το 2.0, μικρότερο οικοσύστημα από το desktop</td>
+<td><strong>το πιο ώριμο</strong> (είναι τα επίσημα SDK)</td>
+<td>λειτουργεί, νεαρό: λιγότερα plugins, πρόσβαση σε native APIs συχνά με δικό σου JNI/Swift κώδικα</td>
+<td>υποστηρίζεται (Android καλύτερα από iOS), μικρότερη κοινότητα</td>
+</tr>
+<tr>
+<td>Look &amp; feel</td>
+<td>δικό του, «εργαλείο»</td>
+<td>web (ό,τι κάνει το CSS)</td>
+<td><strong>100% native</strong></td>
+<td>web (CSS)</td>
+<td>δικό του, ρυθμιζόμενο</td>
+</tr>
+<tr>
+<td>Μέγεθος (ενδεικτικά)</td>
+<td>μικρό (λίγα MB)</td>
+<td>μικρό (χρησιμοποιεί system WebView)</td>
+<td>το μικρότερο UI· η Rust lib προσθέτει λίγα MB</td>
+<td>μικρό (system WebView)</td>
+<td>μικρό</td>
+</tr>
+<tr>
+<td>Καμπύλη εκμάθησης</td>
+<td>χαμηλή</td>
+<td>χαμηλή αν ξέρεις React</td>
+<td><strong>υψηλή</strong>: Rust + Kotlin + Swift + FFI</td>
+<td>μέτρια: React ιδέες, αλλά ownership μέσα στο UI</td>
+<td>μέτρια: νέα γλώσσα <code>.slint</code></td>
+</tr>
+<tr>
+<td>Ομάδα που ταιριάζει</td>
+<td>Rust devs, εσωτερικά εργαλεία</td>
+<td>web/React devs</td>
+<td>ομάδα με Android &amp; iOS devs</td>
+<td>Rust devs που θέλουν ένα codebase</td>
+<td>embedded / desktop, ενδιαφέρον για άδεια χρήσης</td>
+</tr>
+<tr>
+<td>Άδεια</td>
+<td>MIT/Apache</td>
+<td>MIT/Apache</td>
+<td>MPL (UniFFI)</td>
+<td>MIT/Apache</td>
+<td>GPL / royalty-free / εμπορική: <strong>διάβασε τους όρους</strong></td>
+</tr>
+</tbody></table>
+<h3>3. Τίμια, για την ωριμότητα στο mobile</h3>
+<ul>
+<li><strong>Native + UniFFI</strong> είναι ο ασφαλέστερος δρόμος για «σοβαρή» mobile app: κάθε native API, κάθε Google/Apple βιβλιοθήκη, κάθε Stack Overflow απάντηση ισχύει. Το κόστος: δύο UI codebases.</li>
+<li><strong>Tauri 2 mobile</strong> είναι production-ready για apps τύπου «φόρμες, λίστες, περιεχόμενο». Για βαθιά native πράγματα (background services, widgets) γράφεις plugin σε Kotlin/Swift.</li>
+<li><strong>Dioxus mobile</strong> δουλεύει και η ανάπτυξη είναι πολύ ενεργή, αλλά το API άλλαζε σε κάθε minor έκδοση (0.5, 0.6, 0.7) και η 0.8 έρχεται με breaking changes. Για προσωπικό project ή prototype είναι εξαιρετικό· για εμπορικό προϊόν με πολυετή συντήρηση, λογάριασε χρόνο για αναβαθμίσεις.</li>
+<li><strong>egui</strong> σε mobile: εφικτό, αλλά χωρίς native πληκτρολόγιο/accessibility στο επίπεδο που περιμένει ο χρήστης κινητού.</li>
+</ul>
+<p>⚠️ Το «ένα codebase για όλα» ακούγεται φθηνότερο, αλλά οι διαφορές πλατφόρμας (permissions, αρχεία, ειδοποιήσεις, store policies) δεν εξαφανίζονται· απλώς μετακομίζουν.</p>
+<h3>4. Ερωτήσεις που κάνεις πριν διαλέξεις</h3>
+<ol>
+<li><strong>Πού πρέπει να τρέχει;</strong> Μόνο desktop; Μόνο mobile; Και τα δύο;</li>
+<li><strong>Πόσο native πρέπει να «νιώθει»;</strong> Εσωτερικό εργαλείο ≠ καταναλωτική app.</li>
+<li><strong>Ποιοι θα το συντηρούν;</strong> Μια ομάδα PHP/React θα είναι παραγωγική σε Tauri από την πρώτη εβδομάδα.</li>
+<li><strong>Τι native APIs χρειάζεσαι;</strong> Camera, Bluetooth, background sync, widgets → native ή plugins.</li>
+<li><strong>Πόσο θα ζήσει;</strong> 5+ χρόνια → ώριμα, σταθερά APIs.</li>
+<li><strong>Υπάρχει ήδη Rust λογική;</strong> Ένα <code>movies-core</code> μπαίνει σε <strong>όλα</strong> τα παραπάνω· αυτό είναι το μεγάλο κέρδος του κοινού πυρήνα.</li>
+</ol>
+<h3>5. Ένα γρήγορο δέντρο απόφασης</h3>
+<pre><code class="hljs">Μόνο desktop, εσωτερικό εργαλείο, Rust ομάδα ───────────▶ egui
+Desktop (+ mobile), ομάδα με React ─────────────────────▶ Tauri 2
+Mobile «πρώτης γραμμής», υπάρχουν Android/iOS devs ─────▶ UniFFI + native
+Ένα Rust codebase παντού, prototype / μικρή ομάδα Rust ─▶ Dioxus
+Embedded οθόνη ή native look χωρίς WebView ─────────────▶ Slint
+</code></pre><h3>6. Πώς μετράς αντί να μαντεύεις</h3>
+<p>Για κάθε υποψήφιο, μέσα σε μία μέρα: φτιάξε την <strong>ίδια</strong> μικρή οθόνη (λίστα + φόρμα), βγάλε release build και μέτρα: μέγεθος installer/APK, χρόνο εκκίνησης, μνήμη, και πόσες ώρες σου πήρε. Ένα spike μίας μέρας κοστίζει λιγότερο από μια λάθος επιλογή για δύο χρόνια.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> γράψε την απόφαση σε ένα σύντομο ADR (Architecture Decision Record): πλαίσιο, επιλογές, απόφαση, συνέπειες. Σε έναν χρόνο κανείς δεν θα θυμάται «γιατί Tauri».</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p>Φτιάξε <code>week11/day05/DECISION.md</code>.</p>
+<ol>
+<li>Αντέγραψε τον πίνακα της ενότητας 2 και πρόσθεσε δική σου στήλη «Η εμπειρία μου», με μία πρόταση ανά framework από όσα έγραψες στις προηγούμενες εβδομάδες.</li>
+<li>Σενάριο Α: εσωτερικό εργαλείο για 10 υπαλλήλους, μόνο Windows, διαβάζει CSV και δείχνει γραφήματα. Διάλεξε και αιτιολόγησε σε 3 γραμμές.</li>
+<li>Σενάριο Β: εφαρμογή πελατών για Android και iOS, με push notifications, camera και σύνδεση με τράπεζα, ομάδα 2 Android + 1 iOS dev. Διάλεξε και αιτιολόγησε.</li>
+<li>Σενάριο Γ: προσωπική app σημειώσεων για desktop και Android, μόνος σου, θέλεις να μάθεις. Διάλεξε και αιτιολόγησε.</li>
+<li>Για το Σενάριο Β γράψε ένα ADR (Πλαίσιο, Επιλογές, Απόφαση, Συνέπειες), μέχρι 20 γραμμές.</li>
+<li>Σύγκρινε στην πράξη: βγάλε release build του <code>hello-dioxus</code> (<code>dx bundle --desktop --release</code>) και του Tauri app της εβδ. 7–8, και σημείωσε το μέγεθος των installers.</li>
+<li>Σημείωσε ποιο από τα πέντε θα διάλεγες για την app του τελικού project (εβδ. 12 Σ/Κ) και γιατί.</li>
+<li><strong>Bonus:</strong> διάβασε το changelog της τελευταίας έκδοσης του Dioxus και του Tauri. Γράψε δύο breaking changes που θα σε επηρέαζαν.</li>
+</ol>
+<p>Τρέξιμο: δεν τρέχει κώδικας σήμερα· μόνο <code>dx bundle --desktop --release</code> στο βήμα 6.</p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 11 – Μέρα 5&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week11/day05/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week11/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week11/weekend/index.html">Επόμενη →</a></footer>
+</body>
+</html>

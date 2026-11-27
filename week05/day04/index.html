@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 5 – Μέρα 4: HTTP και JSON: reqwest + serde 🌐</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week05/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week05/day05/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 5 – Μέρα 4: HTTP και JSON: <code>reqwest</code> + <code>serde</code> 🌐</h1>
+<p>Σχεδόν κάθε εφαρμογή μιλάει με κάποιο API. Στην PHP έχεις Guzzle ή <code>Http::get()</code> της Laravel, στο TypeScript <code>fetch</code>. Στη Rust ο συνδυασμός είναι <code>reqwest</code> (HTTP client) + <code>serde</code> (JSON ↔ structs). Σήμερα στήνουμε και τη ρύθμιση TLS που θα χρειαστούμε όταν η ίδια Rust τρέξει σε Android και iOS.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Dependencies (και γιατί όχι τα defaults)</h3>
+<pre><code class="hljs language-powershell">cargo add tokio <span class="hljs-literal">--features</span> full
+cargo add serde <span class="hljs-literal">--features</span> derive
+cargo add reqwest <span class="hljs-literal">--no-default-features</span> <span class="hljs-literal">--features</span> json,query,rustls
+</code></pre><ul>
+<li><code>json</code>: τα <code>.json(...)</code> για request και response.</li>
+<li><code>query</code>: το <code>.query(...)</code> για παραμέτρους URL (στο <code>reqwest</code> 0.13 είναι <strong>ξεχωριστό</strong> feature).</li>
+<li><code>rustls</code>: TLS γραμμένο σε Rust, χωρίς OpenSSL ή SChannel του λειτουργικού.</li>
+</ul>
+<p>🆕 Στο <code>reqwest</code> 0.13 το feature λέγεται <code>rustls</code> (παλιότερα <code>rustls-tls</code>) και το <code>rustls</code> είναι πλέον και το default. Βάζουμε <code>--no-default-features</code> για να ξέρουμε <strong>ακριβώς</strong> τι μπαίνει στο build. Σε παλιά tutorials θα δεις <code>features = [&quot;json&quot;, &quot;rustls-tls&quot;]</code>: αυτό ισχύει για το 0.12. Επιβεβαίωσε στο <a href="https://docs.rs/crate/reqwest/latest/features">docs.rs/reqwest</a> αν έχεις άλλη έκδοση.</p>
+<p>💡 <strong>Γιατί rustls και όχι native-tls;</strong> Το <code>native-tls</code> στο Linux/Android θέλει OpenSSL για τον target, που σημαίνει cross-compile της OpenSSL για κάθε αρχιτεκτονική κινητού. Το <code>rustls</code> γίνεται compile μαζί με το υπόλοιπο crate για όποιον target του πεις. Στην εβδ. 9 αυτό σημαίνει ένα <code>cargo build --target aarch64-linux-android</code> που απλώς δουλεύει.</p>
+<p>⚠️ Το <code>rustls</code> στο <code>reqwest</code> 0.13 χρησιμοποιεί ως crypto provider το <code>aws-lc-rs</code>, που κάνει compile κώδικα C. Στα Windows x64, αν το build του <code>aws-lc-sys</code> αποτύχει ζητώντας <strong>NASM</strong>, είτε το εγκαθιστάς (<code>winget install NASM.NASM</code>) είτε ορίζεις <code>$env:AWS_LC_SYS_PREBUILT_NASM = &quot;1&quot;</code> πριν το <code>cargo build</code>. Λεπτομέρειες: <a href="https://aws.github.io/aws-lc-rs/requirements/windows.html">aws-lc-rs requirements</a>.</p>
+<h3>2. <code>serde</code>: JSON σε struct</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> serde::{Deserialize, Serialize};
+
+<span class="hljs-meta">#[derive(Debug, Deserialize, Serialize)]</span>
+<span class="hljs-meta">#[serde(rename_all = <span class="hljs-string">&quot;camelCase&quot;</span>)]</span>   <span class="hljs-comment">// userId στο JSON → user_id στη Rust</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Todo</span> {
+    user_id: <span class="hljs-type">u32</span>,
+    id: <span class="hljs-type">u32</span>,
+    title: <span class="hljs-type">String</span>,
+    completed: <span class="hljs-type">bool</span>,
+}
+</code></pre><p>Σαν ένα TypeScript <code>interface</code>, με τη διαφορά ότι ο έλεγχος γίνεται <strong>στην πραγματικότητα</strong>: αν λείπει ένα πεδίο ή έχει λάθος τύπο, παίρνεις <code>Err</code>, όχι <code>undefined</code> τρεις οθόνες αργότερα.</p>
+<h3>3. Attributes του serde που θα χρειαστείς</h3>
+<table>
+<thead>
+<tr>
+<th>Attribute</th>
+<th>Τι κάνει</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>#[serde(rename_all = &quot;camelCase&quot;)]</code></td>
+<td>ονόματα πεδίων σε camelCase</td>
+</tr>
+<tr>
+<td><code>#[serde(rename = &quot;type&quot;)]</code></td>
+<td>ένα πεδίο με άλλο όνομα (π.χ. δεσμευμένη λέξη)</td>
+</tr>
+<tr>
+<td><code>#[serde(default)]</code></td>
+<td>αν λείπει, παίρνει <code>Default::default()</code></td>
+</tr>
+<tr>
+<td><code>Option&lt;T&gt;</code></td>
+<td>το πεδίο μπορεί να είναι <code>null</code> ή να λείπει</td>
+</tr>
+<tr>
+<td><code>#[serde(skip_serializing_if = &quot;Option::is_none&quot;)]</code></td>
+<td>μην το γράψεις αν είναι <code>None</code></td>
+</tr>
+</tbody></table>
+<p>Πεδία του JSON που <strong>δεν</strong> δηλώνεις στο struct απλώς αγνοούνται. Δηλώνεις μόνο όσα θες.</p>
+<h3>4. GET με <code>reqwest</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[tokio::main]</span>
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), reqwest::Error&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">client</span> = reqwest::Client::<span class="hljs-title function_ invoke__">new</span>();
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">todo</span>: Todo = client
+        .<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-string">&quot;https://jsonplaceholder.typicode.com/todos/1&quot;</span>)
+        .<span class="hljs-title function_ invoke__">send</span>()
+        .<span class="hljs-keyword">await</span>?
+        .<span class="hljs-title function_ invoke__">error_for_status</span>()?   <span class="hljs-comment">// 404/500 → Err</span>
+        .<span class="hljs-title function_ invoke__">json</span>()
+        .<span class="hljs-keyword">await</span>?;
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{todo:#?}&quot;</span>);
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+</code></pre><ul>
+<li>Δύο <code>.await</code>: ένα για τα headers (<code>send</code>), ένα για το body (<code>json</code>).</li>
+<li>⚠️ Χωρίς <code>error_for_status()</code> ένα 404 <strong>δεν</strong> είναι error για το reqwest: θα προσπαθήσει να κάνει parse τη σελίδα σφάλματος.</li>
+<li>✅ <strong>Καλή πρακτική:</strong> φτιάξε <strong>ένα</strong> <code>Client</code> και ξαναχρησιμοποίησέ το. Κρατάει connection pool, σαν ένα Guzzle client που κάνεις inject.</li>
+</ul>
+<h3>5. Query parameters, headers, POST</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">todos</span>: <span class="hljs-type">Vec</span>&lt;Todo&gt; = client
+    .<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-string">&quot;https://jsonplaceholder.typicode.com/todos&quot;</span>)
+    .<span class="hljs-title function_ invoke__">query</span>(&amp;[(<span class="hljs-string">&quot;userId&quot;</span>, <span class="hljs-string">&quot;1&quot;</span>), (<span class="hljs-string">&quot;completed&quot;</span>, <span class="hljs-string">&quot;false&quot;</span>)]) <span class="hljs-comment">// ?userId=1&amp;completed=false</span>
+    .<span class="hljs-title function_ invoke__">header</span>(<span class="hljs-string">&quot;Accept-Language&quot;</span>, <span class="hljs-string">&quot;el-GR&quot;</span>)
+    .<span class="hljs-title function_ invoke__">send</span>().<span class="hljs-keyword">await</span>?
+    .<span class="hljs-title function_ invoke__">json</span>().<span class="hljs-keyword">await</span>?;
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">created</span>: Todo = client
+    .<span class="hljs-title function_ invoke__">post</span>(<span class="hljs-string">&quot;https://jsonplaceholder.typicode.com/todos&quot;</span>)
+    .<span class="hljs-title function_ invoke__">json</span>(&amp;Todo { user_id: <span class="hljs-number">1</span>, id: <span class="hljs-number">0</span>, title: <span class="hljs-string">&quot;Νέο&quot;</span>.<span class="hljs-title function_ invoke__">into</span>(), completed: <span class="hljs-literal">false</span> })
+    .<span class="hljs-title function_ invoke__">send</span>().<span class="hljs-keyword">await</span>?
+    .<span class="hljs-title function_ invoke__">json</span>().<span class="hljs-keyword">await</span>?;
+</code></pre><p>Το <code>.query()</code> κάνει σωστό URL-encoding (π.χ. ελληνικά, κενά), σαν το <code>http_build_query</code>.</p>
+<h3>6. <code>serde_json</code> χωρίς HTTP</h3>
+<pre><code class="hljs language-powershell">cargo add serde_json
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">json</span> = <span class="hljs-string">r#&quot;{&quot;userId&quot;:1,&quot;id&quot;:7,&quot;title&quot;:&quot;Γάλα&quot;,&quot;completed&quot;:true}&quot;#</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">t</span>: Todo = serde_json::<span class="hljs-title function_ invoke__">from_str</span>(json)?;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">back</span> = serde_json::<span class="hljs-title function_ invoke__">to_string_pretty</span>(&amp;t)?;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">any</span>: serde_json::Value = serde_json::<span class="hljs-title function_ invoke__">from_str</span>(json)?; <span class="hljs-comment">// χωρίς struct</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, any[<span class="hljs-string">&quot;title&quot;</span>]);                            <span class="hljs-comment">// &quot;Γάλα&quot;</span>
+</code></pre><p>Το <code>serde_json::Value</code> είναι σαν <code>json_decode($s, true)</code>: χρήσιμο για εξερεύνηση, αλλά για πραγματικό κώδικα προτίμησε structs.</p>
+<h3>7. Τύποι για «περιτύλιγμα» αποκρίσεων</h3>
+<p>Πολλά APIs επιστρέφουν <code>{ &quot;page&quot;: 1, &quot;results&quot;: [...] }</code>. Το μοντελοποιείς με generic:</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug, Deserialize)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Page</span>&lt;T&gt; {
+    page: <span class="hljs-type">u32</span>,
+    results: <span class="hljs-type">Vec</span>&lt;T&gt;,
+}
+</code></pre><p>Αυτό ακριβώς θα κάνουμε στο Σ/Κ με το TMDB.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week05/day04/exercise --name w05d04</code> και πρόσθεσε <code>tokio</code>, <code>serde</code>, <code>serde_json</code>, <code>reqwest</code> όπως στην ενότητα 1.</li>
+<li>Όρισε <code>struct Todo</code> και <code>struct User { id: u32, name: String, email: String }</code> (από το <code>https://jsonplaceholder.typicode.com/users/1</code>).</li>
+<li>Γράψε <code>async fn get_user(client: &amp;reqwest::Client, id: u32) -&gt; Result&lt;User, reqwest::Error&gt;</code> με <code>error_for_status()</code>.</li>
+<li>Γράψε <code>async fn todos_of(client: &amp;reqwest::Client, user_id: u32) -&gt; Result&lt;Vec&lt;Todo&gt;, reqwest::Error&gt;</code> με <code>.query(...)</code>.</li>
+<li>Στο <code>main</code> φέρε <strong>ταυτόχρονα</strong> με <code>tokio::join!</code> τον χρήστη 1 και τα todos του, και τύπωσε κάτι σαν «Leanne Graham: 11/20 ολοκληρωμένα» (μέτρα με <code>iter().filter(...)</code>).</li>
+<li>Ζήτησε το <code>/users/9999</code> και δες το <code>Err</code> που δίνει το <code>error_for_status()</code>. Βγάλ&#39; το και δες τι error παίρνεις τώρα (parse error).</li>
+<li>Μετέτρεψε έναν <code>User</code> σε JSON με <code>serde_json::to_string_pretty</code> και γράψ&#39; τον σε αρχείο <code>user.json</code> με <code>std::fs::write</code>.</li>
+<li><strong>Bonus:</strong> πρόσθεσε στο <code>User</code> πεδίο <code>website: Option&lt;String&gt;</code> και ένα πεδίο που <strong>δεν</strong> υπάρχει στο API με <code>#[serde(default)]</code>. Επιβεβαίωσε ότι το parse πετυχαίνει.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week05/day04/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 5 – Μέρα 4&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week05/day04/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week05/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week05/day05/index.html">Επόμενη →</a></footer>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 5 – Μέρα 2: Κοινή κατάσταση: Arc<Mutex<T>>, Send / Sync 🔒</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week05/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week05/day03/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 5 – Μέρα 2: Κοινή κατάσταση: <code>Arc&lt;Mutex&lt;T&gt;&gt;</code>, <code>Send</code> / <code>Sync</code> 🔒</h1>
+<p>Τα channels λύνουν πολλά, αλλά κάποιες φορές θέλεις πραγματικά <strong>κοινά δεδομένα</strong>: έναν μετρητή, ένα cache, τη λίστα με τις εργασίες που βλέπει το UI. Σήμερα βλέπουμε το πιο συνηθισμένο μοτίβο της Rust γι&#39; αυτό, και πώς ο compiler ξέρει τι επιτρέπεται να περάσει από thread σε thread.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Το πρόβλημα</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">count</span> = <span class="hljs-number">0</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">h</span> = std::thread::<span class="hljs-title function_ invoke__">spawn</span>(|| count += <span class="hljs-number">1</span>); <span class="hljs-comment">// ❌ δεν κάνει compile</span>
+</code></pre><p>Δύο threads που γράφουν στο ίδιο <code>count</code> = data race. Η Rust το σταματάει: ή ένα <code>&amp;mut</code>, ή πολλά <code>&amp;</code>, ποτέ και τα δύο. Χρειαζόμαστε (α) <strong>πολλούς ιδιοκτήτες</strong> και (β) <strong>αλλαγή με ασφάλεια</strong>.</p>
+<h3>2. <code>Arc&lt;T&gt;</code>: πολλοί ιδιοκτήτες ανάμεσα σε threads</h3>
+<p>Θυμάσαι το <code>Rc&lt;T&gt;</code> (εβδ. 4): reference counting για ένα thread. Το <code>Arc&lt;T&gt;</code> (<strong>A</strong>tomic <strong>R</strong>eference <strong>C</strong>ounted) κάνει το ίδιο με ατομικές πράξεις, άρα δουλεύει και ανάμεσα σε threads.</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::sync::Arc;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">config</span> = Arc::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;dark&quot;</span>));
+<span class="hljs-keyword">let</span> <span class="hljs-variable">c2</span> = Arc::<span class="hljs-title function_ invoke__">clone</span>(&amp;config); <span class="hljs-comment">// φθηνό: αυξάνει μόνο τον μετρητή</span>
+std::thread::<span class="hljs-title function_ invoke__">spawn</span>(<span class="hljs-keyword">move</span> || <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{c2}&quot;</span>)).<span class="hljs-title function_ invoke__">join</span>().<span class="hljs-title function_ invoke__">unwrap</span>();
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{config}&quot;</span>);
+</code></pre><p>Το <code>Arc</code> δίνει <strong>μόνο ανάγνωση</strong> (<code>&amp;T</code>). Για αλλαγή χρειάζεται κάτι ακόμα.</p>
+<h3>3. <code>Mutex&lt;T&gt;</code>: ένας κάθε φορά</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::sync::{Arc, Mutex};
+<span class="hljs-keyword">use</span> std::thread;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">counter</span> = Arc::<span class="hljs-title function_ invoke__">new</span>(Mutex::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-number">0</span>));
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">handles</span> = <span class="hljs-type">Vec</span>::<span class="hljs-title function_ invoke__">new</span>();
+
+    <span class="hljs-keyword">for</span> <span class="hljs-variable">_</span> <span class="hljs-keyword">in</span> <span class="hljs-number">0</span>..<span class="hljs-number">10</span> {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">counter</span> = Arc::<span class="hljs-title function_ invoke__">clone</span>(&amp;counter);
+        handles.<span class="hljs-title function_ invoke__">push</span>(thread::<span class="hljs-title function_ invoke__">spawn</span>(<span class="hljs-keyword">move</span> || {
+            <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">n</span> = counter.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">unwrap</span>(); <span class="hljs-comment">// MutexGuard&lt;i32&gt;</span>
+            *n += <span class="hljs-number">1</span>;
+        }));                                      <span class="hljs-comment">// εδώ το guard γίνεται drop → unlock</span>
+    }
+    <span class="hljs-keyword">for</span> <span class="hljs-variable">h</span> <span class="hljs-keyword">in</span> handles {
+        h.<span class="hljs-title function_ invoke__">join</span>().<span class="hljs-title function_ invoke__">unwrap</span>();
+    }
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, *counter.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">unwrap</span>()); <span class="hljs-comment">// 10</span>
+}
+</code></pre><ul>
+<li>Το <code>lock()</code> επιστρέφει <code>LockResult&lt;MutexGuard&lt;T&gt;&gt;</code>. Το guard συμπεριφέρεται σαν <code>&amp;mut T</code>.</li>
+<li>Δεν υπάρχει <code>unlock()</code>: το lock απελευθερώνεται όταν το guard βγει από scope (RAII).</li>
+<li>Το <code>lock()</code> γυρνάει <code>Err</code> μόνο αν κάποιο άλλο thread έκανε <code>panic!</code> κρατώντας το lock («poisoned»). Γι&#39; αυτό το <code>unwrap()</code> εδώ είναι αποδεκτό.</li>
+</ul>
+<p>💡 Η μεγάλη διαφορά από άλλες γλώσσες: τα δεδομένα είναι <strong>μέσα</strong> στο <code>Mutex</code>. Δεν γίνεται να τα αγγίξεις χωρίς lock, γιατί δεν έχεις άλλο τρόπο να τα φτάσεις.</p>
+<h3>4. Κράτα το lock όσο λιγότερο γίνεται</h3>
+<pre><code class="hljs language-rust"><span class="hljs-comment">// ⚠️ κακό: το lock κρατιέται όσο κοιμάται το thread</span>
+<span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">list</span> = shared.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">unwrap</span>();
+list.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-title function_ invoke__">fetch_slow</span>());
+
+<span class="hljs-comment">// ✅ καλό: η αργή δουλειά γίνεται πρώτα, το lock για λίγα μικροδευτερόλεπτα</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">item</span> = <span class="hljs-title function_ invoke__">fetch_slow</span>();
+shared.<span class="hljs-title function_ invoke__">lock</span>().<span class="hljs-title function_ invoke__">unwrap</span>().<span class="hljs-title function_ invoke__">push</span>(item);
+</code></pre><p>⚠️ <strong>Deadlock:</strong> αν ένα thread κρατάει το lock A και περιμένει το B, και ένα άλλο το ανάποδο, κολλάνε για πάντα. Ο compiler <strong>δεν</strong> σε προστατεύει από αυτό. Κανόνας: ένα lock τη φορά, για λίγο.</p>
+<h3>5. <code>RwLock</code> και atomics</h3>
+<table>
+<thead>
+<tr>
+<th>Τύπος</th>
+<th>Πότε</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Mutex&lt;T&gt;</code></td>
+<td>γενική περίπτωση, ένας κάθε φορά</td>
+</tr>
+<tr>
+<td><code>RwLock&lt;T&gt;</code></td>
+<td>πολλοί αναγνώστες (<code>read()</code>) ή ένας γραφέας (<code>write()</code>), όταν οι αναγνώσεις είναι πολύ περισσότερες</td>
+</tr>
+<tr>
+<td><code>AtomicUsize</code>, <code>AtomicBool</code></td>
+<td>απλός μετρητής ή σημαία, χωρίς lock</td>
+</tr>
+</tbody></table>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::sync::atomic::{AtomicUsize, Ordering};
+<span class="hljs-keyword">static</span> HITS: AtomicUsize = AtomicUsize::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-number">0</span>);
+HITS.<span class="hljs-title function_ invoke__">fetch_add</span>(<span class="hljs-number">1</span>, Ordering::Relaxed);
+</code></pre><h3>6. <code>Send</code> και <code>Sync</code>: πώς το ξέρει ο compiler</h3>
+<p>Δύο <strong>marker traits</strong>, χωρίς μεθόδους, που ο compiler υλοποιεί αυτόματα:</p>
+<ul>
+<li><code>T: Send</code> → μια τιμή <code>T</code> μπορεί να <strong>μεταφερθεί</strong> σε άλλο thread.</li>
+<li><code>T: Sync</code> → μια <code>&amp;T</code> μπορεί να <strong>μοιραστεί</strong> ανάμεσα σε threads.</li>
+</ul>
+<p>Το <code>thread::spawn</code> ζητάει <code>F: Send + &#39;static</code>. Το <code>Rc</code> <strong>δεν</strong> είναι <code>Send</code> (ο μετρητής του δεν είναι ατομικός):</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">data</span> = std::rc::Rc::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-number">5</span>);
+std::thread::<span class="hljs-title function_ invoke__">spawn</span>(<span class="hljs-keyword">move</span> || <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{data}&quot;</span>));
+<span class="hljs-comment">// ❌ error[E0277]: `Rc&lt;i32&gt;` cannot be sent between threads safely</span>
+</code></pre><table>
+<thead>
+<tr>
+<th>Τύπος</th>
+<th><code>Send</code></th>
+<th><code>Sync</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>i32</code>, <code>String</code>, <code>Vec&lt;T&gt;</code> (αν <code>T: Send</code>)</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>Rc&lt;T&gt;</code></td>
+<td>❌</td>
+<td>❌</td>
+</tr>
+<tr>
+<td><code>RefCell&lt;T&gt;</code></td>
+<td>✅</td>
+<td>❌</td>
+</tr>
+<tr>
+<td><code>Arc&lt;T&gt;</code> (αν <code>T: Send + Sync</code>)</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>Mutex&lt;T&gt;</code> (αν <code>T: Send</code>)</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+</tbody></table>
+<p>✅ <strong>Καλή πρακτική:</strong> single-thread → <code>Rc&lt;RefCell&lt;T&gt;&gt;</code>. Πολλά threads → <code>Arc&lt;Mutex&lt;T&gt;&gt;</code>. Ίδια ιδέα, άλλο «κόστος».</p>
+<h3>7. Scoped threads: δανεισμός χωρίς <code>Arc</code></h3>
+<p>Αν τα threads τελειώνουν πριν επιστρέψει η function, το <code>thread::scope</code> σού επιτρέπει να δανειστείς τοπικές μεταβλητές:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">numbers</span> = <span class="hljs-built_in">vec!</span>[<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>, <span class="hljs-number">4</span>];
+<span class="hljs-keyword">let</span> (left, right) = numbers.<span class="hljs-title function_ invoke__">split_at</span>(<span class="hljs-number">2</span>);
+std::thread::<span class="hljs-title function_ invoke__">scope</span>(|s| {
+    s.<span class="hljs-title function_ invoke__">spawn</span>(|| <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:?}&quot;</span>, left));
+    s.<span class="hljs-title function_ invoke__">spawn</span>(|| <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:?}&quot;</span>, right));
+}); <span class="hljs-comment">// εδώ γίνεται αυτόματα join σε όλα</span>
+</code></pre><h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week05/day02/exercise --name w05d02</code>.</li>
+<li>Φτιάξε <code>struct Bank { balance: i64 }</code> και τύλιξέ το σε <code>Arc&lt;Mutex&lt;Bank&gt;&gt;</code>.</li>
+<li>Ξεκίνα 8 threads· το καθένα κάνει 1000 φορές κατάθεση 1 (κράτα το lock μόνο για την πρόσθεση). Στο τέλος το υπόλοιπο πρέπει να είναι 8000.</li>
+<li>Ξαναγράψε τον μετρητή με <code>AtomicI64</code> (<code>fetch_add</code>) αντί για <code>Mutex</code> και σύγκρινε με <code>Instant</code> ποιο είναι πιο γρήγορο.</li>
+<li>Δοκίμασε να βάλεις <code>Rc&lt;RefCell&lt;Bank&gt;&gt;</code> αντί για <code>Arc&lt;Mutex&lt;Bank&gt;&gt;</code>. Διάβασε το error E0277 και γράψε σε σχόλιο ποιο trait λείπει.</li>
+<li>Φτιάξε <code>Arc&lt;RwLock&lt;Vec&lt;String&gt;&gt;&gt;</code> με ένα thread «γραφέα» που προσθέτει 5 ονόματα και 3 threads «αναγνώστες» που τυπώνουν το <code>len()</code>.</li>
+<li>Με <code>thread::scope</code> μοίρασε ένα <code>Vec&lt;u64&gt;</code> 1..=100 σε 4 κομμάτια (<code>chunks(25)</code>), υπολόγισε το άθροισμα κάθε κομματιού σε δικό του thread και πρόσθεσέ τα (πρέπει να βγει 5050).</li>
+<li><strong>Bonus:</strong> γράψε επίτηδες ένα deadlock με δύο <code>Mutex</code> που κλειδώνονται με αντίθετη σειρά σε δύο threads. Δες το να κρέμεται και διόρθωσέ το κλειδώνοντας πάντα με την ίδια σειρά.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week05/day02/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 5 – Μέρα 2&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week05/day02/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week05/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week05/day03/index.html">Επόμενη →</a></footer>
+</body>
+</html>

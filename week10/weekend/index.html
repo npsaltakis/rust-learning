@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 10 – Σαββατοκύριακο: movies-core σε native Android app 📲</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week10/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week10/quiz/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 10 – Σαββατοκύριακο: <code>movies-core</code> σε native Android app 📲</h1>
+<p><strong>Χρόνος:</strong> 1 ώρα.</p>
+<p>Ενώνεις τα κομμάτια της εβδομάδας σε μια ολοκληρωμένη native app: <strong>Αναζήτηση</strong>, <strong>Αγαπημένα</strong> και <strong>Ρυθμίσεις</strong>, με Jetpack Compose μπροστά και το ίδιο <code>movies-core</code> (μέσω <code>movies-ffi</code>) πίσω. Είναι η ίδια λογική που τρέχει στο Tauri desktop και στο Tauri Android: γραμμένη μία φορά.</p>
+<h2>Τι φτιάχνεις</h2>
+<p>Το <code>projects/movies-android/</code> με:</p>
+<ul>
+<li><strong>Αναζήτηση:</strong> πεδίο, λίστα αποτελεσμάτων, ☆/★ για αγαπημένα (Μέρα 4).</li>
+<li><strong>Αγαπημένα:</strong> λίστα από τη SQLite της Rust, ταξινόμηση με <code>SortOrder</code>, αφαίρεση.</li>
+<li><strong>Ρυθμίσεις:</strong> ο χρήστης βάζει το δικό του TMDB key, αποθηκεύεται τοπικά, και η app το δίνει στη Rust.</li>
+<li>Κάτω μπάρα πλοήγησης (<code>NavigationBar</code>) ανάμεσα στις τρεις οθόνες.</li>
+</ul>
+<h2>Βήματα</h2>
+<h3>1. Η Rust είναι έτοιμη;</h3>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> projects/movies<span class="hljs-literal">-android</span>
+.\<span class="hljs-built_in">build-rust</span>.ps1
+</code></pre><p>Το <code>movies-ffi</code> πρέπει να έχει όσα έφτιαξες τη Μέρα 2: <code>search</code>, <code>add_favorite</code>, <code>remove_favorite</code>, <code>is_favorite</code>, <code>list_favorites(order)</code>, <code>set_api_key</code>. Αν λείπει κάτι, το προσθέτεις <strong>στη Rust</strong> και ξανατρέχεις το script. Η Kotlin δεν γράφει ποτέ SQL ούτε HTTP.</p>
+<h3>2. Το key από τις ρυθμίσεις</h3>
+<p>Το key αποθηκεύεται στα <code>SharedPreferences</code> της app (ιδιωτικός φάκελος, σβήνεται με την απεγκατάσταση) και δίνεται στη Rust στο ξεκίνημα:</p>
+<pre><code class="hljs language-kotlin"><span class="hljs-keyword">class</span> <span class="hljs-title class_">MoviesApplication</span> : <span class="hljs-type">Application</span>() {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">val</span> prefs <span class="hljs-keyword">by</span> lazy { getSharedPreferences(<span class="hljs-string">&quot;settings&quot;</span>, MODE_PRIVATE) }
+
+    <span class="hljs-keyword">val</span> core: MoviesApp <span class="hljs-keyword">by</span> lazy {
+        MoviesApp(
+            filesDir.resolve(<span class="hljs-string">&quot;movies.db&quot;</span>).absolutePath,
+            prefs.getString(<span class="hljs-string">&quot;tmdb_api_key&quot;</span>, <span class="hljs-literal">null</span>),
+        )
+    }
+
+    <span class="hljs-function"><span class="hljs-keyword">fun</span> <span class="hljs-title">saveApiKey</span><span class="hljs-params">(key: <span class="hljs-type">String</span>)</span></span> {
+        prefs.edit().putString(<span class="hljs-string">&quot;tmdb_api_key&quot;</span>, key.trim()).apply()
+        core.setApiKey(key.trim())
+    }
+
+    <span class="hljs-function"><span class="hljs-keyword">fun</span> <span class="hljs-title">hasApiKey</span><span class="hljs-params">()</span></span>: <span class="hljs-built_in">Boolean</span> = !prefs.getString(<span class="hljs-string">&quot;tmdb_api_key&quot;</span>, <span class="hljs-literal">null</span>).isNullOrBlank()
+}
+</code></pre><p>⚠️ Ίδιος κανόνας με την εβδ. 9: <strong>κανένα</strong> προσωπικό key μέσα στο APK ή στο git. Το <code>BuildConfig</code> key της Μέρας 4 αφαιρείται τώρα.</p>
+<h3>3. Ο ViewModel των αγαπημένων</h3>
+<pre><code class="hljs language-kotlin"><span class="hljs-keyword">class</span> <span class="hljs-title class_">FavoritesViewModel</span>(application: Application) : AndroidViewModel(application) {
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">val</span> core = (application <span class="hljs-keyword">as</span> MoviesApplication).core
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">val</span> _favorites = MutableStateFlow&lt;List&lt;FfiMovie&gt;&gt;(emptyList())
+    <span class="hljs-keyword">val</span> favorites: StateFlow&lt;List&lt;FfiMovie&gt;&gt; = _favorites.asStateFlow()
+
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">val</span> _order = MutableStateFlow(SortOrder.TITLE)
+    <span class="hljs-keyword">val</span> order: StateFlow&lt;SortOrder&gt; = _order.asStateFlow()
+
+    <span class="hljs-function"><span class="hljs-keyword">fun</span> <span class="hljs-title">refresh</span><span class="hljs-params">()</span></span> {
+        viewModelScope.launch {
+            _favorites.value = withContext(Dispatchers.IO) { core.listFavorites(_order.value) }
+        }
+    }
+
+    <span class="hljs-function"><span class="hljs-keyword">fun</span> <span class="hljs-title">setOrder</span><span class="hljs-params">(order: <span class="hljs-type">SortOrder</span>)</span></span> {
+        _order.value = order
+        refresh()
+    }
+
+    <span class="hljs-function"><span class="hljs-keyword">fun</span> <span class="hljs-title">remove</span><span class="hljs-params">(movie: <span class="hljs-type">FfiMovie</span>)</span></span> {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { core.removeFavorite(movie.id) }
+            refresh()
+        }
+    }
+}
+</code></pre><p>Κάλεσε <code>refresh()</code> με <code>LaunchedEffect(Unit) { vm.refresh() }</code> όταν ανοίγει η οθόνη, ώστε να φαίνονται όσα πρόσθεσες από την Αναζήτηση. Το <code>listFavorites</code> μπορεί να πετάξει <code>FfiException</code>: τύλιξέ το σε <code>try/catch</code> όπως στη Μέρα 4.</p>
+<h3>4. Πλοήγηση χωρίς extra βιβλιοθήκη</h3>
+<pre><code class="hljs language-kotlin"><span class="hljs-keyword">enum</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Tab</span>(<span class="hljs-keyword">val</span> label: String) { SEARCH(<span class="hljs-string">&quot;Αναζήτηση&quot;</span>), FAVORITES(<span class="hljs-string">&quot;Αγαπημένα&quot;</span>), SETTINGS(<span class="hljs-string">&quot;Ρυθμίσεις&quot;</span>) }
+
+<span class="hljs-meta">@Composable</span>
+<span class="hljs-function"><span class="hljs-keyword">fun</span> <span class="hljs-title">MoviesRoot</span><span class="hljs-params">(startTab: <span class="hljs-type">Tab</span>)</span></span> {
+    <span class="hljs-keyword">var</span> tab <span class="hljs-keyword">by</span> rememberSaveable { mutableStateOf(startTab) }
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                Tab.entries.forEach { t -&gt;
+                    NavigationBarItem(
+                        selected = tab == t,
+                        onClick = { tab = t },
+                        icon = { Text(<span class="hljs-keyword">if</span> (t == Tab.SEARCH) <span class="hljs-string">&quot;🔍&quot;</span> <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> (t == Tab.FAVORITES) <span class="hljs-string">&quot;★&quot;</span> <span class="hljs-keyword">else</span> <span class="hljs-string">&quot;⚙&quot;</span>) },
+                        label = { Text(t.label) },
+                    )
+                }
+            }
+        },
+    ) { innerPadding -&gt;
+        <span class="hljs-keyword">val</span> m = Modifier.padding(innerPadding)
+        <span class="hljs-keyword">when</span> (tab) {
+            Tab.SEARCH -&gt; SearchScreen(modifier = m)
+            Tab.FAVORITES -&gt; FavoritesScreen(modifier = m)
+            Tab.SETTINGS -&gt; SettingsScreen(modifier = m)
+        }
+    }
+}
+</code></pre><p>Στη <code>MainActivity</code>: <code>MoviesRoot(if ((application as MoviesApplication).hasApiKey()) Tab.SEARCH else Tab.SETTINGS)</code>. Χωρίς key, ο χρήστης ξεκινάει από τις Ρυθμίσεις.</p>
+<h3>5. Ρυθμίσεις</h3>
+<p><code>SettingsScreen</code> με <code>OutlinedTextField</code> (<code>visualTransformation = PasswordVisualTransformation()</code>), κουμπί «Αποθήκευση» που καλεί <code>saveApiKey</code>, και ένα κείμενο «Δωρεάν key από το themoviedb.org → Settings → API».</p>
+<h2>Κριτήρια επιτυχίας</h2>
+<ul>
+<li><input disabled="" type="checkbox"> <code>.\build-rust.ps1</code> χτίζει τα <code>.so</code> (arm64-v8a, x86_64) και ξαναπαράγει το <code>movies_ffi.kt</code> χωρίς λάθη</li>
+<li><input disabled="" type="checkbox"> Η app ανοίγει στις Ρυθμίσεις όταν δεν υπάρχει key και στην Αναζήτηση όταν υπάρχει</li>
+<li><input disabled="" type="checkbox"> Αναζήτηση «Matrix» δείχνει αποτελέσματα, με «φορτώνει...» όσο περιμένει</li>
+<li><input disabled="" type="checkbox"> ☆ → ★ προσθέτει στα αγαπημένα· η οθόνη Αγαπημένα τα δείχνει, με ταξινόμηση τίτλος/βαθμολογία/έτος</li>
+<li><input disabled="" type="checkbox"> Τα αγαπημένα <strong>επιβιώνουν</strong> κλείσιμο της app και επανεκκίνηση του emulator</li>
+<li><input disabled="" type="checkbox"> Καμία κλήση στη Rust στο main thread (όλες σε <code>withContext(Dispatchers.IO)</code>)</li>
+<li><input disabled="" type="checkbox"> Περιστροφή της συσκευής δεν χάνει αποτελέσματα ούτε την καρτέλα</li>
+<li><input disabled="" type="checkbox"> Κανένα key στο git (<code>git grep -i tmdb</code> για έλεγχο), <code>jniLibs/</code> και <code>uniffi/</code> στο <code>.gitignore</code></li>
+<li><input disabled="" type="checkbox"> Καμία γραμμή SQL ή HTTP στην Kotlin: όλη η λογική στο <code>movies-core</code></li>
+</ul>
+<h2>Bonus</h2>
+<ul>
+<li>Αφίσες: το <code>poster_path</code> του TMDB γίνεται URL με το base των εικόνων του TMDB. Φόρτωσέ τες με τη βιβλιοθήκη <strong>Coil</strong> (<code>AsyncImage</code>).</li>
+<li>Βάλε το <code>cargo ndk</code> να τρέχει από το Gradle πριν από κάθε build (υπάρχει και plugin της Mozilla, <code>rust-android-gradle</code>), ώστε να μη ξεχνάς το script.</li>
+<li>Σύγκρινε μέγεθος APK: Tauri app της εβδ. 9 vs native app. Πού οφείλεται η διαφορά;</li>
+<li>Με Mac: ίδιες τρεις οθόνες σε SwiftUI πάνω στο XCFramework της Μέρας 5.</li>
+</ul>
+<h2>Κλείσιμο της εβδομάδας</h2>
+<p>Τσέκαρε το Σαββατοκύριακο (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 10 – Σ/Κ&quot;</code>, <code>git push</code>. Μετά λύσε το κουίζ της εβδομάδας: οι ερωτήσεις για Objects και threads είναι αυτές που σώζουν από crashes στην πράξη.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week10/weekend/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week10/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week10/quiz/index.html">Επόμενη →</a></footer>
+</body>
+</html>

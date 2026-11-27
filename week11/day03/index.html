@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 11 – Μέρα 3: Router, async δεδομένα, use_resource 🧭</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week11/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week11/day04/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 11 – Μέρα 3: Router, async δεδομένα, <code>use_resource</code> 🧭</h1>
+<p>Μια πραγματική app έχει πολλές οθόνες και φέρνει δεδομένα από το δίκτυο. Στο React θα έβαζες React Router και <code>useEffect</code> + <code>fetch</code> (ή React Query). Στο Dioxus έχουμε έναν <strong>type-safe router</strong> πάνω σε <code>enum</code> και το <code>use_resource</code> για async εργασίες.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Ενεργοποίηση του router</h3>
+<p>Ο router είναι feature του crate <code>dioxus</code>:</p>
+<pre><code class="hljs language-toml"><span class="hljs-section">[dependencies]</span>
+<span class="hljs-attr">dioxus</span> = { version = <span class="hljs-string">&quot;0.7.0&quot;</span>, features = [<span class="hljs-string">&quot;router&quot;</span>] }   <span class="hljs-comment"># η έκδοση που έβαλε ο dx new</span>
+</code></pre><p>Αν στο <code>dx new</code> απαντήσεις «true» στον router, το βάζει μόνος του.</p>
+<h3>2. Οι διαδρομές είναι ένα <code>enum</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> dioxus::prelude::*;
+
+<span class="hljs-meta">#[derive(Routable, Clone, PartialEq)]</span>
+<span class="hljs-meta">#[rustfmt::skip]</span>
+<span class="hljs-keyword">enum</span> <span class="hljs-title class_">Route</span> {
+    <span class="hljs-meta">#[layout(NavBar)]</span>
+        <span class="hljs-meta">#[route(<span class="hljs-string">&quot;/&quot;</span>)]</span>
+        Home {},
+        <span class="hljs-meta">#[route(<span class="hljs-string">&quot;/dog/:breed&quot;</span>)]</span>
+        Dog { breed: <span class="hljs-type">String</span> },
+    <span class="hljs-meta">#[end_layout]</span>
+    <span class="hljs-meta">#[route(<span class="hljs-string">&quot;/:..route&quot;</span>)]</span>
+    NotFound { route: <span class="hljs-type">Vec</span>&lt;<span class="hljs-type">String</span>&gt; },
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    dioxus::<span class="hljs-title function_ invoke__">launch</span>(App);
+}
+
+<span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">App</span>() <span class="hljs-punctuation">-&gt;</span> Element {
+    rsx! { Router::&lt;Route&gt; {} }
+}
+</code></pre><ul>
+<li>Κάθε variant αντιστοιχεί σε ένα <strong>component με το ίδιο όνομα</strong> (<code>Home</code>, <code>Dog</code>, <code>NotFound</code>).</li>
+<li>Τα πεδία του variant (<code>breed</code>) γίνονται props του component και γεμίζουν από το URL (<code>:breed</code>).</li>
+<li>Το <code>#[layout(NavBar)]</code> τυλίγει τις διαδρομές σε ένα κοινό component (σαν <code>&lt;Outlet /&gt;</code> στο React Router).</li>
+<li>Το <code>#[rustfmt::skip]</code> απλώς κρατάει τις εσοχές για να διαβάζεται.</li>
+</ul>
+<p>💡 Σε desktop και mobile δεν υπάρχει γραμμή διευθύνσεων, αλλά ο router δουλεύει κανονικά (κρατάει ιστορικό στη μνήμη).</p>
+<h3>3. Layout, <code>Link</code> και <code>Outlet</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">NavBar</span>() <span class="hljs-punctuation">-&gt;</span> Element {
+    rsx! {
+        nav {
+            Link { to: Route::Home {}, <span class="hljs-string">&quot;Αρχική&quot;</span> }
+            Link { to: Route::Dog { breed: <span class="hljs-string">&quot;hound&quot;</span>.<span class="hljs-title function_ invoke__">into</span>() }, <span class="hljs-string">&quot;Hound&quot;</span> }
+        }
+        Outlet::&lt;Route&gt; {}      <span class="hljs-comment">// εδώ μπαίνει η τρέχουσα σελίδα</span>
+    }
+}
+
+<span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">NotFound</span>(route: <span class="hljs-type">Vec</span>&lt;<span class="hljs-type">String</span>&gt;) <span class="hljs-punctuation">-&gt;</span> Element {
+    rsx! { h1 { <span class="hljs-string">&quot;Δεν βρέθηκε: {route:?}&quot;</span> } }
+}
+</code></pre><p>Το <code>Link { to: Route::... }</code> είναι <strong>ελεγμένο από τον compiler</strong>: αν μετονομάσεις ή σβήσεις μια διαδρομή, κάθε λάθος link σκάει στο compile. Στο React Router ένα <code>to=&quot;/dgo&quot;</code> θα το έβρισκες στην παραγωγή.</p>
+<h3>4. Πλοήγηση από κώδικα</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">nav</span> = <span class="hljs-title function_ invoke__">use_navigator</span>();
+rsx! {
+    button { onclick: <span class="hljs-keyword">move</span> |_| { nav.<span class="hljs-title function_ invoke__">push</span>(Route::Home {}); }, <span class="hljs-string">&quot;Πίσω στην αρχική&quot;</span> }
+    button { onclick: <span class="hljs-keyword">move</span> |_| nav.<span class="hljs-title function_ invoke__">go_back</span>(), <span class="hljs-string">&quot;Πίσω&quot;</span> }
+}
+</code></pre><p>Σαν το <code>useNavigate()</code> του React Router.</p>
+<h3>5. <code>use_resource</code>: async δεδομένα</h3>
+<pre><code class="hljs language-powershell">cargo add reqwest <span class="hljs-literal">--features</span> json
+cargo add serde <span class="hljs-literal">--features</span> derive
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(serde::Deserialize, Clone, PartialEq)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">DogApi</span> { message: <span class="hljs-type">String</span> }
+
+<span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">Dog</span>(breed: <span class="hljs-type">String</span>) <span class="hljs-punctuation">-&gt;</span> Element {
+    <span class="hljs-comment">// Τα props είναι απλές τιμές· τα κάνουμε signal για να «ακούει» το resource</span>
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">breed_sig</span> = <span class="hljs-title function_ invoke__">use_signal</span>(|| breed.<span class="hljs-title function_ invoke__">clone</span>());
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">dog</span> = <span class="hljs-title function_ invoke__">use_resource</span>(<span class="hljs-keyword">move</span> || {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">b</span> = <span class="hljs-title function_ invoke__">breed_sig</span>();
+        <span class="hljs-keyword">async</span> <span class="hljs-keyword">move</span> {
+            <span class="hljs-keyword">let</span> <span class="hljs-variable">url</span> = <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;https://dog.ceo/api/breed/{b}/images/random&quot;</span>);
+            reqwest::<span class="hljs-title function_ invoke__">get</span>(url).<span class="hljs-keyword">await</span>?.json::&lt;DogApi&gt;().<span class="hljs-keyword">await</span>
+        }
+    });
+
+    <span class="hljs-keyword">match</span> &amp;*dog.<span class="hljs-title function_ invoke__">read_unchecked</span>() {
+        <span class="hljs-title function_ invoke__">Some</span>(<span class="hljs-title function_ invoke__">Ok</span>(d)) =&gt; rsx! {
+            img { src: <span class="hljs-string">&quot;{d.message}&quot;</span>, max_width: <span class="hljs-string">&quot;400px&quot;</span> }
+            button { onclick: <span class="hljs-keyword">move</span> |_| dog.<span class="hljs-title function_ invoke__">restart</span>(), <span class="hljs-string">&quot;Άλλος σκύλος&quot;</span> }
+        },
+        <span class="hljs-title function_ invoke__">Some</span>(<span class="hljs-title function_ invoke__">Err</span>(e)) =&gt; rsx! { p { <span class="hljs-string">&quot;Σφάλμα: {e}&quot;</span> } },
+        <span class="hljs-literal">None</span> =&gt; rsx! { p { <span class="hljs-string">&quot;Φόρτωση...&quot;</span> } },
+    }
+}
+</code></pre><table>
+<thead>
+<tr>
+<th>React</th>
+<th>Dioxus</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>useEffect(() =&gt; { fetch(...).then(setData) }, [breed])</code></td>
+<td><code>use_resource(move || async move { ... })</code></td>
+</tr>
+<tr>
+<td><code>isLoading</code></td>
+<td>η τιμή είναι <code>None</code></td>
+</tr>
+<tr>
+<td><code>refetch()</code> (React Query)</td>
+<td><code>dog.restart()</code></td>
+</tr>
+<tr>
+<td>dependency array</td>
+<td>τα signals που διαβάζεις μέσα στο closure</td>
+</tr>
+</tbody></table>
+<ul>
+<li>Το resource τρέχει <strong>μετά</strong> το πρώτο render. Μέχρι να τελειώσει, το <code>read()</code> δίνει <code>None</code>, μετά <code>Some(αποτέλεσμα)</code>.</li>
+<li>Αν αλλάξει signal που διάβασες στο closure, το future ξανατρέχει αυτόματα. Γι&#39; αυτό διαβάζουμε το <code>breed_sig()</code> <strong>πριν</strong> το <code>async move</code>.</li>
+<li>Το <code>use_signal(|| breed.clone())</code> κρατάει την <strong>πρώτη</strong> τιμή του prop. Εδώ αρκεί, γιατί κάθε <code>Link</code> από την αρχική φτιάχνει νέο <code>Dog</code>. Αν ένα component μένει στην οθόνη και του αλλάζουν τα props, δες στα docs του 0.7 την ενότητα για reactive props (<code>use_reactive!</code>).</li>
+<li>Το <code>read_unchecked()</code> είναι αυτό που δείχνουν τα docs για <code>match</code> πάνω στο αποτέλεσμα: επιστρέφει δανεισμό που δεν «δένεται» με το lifetime του component.</li>
+</ul>
+<p>⚠️ Σε κινητό, το δίκτυο χρειάζεται TLS που κάνει cross-compile χωρίς OpenSSL. Στο <strong>reqwest 0.13</strong> η προεπιλογή είναι πλέον <code>rustls</code> (στο 0.12 έπρεπε <code>--no-default-features --features json,rustls-tls</code>). Δες ποια έκδοση έβαλε το <code>cargo add</code> και κράτα τη ρύθμιση ίδια με το <code>movies-core</code> της εβδ. 5.</p>
+<h3>6. Async χωρίς αποτέλεσμα: <code>spawn</code></h3>
+<p>Για «φωτιά και ξέχνα» (π.χ. αποθήκευση όταν πατηθεί κουμπί):</p>
+<pre><code class="hljs language-rust">button {
+    onclick: <span class="hljs-keyword">move</span> |_| {
+        <span class="hljs-title function_ invoke__">spawn</span>(<span class="hljs-keyword">async</span> <span class="hljs-keyword">move</span> {
+            <span class="hljs-comment">// await κάτι, μετά ενημέρωσε ένα signal</span>
+        });
+    },
+    <span class="hljs-string">&quot;Αποθήκευση&quot;</span>
+}
+</code></pre><p>Τα tasks του <code>spawn</code> ακυρώνονται αυτόματα όταν φύγει το component από την οθόνη.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> μη βάζεις <code>.unwrap()</code> σε δικτυακά αιτήματα μέσα στο <code>use_resource</code>: επέστρεψε <code>Result</code> και δείξε το σφάλμα στο UI. Ένα panic σε mobile app κλείνει ολόκληρη την εφαρμογή.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>dx new dog-browser</code> (Bare-bones, router: <strong>true</strong>, default platform Desktop). Έλεγξε ότι το <code>Cargo.toml</code> έχει <code>features = [&quot;router&quot;]</code>.</li>
+<li><code>cargo add reqwest --features json</code> και <code>cargo add serde --features derive</code>.</li>
+<li>Γράψε το <code>enum Route</code> με <code>Home {}</code>, <code>Dog { breed: String }</code> και <code>NotFound</code>.</li>
+<li>Φτιάξε <code>NavBar</code> με <code>Link</code> προς την αρχική και <code>Outlet::&lt;Route&gt; {}</code>.</li>
+<li>Στο <code>Home</code>, ένα <code>ul</code> με 4 ράτσες (<code>hound</code>, <code>pug</code>, <code>husky</code>, <code>beagle</code>), η καθεμία <code>Link</code> προς <code>Route::Dog { breed: ... }</code>.</li>
+<li>Γράψε το <code>Dog</code> με <code>use_resource</code> όπως στη θεωρία, με κουμπί «Άλλος σκύλος».</li>
+<li>Δοκίμασε μια λάθος ράτσα (π.χ. <code>Route::Dog { breed: &quot;xyz&quot;.into() }</code>) και δες ότι εμφανίζεται μήνυμα σφάλματος και όχι crash.</li>
+<li><strong>Bonus:</strong> φέρε τη λίστα ρατσών από <code>https://dog.ceo/api/breeds/list/all</code> με δεύτερο <code>use_resource</code> στο <code>Home</code> (το <code>message</code> εκεί είναι <code>HashMap&lt;String, Vec&lt;String&gt;&gt;</code>).</li>
+</ol>
+<p>Τρέξιμο: <code>dx serve --desktop</code> μέσα στο <code>projects/dog-browser</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 11 – Μέρα 3&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week11/day03/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week11/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week11/day04/index.html">Επόμενη →</a></footer>
+</body>
+</html>

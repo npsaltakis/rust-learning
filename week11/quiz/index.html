@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📝 Κουίζ · Εβδ. 11: Dioxus</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week11/weekend/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week12/day01/index.html">Επόμενη →</a></header>
+<main><h1>📝 Κουίζ · Εβδ. 11: Dioxus</h1>
+<p class="muted">14 ερωτήσεις, Σωστό/Λάθος και πολλαπλής επιλογής. Διάλεξε μια απάντηση για να δεις αν είναι σωστή και γιατί. Δεν μετράει στην πρόοδο, είναι για να δεις τι θυμάσαι.</p>
+<ol class="quiz" data-quiz="rust-learning/week11"><li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Στο Dioxus desktop γράφεις το UI σε JavaScript/React και τη λογική σε Rust, όπως στο Tauri.</div><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Στο Dioxus και το UI γράφεται σε Rust με το <code>rsx!</code>. Χρησιμοποιεί WebView για να δείξει HTML/CSS, αλλά δεν τρέχει δικό σου JavaScript.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι κάνει ο <code>dx</code> όταν τρέχεις <code>dx serve --desktop</code>;</div><div class="opts"><button type="button" class="opt">Δημιουργεί installer <code>.msi</code></button><button type="button" class="opt">Ανοίγει την app στον browser</button><button type="button" class="opt" data-ok="1">Χτίζει με <code>--no-default-features --features desktop</code> και ανοίγει παράθυρο</button><button type="button" class="opt">Χτίζει για όλες τις πλατφόρμες ταυτόχρονα</button></div><div class="expl" hidden><p>Κάθε πλατφόρμα είναι Cargo feature (<code>desktop</code>, <code>mobile</code>, <code>web</code>) και ο <code>dx</code> ενεργοποιεί μόνο το σωστό.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι εμφανίζεται μετά από δύο κλικ;</div><pre><code class="hljs language-rust"><span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">App</span>() <span class="hljs-punctuation">-&gt;</span> Element {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">count</span> = <span class="hljs-title function_ invoke__">use_signal</span>(|| <span class="hljs-number">10</span>);
+    rsx! {
+        button { onclick: <span class="hljs-keyword">move</span> |_| count += <span class="hljs-number">5</span>, <span class="hljs-string">&quot;Μετρητής: {count}&quot;</span> }
+    }
+}
+</code></pre><div class="opts"><button type="button" class="opt">Δεν κάνει compile, λείπει το <code>set</code></button><button type="button" class="opt"><code>Μετρητής: 10</code></button><button type="button" class="opt" data-ok="1"><code>Μετρητής: 20</code></button><button type="button" class="opt"><code>Μετρητής: 15</code></button></div><div class="expl" hidden><p>Το <code>Signal</code> υποστηρίζει <code>+=</code> και κάθε αλλαγή προκαλεί re-render: 10 → 15 → 20.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Ένα <code>Signal&lt;T&gt;</code> είναι <code>Copy</code>, γι&#39; αυτό μπορείς να το χρησιμοποιήσεις σε πολλά <code>move</code> closures χωρίς <code>clone()</code>.</div><div class="opts tf"><button type="button" class="opt" data-ok="1">Σωστό</button><button type="button" class="opt">Λάθος</button></div><div class="expl" hidden><p>Η τιμή ζει σε κεντρικό αποθετήριο του component. Το ίδιο το <code>Signal</code> είναι ένα μικρό «χερούλι» που αντιγράφεται φθηνά.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Ποιο είναι το αντίστοιχο του React <code>useMemo(() =&gt; items.length, [items])</code>;</div><div class="opts"><button type="button" class="opt" data-ok="1"><code>use_memo(move || items.read().len())</code></button><button type="button" class="opt"><code>use_signal(move || items.len())</code></button><button type="button" class="opt"><code>use_resource(move || items.len())</code></button><button type="button" class="opt"><code>use_effect(move || items.read().len())</code></button></div><div class="expl" hidden><p>Το <code>use_memo</code> ξανατρέχει όταν αλλάξει κάποιο signal που διάβασε. Δεν υπάρχει dependency array.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Clone, PartialEq)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">User</span> { name: <span class="hljs-type">String</span> }
+
+<span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">Card</span>(user: User, on_click: EventHandler&lt;<span class="hljs-type">String</span>&gt;) <span class="hljs-punctuation">-&gt;</span> Element {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">name</span> = user.name.<span class="hljs-title function_ invoke__">clone</span>();
+    rsx! {
+        button { onclick: <span class="hljs-keyword">move</span> |_| on_click.<span class="hljs-title function_ invoke__">call</span>(name.<span class="hljs-title function_ invoke__">clone</span>()), <span class="hljs-string">&quot;{user.name}&quot;</span> }
+    }
+}
+</code></pre><div class="opts"><button type="button" class="opt">Όχι, το <code>EventHandler</code> δεν έχει <code>call</code></button><button type="button" class="opt">Όχι, τα components πρέπει να είναι snake_case</button><button type="button" class="opt">Όχι, τα props πρέπει να είναι <code>Copy</code></button><button type="button" class="opt" data-ok="1">Ναι</button></div><div class="expl" hidden><p>Τα props θέλουν <code>Clone + PartialEq</code>, όχι <code>Copy</code>. Το παιδί ειδοποιεί τον γονιό με <code>EventHandler::call</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τιμή έχει το <code>dog.read()</code> αμέσως μετά το πρώτο render ενός <code>use_resource</code>;</div><div class="opts"><button type="button" class="opt"><code>Some(Err(..))</code></button><button type="button" class="opt" data-ok="1"><code>None</code></button><button type="button" class="opt"><code>Some(Ok(..))</code></button><button type="button" class="opt">Panic, πρέπει πρώτα <code>.await</code></button></div><div class="expl" hidden><p>Το future ξεκινά μετά το render. Μέχρι να τελειώσει, η τιμή είναι <code>None</code>, που χρησιμοποιείς για «Φόρτωση...».</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Στον router του Dioxus, ένα <code>Link { to: Route::Dgo {} }</code> με λάθος όνομα διαδρομής θα το ανακαλύψεις μόνο όταν το πατήσεις.</div><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Οι διαδρομές είναι variants ενός <code>enum</code> με <code>#[derive(Routable)]</code>. Ένα ανύπαρκτο variant δεν κάνει compile.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι κάνει το <code>Outlet::&lt;Route&gt; {}</code> μέσα σε ένα layout component;</div><div class="opts"><button type="button" class="opt">Ανοίγει νέο παράθυρο</button><button type="button" class="opt" data-ok="1">Δείχνει τη σελίδα της τρέχουσας διαδρομής μέσα στο layout</button><button type="button" class="opt">Επιστρέφει στην προηγούμενη σελίδα</button><button type="button" class="opt">Ορίζει τη διαδρομή 404</button></div><div class="expl" hidden><p>Σαν το <code>&lt;Outlet /&gt;</code> του React Router: το layout (π.χ. <code>NavBar</code>) μένει σταθερό και η σελίδα αλλάζει από κάτω.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι γίνεται αν το αρχείο δεν υπάρχει;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">static</span> LOGO: Asset = asset!(<span class="hljs-string">&quot;/assets/logo.png&quot;</span>);
+</code></pre><div class="opts"><button type="button" class="opt">Η εικόνα δεν εμφανίζεται, χωρίς μήνυμα</button><button type="button" class="opt">Ο <code>dx</code> κατεβάζει ένα placeholder</button><button type="button" class="opt">Panic όταν ανοίξει η app</button><button type="button" class="opt" data-ok="1">Σφάλμα στο compile</button></div><div class="expl" hidden><p>Το <code>asset!</code> ελέγχει το αρχείο την ώρα του build, όπως ένα <code>import</code> εικόνας στο Vite.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Στο Android, το <code>dirs::data_dir()</code> δίνει πάντα τον ιδιωτικό φάκελο της app, όπως το <code>getFilesDir()</code>.</div><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Το <code>dirs</code> δεν έχει ειδικό κώδικα για Android και πέφτει στη λογική του Linux. Ο σωστός φάκελος έρχεται από το <code>Context.getFilesDir()</code>, που από Rust θέλει JNI.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Ποια διαφορά έχουν τα <code>#[cfg(target_os = &quot;android&quot;)]</code> και <code>cfg!(target_os = &quot;android&quot;)</code>;</div><div class="opts"><button type="button" class="opt">Καμία</button><button type="button" class="opt">Το δεύτερο ελέγχεται την ώρα που τρέχει η app</button><button type="button" class="opt" data-ok="1">Το πρώτο αφαιρεί τον κώδικα από το build, το δεύτερο είναι <code>true</code>/<code>false</code> και ο κώδικας και των δύο κλάδων πρέπει να κάνει compile</button><button type="button" class="opt">Το πρώτο δουλεύει μόνο σε desktop</button></div><div class="expl" hidden><p>Το attribute κάνει conditional compilation. Το macro δίνει σταθερά που ο compiler συνήθως βελτιστοποιεί, αλλά όλος ο κώδικας ελέγχεται.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Ποια επιλογή είναι η πιο ώριμη για mobile app με βαθιά χρήση native APIs και ομάδα με Android και iOS developers;</div><div class="opts"><button type="button" class="opt">Slint</button><button type="button" class="opt" data-ok="1">UniFFI + native UI (Compose / SwiftUI)</button><button type="button" class="opt">egui</button><button type="button" class="opt">Dioxus</button></div><div class="expl" hidden><p>Με native UI έχεις πρόσβαση σε κάθε επίσημο API και βιβλιοθήκη. Το κόστος είναι δύο UI codebases.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι προτείνει το μάθημα πριν από μια σοβαρή επιλογή framework;</div><div class="opts"><button type="button" class="opt">Να ρωτήσεις ποιο είναι το πιο γρήγορο σε benchmarks</button><button type="button" class="opt">Να ξεκινήσεις κατευθείαν το προϊόν και να αλλάξεις αν χρειαστεί</button><button type="button" class="opt">Να διαλέξεις αυτό με τα περισσότερα stars στο GitHub</button><button type="button" class="opt" data-ok="1">Ένα spike μίας μέρας με την ίδια οθόνη σε κάθε υποψήφιο, μετρήσεις, και ένα ADR</button></div><div class="expl" hidden><p>Μετράς μέγεθος, εκκίνηση, μνήμη και χρόνο ανάπτυξης, και καταγράφεις την απόφαση για να ξέρεις αργότερα «γιατί».</p>
+</div></li></ol><div class="lesson-done"><div class="quiz-result" hidden></div><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week11/QUIZ.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week11/weekend/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week12/day01/index.html">Επόμενη →</a></footer>
+</body>
+</html>

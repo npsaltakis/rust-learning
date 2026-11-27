@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 11 – Μέρα 4: Styling και assets, desktop και mobile από τον ίδιο κώδικα 🎨</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week11/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week11/day05/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 11 – Μέρα 4: Styling και assets, desktop και mobile από τον ίδιο κώδικα 🎨</h1>
+<p>Επειδή το Dioxus ζωγραφίζει σε WebView, το styling είναι <strong>σκέτο CSS</strong>: ό,τι ξέρεις από το web ισχύει. Σήμερα βλέπουμε πώς φορτώνεις CSS και εικόνες με το <code>asset!</code>, πώς γράφεις κώδικα που αλλάζει ανά πλατφόρμα και πώς τρέχεις την ίδια app σε Android.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Τρεις τρόποι για styling</h3>
+<pre><code class="hljs language-rust">rsx! {
+    <span class="hljs-comment">// 1. inline attributes: κάθε CSS property είναι attribute με snake_case</span>
+    div { padding: <span class="hljs-string">&quot;12px&quot;</span>, background_color: <span class="hljs-string">&quot;#eef&quot;</span>, <span class="hljs-string">&quot;Inline&quot;</span> }
+
+    <span class="hljs-comment">// 2. inline style string</span>
+    div { style: <span class="hljs-string">&quot;padding: 12px; border-radius: 8px;&quot;</span>, <span class="hljs-string">&quot;Style&quot;</span> }
+
+    <span class="hljs-comment">// 3. class από αρχείο CSS (προτιμότερο για κάτι μεγαλύτερο)</span>
+    div { class: <span class="hljs-string">&quot;card&quot;</span>, <span class="hljs-string">&quot;Με class&quot;</span> }
+}
+</code></pre><p>Υπάρχει και υποστήριξη <strong>Tailwind</strong> από τον <code>dx</code> (το ρωτάει ο <code>dx new</code>). Για αυτό το μάθημα μένουμε σε απλό CSS.</p>
+<h3>2. Το <code>asset!</code> και το <code>document::Stylesheet</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> dioxus::prelude::*;
+
+<span class="hljs-keyword">static</span> MAIN_CSS: Asset = asset!(<span class="hljs-string">&quot;/assets/main.css&quot;</span>);
+<span class="hljs-keyword">static</span> LOGO: Asset = asset!(<span class="hljs-string">&quot;/assets/logo.png&quot;</span>);
+
+<span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">App</span>() <span class="hljs-punctuation">-&gt;</span> Element {
+    rsx! {
+        document::Stylesheet { href: MAIN_CSS }   <span class="hljs-comment">// σαν &lt;link rel=&quot;stylesheet&quot;&gt;</span>
+        img { src: LOGO, width: <span class="hljs-string">&quot;64&quot;</span> }
+        div { class: <span class="hljs-string">&quot;card&quot;</span>, <span class="hljs-string">&quot;Γεια!&quot;</span> }
+    }
+}
+</code></pre><ul>
+<li>Η διαδρομή ξεκινά με <code>/</code> και είναι <strong>σχετική με τη ρίζα του crate</strong> (εκεί που είναι το <code>Cargo.toml</code>).</li>
+<li>Το <code>asset!</code> ελέγχεται στο compile: αν το αρχείο δεν υπάρχει, <strong>δεν κάνει build</strong>. Σαν το <code>import logo from &#39;./logo.png&#39;</code> του Vite.</li>
+<li>Ο <code>dx</code> αντιγράφει το αρχείο στο τελικό bundle (desktop installer, APK) και του δίνει μοναδικό όνομα με hash, για caching.</li>
+<li>Σε αντίθεση με το <code>include_bytes!</code>, <strong>δεν</strong> βάζει το περιεχόμενο μέσα στο εκτελέσιμο.</li>
+</ul>
+<p>Άλλα στοιχεία του <code>&lt;head&gt;</code>: <code>document::Title { &quot;Σημειώσεις&quot; }</code>, <code>document::Link { rel: &quot;icon&quot;, href: asset!(&quot;/assets/favicon.ico&quot;) }</code>.</p>
+<h3>3. Ένα CSS για κινητό και desktop</h3>
+<p>Σε κινητό η οθόνη είναι στενή και τα δάχτυλα χοντρά. Ό,τι έμαθες στην εβδ. 9 για responsive layout ισχύει αυτούσιο:</p>
+<pre><code class="hljs language-css"><span class="hljs-selector-pseudo">:root</span> { <span class="hljs-attribute">font-family</span>: system-ui, sans-serif; }
+<span class="hljs-selector-tag">body</span> { <span class="hljs-attribute">margin</span>: <span class="hljs-number">0</span>; <span class="hljs-attribute">padding</span>: <span class="hljs-built_in">env</span>(safe-area-inset-top) <span class="hljs-number">12px</span> <span class="hljs-built_in">env</span>(safe-area-inset-bottom); }
+<span class="hljs-selector-tag">button</span> { <span class="hljs-attribute">min-height</span>: <span class="hljs-number">44px</span>; <span class="hljs-attribute">padding</span>: <span class="hljs-number">0</span> <span class="hljs-number">16px</span>; }      <span class="hljs-comment">/* αρκετά μεγάλο για δάχτυλο */</span>
+<span class="hljs-selector-class">.list</span> { <span class="hljs-attribute">display</span>: flex; <span class="hljs-attribute">flex-direction</span>: column; <span class="hljs-attribute">gap</span>: <span class="hljs-number">8px</span>; }
+<span class="hljs-keyword">@media</span> (<span class="hljs-attribute">min-width</span>: <span class="hljs-number">700px</span>) {
+  <span class="hljs-selector-class">.list</span> { <span class="hljs-attribute">max-width</span>: <span class="hljs-number">640px</span>; <span class="hljs-attribute">margin</span>: <span class="hljs-number">0</span> auto; }
+}
+</code></pre><p>⚠️ Κάθε WebView έχει μικροδιαφορές (WebView2 στα Windows = Chromium, Android System WebView = Chromium, iOS = WebKit). Δοκίμαζε το CSS σε <strong>κάθε</strong> πλατφόρμα πριν το release.</p>
+<h3>4. Κώδικας ανά πλατφόρμα</h3>
+<p>Δύο εργαλεία, και τα δύο της Rust (όχι του Dioxus):</p>
+<pre><code class="hljs language-rust"><span class="hljs-comment">// α) Cargo features: ποιο Dioxus renderer χτίζεται</span>
+<span class="hljs-meta">#[cfg(feature = <span class="hljs-string">&quot;desktop&quot;</span>)]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">platform_name</span>() <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-symbol">&#x27;static</span> <span class="hljs-type">str</span> { <span class="hljs-string">&quot;desktop&quot;</span> }
+<span class="hljs-meta">#[cfg(feature = <span class="hljs-string">&quot;mobile&quot;</span>)]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">platform_name</span>() <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-symbol">&#x27;static</span> <span class="hljs-type">str</span> { <span class="hljs-string">&quot;mobile&quot;</span> }
+
+<span class="hljs-comment">// β) target_os: σε ποιο λειτουργικό τρέχουμε</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">data_hint</span>() <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-symbol">&#x27;static</span> <span class="hljs-type">str</span> {
+    <span class="hljs-keyword">if</span> <span class="hljs-built_in">cfg!</span>(target_os = <span class="hljs-string">&quot;android&quot;</span>) { <span class="hljs-string">&quot;Android&quot;</span> }
+    <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> <span class="hljs-built_in">cfg!</span>(target_os = <span class="hljs-string">&quot;windows&quot;</span>) { <span class="hljs-string">&quot;Windows&quot;</span> }
+    <span class="hljs-keyword">else</span> { <span class="hljs-string">&quot;άλλο&quot;</span> }
+}
+</code></pre><ul>
+<li><code>#[cfg(...)]</code> αφαιρεί εντελώς τον κώδικα από το build (σαν <code>#ifdef</code>).</li>
+<li><code>cfg!(...)</code> είναι σταθερά <code>true</code>/<code>false</code>· ο κώδικας και των δύο κλάδων πρέπει να κάνει compile.</li>
+</ul>
+<p>⚠️ Αν χρησιμοποιήσεις <code>#[cfg(feature = &quot;desktop&quot;)]</code> και <code>#[cfg(feature = &quot;mobile&quot;)]</code>, σιγουρέψου ότι σε κάθε build ενεργοποιείται <strong>ακριβώς ένα</strong> από τα δύο. Ο <code>dx</code> το κάνει (απενεργοποιεί τα default features), το σκέτο <code>cargo build</code> όχι.</p>
+<h3>5. Ρυθμίσεις παραθύρου στο desktop</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    dioxus::LaunchBuilder::<span class="hljs-title function_ invoke__">new</span>()
+        .<span class="hljs-title function_ invoke__">with_cfg</span>(desktop! {
+            dioxus::desktop::Config::<span class="hljs-title function_ invoke__">new</span>().<span class="hljs-title function_ invoke__">with_window</span>(
+                dioxus::desktop::WindowBuilder::<span class="hljs-title function_ invoke__">new</span>()
+                    .<span class="hljs-title function_ invoke__">with_title</span>(<span class="hljs-string">&quot;Σημειώσεις&quot;</span>)
+                    .<span class="hljs-title function_ invoke__">with_inner_size</span>(dioxus::desktop::LogicalSize::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-number">420.0</span>, <span class="hljs-number">640.0</span>)),
+            )
+        })
+        .<span class="hljs-title function_ invoke__">launch</span>(App);
+}
+</code></pre><p>Το macro <code>desktop! { ... }</code> κρατάει το config μόνο όταν χτίζεις για desktop· στο Android απλώς αγνοείται.</p>
+<h3>6. Η ίδια app σε Android</h3>
+<p>Προαπαιτούμενα από την εβδ. 9: Android Studio, SDK, NDK, <code>ANDROID_HOME</code>, <code>NDK_HOME</code> και τα targets:</p>
+<pre><code class="hljs language-powershell">rustup target add aarch64<span class="hljs-literal">-linux-android</span> armv7<span class="hljs-literal">-linux-androideabi</span> i686<span class="hljs-literal">-linux-android</span> x86_64<span class="hljs-literal">-linux-android</span>
+</code></pre><p>Ξεκίνα emulator από το Android Studio (Device Manager) ή σύνδεσε κινητό με USB debugging, και:</p>
+<pre><code class="hljs language-powershell">dx serve <span class="hljs-literal">--android</span>
+</code></pre><p>Ο <code>dx</code> χτίζει με <code>--features mobile</code>, φτιάχνει από κάτω ένα Gradle project, εγκαθιστά το APK και το ανοίγει. Το όνομα πακέτου (<code>com.example.xyz</code>) έρχεται από το <code>Dioxus.toml</code>:</p>
+<pre><code class="hljs language-toml"><span class="hljs-section">[application]</span>
+<span class="hljs-attr">name</span> = <span class="hljs-string">&quot;notes-dioxus&quot;</span>
+
+<span class="hljs-section">[bundle]</span>
+<span class="hljs-attr">identifier</span> = <span class="hljs-string">&quot;com.example.notesdioxus&quot;</span>
+<span class="hljs-attr">publisher</span> = <span class="hljs-string">&quot;Το όνομά σου&quot;</span>
+</code></pre><p>💡 Για iOS: <code>dx serve --ios</code> σε Mac με Xcode (simulator). Χωρίς Mac, μένεις σε desktop και Android.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> κράτα το UI ίδιο σε όλες τις πλατφόρμες και απομόνωσε τις διαφορές (διαδρομές αρχείων, permissions) σε <strong>μία</strong> μικρή μονάδα, π.χ. <code>src/platform.rs</code>. Έτσι το <code>#[cfg]</code> δεν σκορπίζεται παντού.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p>Συνέχεια στο <code>projects/hello-dioxus</code> (λίστα αγορών από τη Μέρα 2).</p>
+<ol>
+<li>Φτιάξε <code>assets/main.css</code> με κλάσεις <code>.card</code>, <code>.list</code>, <code>.bought</code> (διαγραμμένο κείμενο) και το <code>@media</code> της θεωρίας.</li>
+<li>Φόρτωσέ το με <code>static MAIN_CSS: Asset = asset!(&quot;/assets/main.css&quot;);</code> και <code>document::Stylesheet</code>.</li>
+<li>Βάλε ένα εικονίδιο <code>assets/cart.png</code> στην κορυφή με <code>img { src: asset!(&quot;/assets/cart.png&quot;) }</code>. Σβήσε προσωρινά το αρχείο και δες το compile error.</li>
+<li>Πρόσθεσε <code>src/platform.rs</code> με <code>pub fn platform_name() -&gt; &amp;&#39;static str</code> που επιστρέφει &quot;Android&quot;, &quot;Windows&quot; ή &quot;άλλο&quot; με <code>cfg!</code>. Δείξ&#39; το στο κάτω μέρος της οθόνης.</li>
+<li>Άλλαξε το <code>main</code> ώστε στο desktop το παράθυρο να έχει τίτλο και μέγεθος 420×640.</li>
+<li>Συμπλήρωσε <code>identifier</code> στο <code>Dioxus.toml</code>.</li>
+<li>Άνοιξε emulator και τρέξε <code>dx serve --android</code>. Έλεγξε ότι τα κουμπιά είναι εύκολα στο πάτημα.</li>
+<li><strong>Bonus:</strong> δοκίμασε το <code>dx serve --web</code> (θέλει feature <code>web</code> και <code>rustup target add wasm32-unknown-unknown</code>). Ίδιος κώδικας, τρίτη πλατφόρμα.</li>
+</ol>
+<p>Τρέξιμο: <code>dx serve --desktop</code> και <code>dx serve --android</code> μέσα στο <code>projects/hello-dioxus</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 11 – Μέρα 4&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week11/day04/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week11/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week11/day05/index.html">Επόμενη →</a></footer>
+</body>
+</html>

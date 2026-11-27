@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 6 – Μέρα 1: GUI στη Rust: egui, iced, Slint, Tauri, Dioxus. Το πρώτο παράθυρο με eframe 🪟</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week05/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week06/day02/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 6 – Μέρα 1: GUI στη Rust: egui, iced, Slint, Tauri, Dioxus. Το πρώτο παράθυρο με <code>eframe</code> 🪟</h1>
+<p>Ξέρεις πλέον αρκετή Rust για να φτιάξεις εφαρμογές με παράθυρα. Η Rust δεν έχει «επίσημο» GUI toolkit· έχει αρκετά, με πολύ διαφορετική φιλοσοφία. Σήμερα τα βλέπουμε όλα σε έναν πίνακα, και ανοίγουμε το πρώτο μας παράθυρο με το <strong>egui</strong>, το πιο γρήγορο για να ξεκινήσεις.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Ο χάρτης</h3>
+<table>
+<thead>
+<tr>
+<th>Toolkit</th>
+<th>UI γραμμένο σε</th>
+<th>Μοντέλο</th>
+<th>Mobile</th>
+<th>Πότε</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>egui</strong> (<code>eframe</code>)</td>
+<td>Rust</td>
+<td>immediate mode</td>
+<td>πειραματικό</td>
+<td>εργαλεία, dashboards, debug panels, γρήγορα desktop apps</td>
+</tr>
+<tr>
+<td><strong>iced</strong></td>
+<td>Rust</td>
+<td>Elm (message → update → view)</td>
+<td>όχι ακόμα σταθερά</td>
+<td>«καθαρή» αρχιτεκτονική τύπου Redux</td>
+</tr>
+<tr>
+<td><strong>Slint</strong></td>
+<td>δική του γλώσσα <code>.slint</code></td>
+<td>δηλωτικό, σαν QML</td>
+<td>ναι (Android)</td>
+<td>embedded, native look (εβδ. 8)</td>
+</tr>
+<tr>
+<td><strong>Tauri 2</strong></td>
+<td>HTML/CSS/JS (React) + Rust backend</td>
+<td>webview</td>
+<td><strong>ναι</strong>, Android &amp; iOS</td>
+<td>apps με web UI (εβδ. 7–9)</td>
+</tr>
+<tr>
+<td><strong>Dioxus</strong></td>
+<td>Rust με <code>rsx!</code></td>
+<td>σαν React (components, signals)</td>
+<td>ναι</td>
+<td>ένας κώδικας για όλα (εβδ. 11)</td>
+</tr>
+</tbody></table>
+<p>💡 Αν ξέρεις React, το Tauri και το Dioxus θα σου φανούν οικεία. Το egui είναι <strong>διαφορετικό</strong> και γι&#39; αυτό αξίζει να το μάθεις: σε κάνει να καταλάβεις πώς ζωγραφίζεται ένα UI.</p>
+<h3>2. <code>egui</code> και <code>eframe</code></h3>
+<ul>
+<li><strong><code>egui</code></strong>: η βιβλιοθήκη των widgets (κουμπιά, πεδία, panels). Δεν ξέρει τίποτα από παράθυρα.</li>
+<li><strong><code>eframe</code></strong>: το «πλαίσιο» που ανοίγει παράθυρο (μέσω <code>winit</code>), ζωγραφίζει με GPU (<code>wgpu</code> ή <code>glow</code>) και τρέχει το egui σε Windows, macOS, Linux και web (WASM).</li>
+</ul>
+<pre><code class="hljs language-powershell">cargo add eframe
+</code></pre><p>Το <code>eframe</code> κάνει re-export το <code>egui</code>, άρα γράφεις <code>use eframe::egui;</code> και δεν χρειάζεσαι δεύτερη dependency.</p>
+<p>⚠️ Το πρώτο build θα πάρει μερικά λεπτά (εκατοντάδες crates). Χάρη στο κοινό <code>target/</code> του repo, γίνεται μία φορά για όλη την εβδομάδα.</p>
+<h3>3. Το ελάχιστο πρόγραμμα</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> eframe::egui;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() <span class="hljs-punctuation">-&gt;</span> eframe::<span class="hljs-type">Result</span> {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">options</span> = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::<span class="hljs-title function_ invoke__">default</span>()
+            .<span class="hljs-title function_ invoke__">with_title</span>(<span class="hljs-string">&quot;Γεια σου, egui&quot;</span>)
+            .<span class="hljs-title function_ invoke__">with_inner_size</span>([<span class="hljs-number">400.0</span>, <span class="hljs-number">300.0</span>]),
+        ..<span class="hljs-built_in">Default</span>::<span class="hljs-title function_ invoke__">default</span>()
+    };
+    eframe::<span class="hljs-title function_ invoke__">run_native</span>(
+        <span class="hljs-string">&quot;w06d01&quot;</span>,                                   <span class="hljs-comment">// όνομα app (και για αποθήκευση ρυθμίσεων)</span>
+        options,
+        <span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(|_cc| <span class="hljs-title function_ invoke__">Ok</span>(<span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(HelloApp::<span class="hljs-title function_ invoke__">default</span>()))),
+    )
+}
+
+<span class="hljs-meta">#[derive(Default)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">HelloApp</span> {
+    clicks: <span class="hljs-type">u32</span>,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">eframe</span>::App <span class="hljs-keyword">for</span> <span class="hljs-title class_">HelloApp</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">ui</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, ui: &amp;<span class="hljs-keyword">mut</span> egui::Ui, _frame: &amp;<span class="hljs-keyword">mut</span> eframe::Frame) {
+        egui::CentralPanel::<span class="hljs-title function_ invoke__">default</span>().<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+            ui.<span class="hljs-title function_ invoke__">heading</span>(<span class="hljs-string">&quot;Το πρώτο μου παράθυρο 🦀&quot;</span>);
+            <span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">button</span>(<span class="hljs-string">&quot;Πάτα με&quot;</span>).<span class="hljs-title function_ invoke__">clicked</span>() {
+                <span class="hljs-keyword">self</span>.clicks += <span class="hljs-number">1</span>;
+            }
+            ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;Πατήθηκε {} φορές&quot;</span>, <span class="hljs-keyword">self</span>.clicks));
+        });
+    }
+}
+</code></pre><h3>4. Τα κομμάτια ένα-ένα</h3>
+<ul>
+<li><code>eframe::run_native(name, options, app_creator)</code>: ανοίγει το παράθυρο και <strong>μπλοκάρει</strong> μέχρι να κλείσει. Επιστρέφει <code>eframe::Result</code> (σφάλμα αν, π.χ., δεν στήθηκε η GPU).</li>
+<li><code>NativeOptions</code>: ρυθμίσεις του native παραθύρου. Το <code>viewport</code> (τύπου <code>ViewportBuilder</code>) ορίζει τίτλο, μέγεθος, ελάχιστο μέγεθος, εικονίδιο.</li>
+<li>Το τρίτο όρισμα είναι ένα closure («app creator») που παίρνει <code>&amp;eframe::CreationContext</code> και επιστρέφει <strong><code>Result</code></strong> με το app σε <code>Box</code>. Γι&#39; αυτό το <code>Ok(Box::new(...))</code>. Εκεί μέσα, αργότερα, θα ρυθμίσουμε γραμματοσειρές και θα φορτώσουμε αποθηκευμένη κατάσταση.</li>
+<li><code>impl eframe::App</code>: το trait του app σου. Η μόνη υποχρεωτική μέθοδος είναι η <strong><code>ui</code></strong>, που καλείται σε κάθε frame.</li>
+</ul>
+<p>🆕 <strong>Προσοχή στα παλιά tutorials.</strong> Μέχρι το eframe 0.33 το trait είχε <code>fn update(&amp;mut self, ctx: &amp;egui::Context, frame: &amp;mut eframe::Frame)</code> και τα panels γράφονταν <code>CentralPanel::default().show(ctx, ...)</code>, <code>SidePanel::left(...)</code>, <code>TopBottomPanel::top(...)</code>. Από το <strong>0.34</strong> (Μάρτιος 2026) η <code>update</code> αντικαταστάθηκε από τη <strong><code>ui(&amp;mut self, ui: &amp;mut egui::Ui, frame)</code></strong> (και την προαιρετική <code>logic(&amp;mut self, ctx, frame)</code> για δουλειά χωρίς σχεδίαση), και τα panels παίρνουν <code>ui</code>. Αυτό το μάθημα ακολουθεί το <strong>eframe 0.37</strong>. Αν το <code>cargo add</code> σού φέρει άλλη έκδοση και κάτι δεν κάνει compile, κοίτα το <a href="https://github.com/emilk/egui/blob/main/crates/eframe/CHANGELOG.md">CHANGELOG του eframe</a> και το <a href="https://docs.rs/eframe">docs.rs/eframe</a>.</p>
+<h3>5. Πού είναι το <code>Context</code>;</h3>
+<p>Το <code>egui::Context</code> είναι η «καρδιά» του egui: κρατάει ρυθμίσεις, γραμματοσειρές, input, και αποφασίζει πότε ξαναζωγραφίζεται το παράθυρο. Μέσα στην <code>ui</code> το βρίσκεις με <code>ui.ctx()</code>:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">dark</span> = ui.<span class="hljs-title function_ invoke__">ctx</span>().<span class="hljs-title function_ invoke__">theme</span>() == egui::Theme::Dark;
+ui.<span class="hljs-title function_ invoke__">ctx</span>().<span class="hljs-title function_ invoke__">request_repaint</span>(); <span class="hljs-comment">// «ζωγράφισε ξανά», θα το χρειαστούμε τη Μέρα 5</span>
+</code></pre><p>Το <code>Context</code> είναι φθηνό στο <code>clone()</code> (εσωτερικά <code>Arc</code>) και μπορεί να σταλεί σε άλλα threads.</p>
+<h3>6. Το ίδιο app σε TypeScript/React, για σύγκριση</h3>
+<pre><code class="hljs language-tsx"><span class="hljs-keyword">function</span> <span class="hljs-title function_">HelloApp</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">const</span> [clicks, setClicks] = <span class="hljs-title function_">useState</span>(<span class="hljs-number">0</span>);
+  <span class="hljs-keyword">return</span> (<span class="language-xml"><span class="hljs-tag">&lt;&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">h1</span>&gt;</span>Το πρώτο μου παράθυρο<span class="hljs-tag">&lt;/<span class="hljs-name">h1</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">button</span> <span class="hljs-attr">onClick</span>=<span class="hljs-string">{()</span> =&gt;</span> setClicks(clicks + 1)}&gt;Πάτα με<span class="hljs-tag">&lt;/<span class="hljs-name">button</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">p</span>&gt;</span>Πατήθηκε {clicks} φορές<span class="hljs-tag">&lt;/<span class="hljs-name">p</span>&gt;</span>
+  <span class="hljs-tag">&lt;/&gt;</span></span>);
+}
+</code></pre><p>Στο React δηλώνεις UI και callbacks. Στο egui απλώς <strong>ρωτάς</strong> «πατήθηκε το κουμπί σε αυτό το frame;» με ένα <code>if</code>. Δεν υπάρχουν callbacks, ούτε <code>useState</code>: η κατάσταση είναι τα πεδία του struct σου. Αύριο εξηγούμε γιατί αυτό δουλεύει.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> κράτα την κατάσταση στο struct του app και την <code>ui</code> «λεπτή»: διαβάζει πεδία, σχεδιάζει widgets, αλλάζει πεδία. Βαριά δουλειά <strong>ποτέ</strong> μέσα στην <code>ui</code> (Μέρα 5).</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week06/day01/exercise --name w06d01</code> και <code>cargo add eframe</code>. Τρέξε μία φορά <code>cargo build</code> και πήγαινε να φτιάξεις καφέ.</li>
+<li>Γράψε το <code>HelloApp</code> από την ενότητα 3 και τρέξ&#39; το.</li>
+<li>Άλλαξε το μέγεθος του παραθύρου σε 500×350 και πρόσθεσε <code>.with_min_inner_size([300.0, 200.0])</code>. Δοκίμασε να το μικρύνεις.</li>
+<li>Πρόσθεσε δεύτερο κουμπί «Μηδενισμός» που κάνει το <code>clicks = 0</code>.</li>
+<li>Πρόσθεσε πεδίο <code>name: String</code> και <code>ui.text_edit_singleline(&amp;mut self.name)</code>. Δείξε από κάτω <code>Γεια σου, {name}!</code> μόνο αν το όνομα δεν είναι κενό. Γράψε ελληνικά στο πεδίο.</li>
+<li>Δείξε με <code>ui.label</code> αν το θέμα είναι σκοτεινό ή φωτεινό (<code>ui.ctx().theme()</code>).</li>
+<li>Πρόσθεσε κουμπί «Έξοδος» που κλείνει το παράθυρο με <code>ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);</code>.</li>
+<li><strong>Bonus:</strong> τρέξε <code>cargo build --release</code> και δες το μέγεθος του <code>.exe</code> στο <code>target/release/</code>. Σύγκρινέ το με ένα Electron app (~100MB+).</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week06/day01/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 6 – Μέρα 1&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week06/day01/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week05/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week06/day02/index.html">Επόμενη →</a></footer>
+</body>
+</html>

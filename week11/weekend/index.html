@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 11 – Σαββατοκύριακο: Μια μικρή app σε Dioxus για desktop και Android 📝</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week11/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week11/quiz/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 11 – Σαββατοκύριακο: Μια μικρή app σε Dioxus για desktop και Android 📝</h1>
+<p><strong>Χρόνος:</strong> 1 ώρα.</p>
+<h2>Τι φτιάχνεις</h2>
+<p>Το <code>projects/notes-dioxus/</code>: μια app σημειώσεων που τρέχει <strong>με τον ίδιο κώδικα</strong> σε Windows και Android. Λίστα σημειώσεων, προσθήκη, διαγραφή, και αποθήκευση σε αρχείο JSON στον φάκελο δεδομένων της πλατφόρμας, ώστε να μένουν μετά το κλείσιμο.</p>
+<h2>Στήσιμο</h2>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> projects
+dx new notes<span class="hljs-literal">-dioxus</span>        <span class="hljs-comment"># Bare-bones, χωρίς router/fullstack/Tailwind, default platform Desktop</span>
+<span class="hljs-built_in">cd</span> notes<span class="hljs-literal">-dioxus</span>
+cargo add serde <span class="hljs-literal">--features</span> derive
+cargo add serde_json
+cargo add dirs
+</code></pre><p>Στο <code>Dioxus.toml</code> βάλε <code>identifier = &quot;com.example.notesdioxus&quot;</code> στο <code>[bundle]</code> (Μέρα 4).</p>
+<h2>Πού αποθηκεύουμε: η παγίδα του Android</h2>
+<p>Στο desktop το crate <code>dirs</code> δίνει τον σωστό φάκελο δεδομένων χρήστη:</p>
+<table>
+<thead>
+<tr>
+<th>Πλατφόρμα</th>
+<th><code>dirs::data_dir()</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Windows</td>
+<td><code>C:\Users\&lt;χρήστης&gt;\AppData\Roaming</code></td>
+</tr>
+<tr>
+<td>macOS</td>
+<td><code>~/Library/Application Support</code></td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>~/.local/share</code></td>
+</tr>
+<tr>
+<td>Android</td>
+<td><strong>δεν είναι αξιόπιστο</strong></td>
+</tr>
+</tbody></table>
+<p>Το <code>dirs</code> δεν έχει ειδικό κώδικα για Android: πέφτει στη λογική του Linux (μεταβλητές <code>HOME</code> / <code>XDG_*</code>), που σε Android είτε λείπουν είτε δείχνουν σε φάκελο όπου η app δεν έχει δικαίωμα να γράψει. Στο Android κάθε app έχει <strong>ιδιωτικό internal storage</strong>, που σωστά το παίρνεις από τη Java/Kotlin με <code>Context.getFilesDir()</code>. Από Rust αυτό θέλει JNI. Για αυτό το project χρησιμοποιούμε τη γνωστή διαδρομή <code>/data/data/&lt;package&gt;/files</code>, που για τον κύριο χρήστη της συσκευής δείχνει στον ίδιο φάκελο.</p>
+<p>⚠️ Αυτό είναι πρακτική λύση για εκμάθηση. Σε production προτίμησε το <code>getFilesDir()</code> μέσω JNI (crates <code>jni</code> + <code>ndk-context</code>), γιατί καλύπτει και πολλαπλούς χρήστες / work profiles. Επιβεβαίωσε επίσης το πραγματικό package name με <code>adb shell pm list packages | Select-String notes</code>.</p>
+<h2>Βήματα</h2>
+<h3>1. <code>src/storage.rs</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> serde::{Deserialize, Serialize};
+<span class="hljs-keyword">use</span> std::{fs, io, path::PathBuf};
+
+<span class="hljs-meta">#[derive(Clone, PartialEq, Serialize, Deserialize)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">struct</span> <span class="hljs-title class_">Note</span> {
+    <span class="hljs-keyword">pub</span> id: <span class="hljs-type">u64</span>,
+    <span class="hljs-keyword">pub</span> text: <span class="hljs-type">String</span>,
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">data_file</span>() <span class="hljs-punctuation">-&gt;</span> PathBuf {
+    <span class="hljs-meta">#[cfg(target_os = <span class="hljs-string">&quot;android&quot;</span>)]</span>
+    {
+        <span class="hljs-comment">// Ιδιωτικός φάκελος της app. Πρέπει να ταιριάζει με το identifier του Dioxus.toml.</span>
+        PathBuf::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;/data/data/com.example.notesdioxus/files/notes.json&quot;</span>)
+    }
+    <span class="hljs-meta">#[cfg(not(target_os = <span class="hljs-string">&quot;android&quot;</span>))]</span>
+    {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">base</span> = dirs::<span class="hljs-title function_ invoke__">data_dir</span>().<span class="hljs-title function_ invoke__">unwrap_or_else</span>(|| PathBuf::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;.&quot;</span>));
+        base.<span class="hljs-title function_ invoke__">join</span>(<span class="hljs-string">&quot;notes-dioxus&quot;</span>).<span class="hljs-title function_ invoke__">join</span>(<span class="hljs-string">&quot;notes.json&quot;</span>)
+    }
+}
+
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">load_notes</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Vec</span>&lt;Note&gt; {
+    fs::<span class="hljs-title function_ invoke__">read_to_string</span>(<span class="hljs-title function_ invoke__">data_file</span>())
+        .<span class="hljs-title function_ invoke__">ok</span>()
+        .<span class="hljs-title function_ invoke__">and_then</span>(|s| serde_json::<span class="hljs-title function_ invoke__">from_str</span>(&amp;s).<span class="hljs-title function_ invoke__">ok</span>())
+        .<span class="hljs-title function_ invoke__">unwrap_or_default</span>()
+}
+
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">save_notes</span>(notes: &amp;[Note]) <span class="hljs-punctuation">-&gt;</span> io::<span class="hljs-type">Result</span>&lt;()&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">path</span> = <span class="hljs-title function_ invoke__">data_file</span>();
+    <span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(dir) = path.<span class="hljs-title function_ invoke__">parent</span>() {
+        fs::<span class="hljs-title function_ invoke__">create_dir_all</span>(dir)?;
+    }
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">json</span> = serde_json::<span class="hljs-title function_ invoke__">to_string_pretty</span>(notes).<span class="hljs-title function_ invoke__">map_err</span>(io::Error::other)?;
+    fs::<span class="hljs-title function_ invoke__">write</span>(path, json)
+}
+</code></pre><h3>2. <code>src/main.rs</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> dioxus::prelude::*;
+
+<span class="hljs-keyword">mod</span> storage;
+<span class="hljs-keyword">use</span> storage::{Note, load_notes, save_notes};
+
+<span class="hljs-keyword">static</span> MAIN_CSS: Asset = asset!(<span class="hljs-string">&quot;/assets/main.css&quot;</span>);
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    dioxus::<span class="hljs-title function_ invoke__">launch</span>(App);
+}
+
+<span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">App</span>() <span class="hljs-punctuation">-&gt;</span> Element {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">notes</span> = <span class="hljs-title function_ invoke__">use_signal</span>(load_notes);
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">draft</span> = <span class="hljs-title function_ invoke__">use_signal</span>(<span class="hljs-type">String</span>::new);
+
+    <span class="hljs-comment">// Κάθε φορά που αλλάζει το `notes`, γράψε το αρχείο (σαν useEffect με dependency το notes)</span>
+    <span class="hljs-title function_ invoke__">use_effect</span>(<span class="hljs-keyword">move</span> || {
+        <span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Err</span>(e) = <span class="hljs-title function_ invoke__">save_notes</span>(&amp;notes.<span class="hljs-title function_ invoke__">read</span>()) {
+            <span class="hljs-built_in">eprintln!</span>(<span class="hljs-string">&quot;Αποτυχία αποθήκευσης: {e}&quot;</span>);
+        }
+    });
+
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">add</span> = <span class="hljs-keyword">move</span> || {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">text</span> = <span class="hljs-title function_ invoke__">draft</span>().<span class="hljs-title function_ invoke__">trim</span>().<span class="hljs-title function_ invoke__">to_string</span>();
+        <span class="hljs-keyword">if</span> text.<span class="hljs-title function_ invoke__">is_empty</span>() {
+            <span class="hljs-keyword">return</span>;
+        }
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">id</span> = notes.<span class="hljs-title function_ invoke__">read</span>().<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">map</span>(|n| n.id).<span class="hljs-title function_ invoke__">max</span>().<span class="hljs-title function_ invoke__">unwrap_or</span>(<span class="hljs-number">0</span>) + <span class="hljs-number">1</span>;
+        notes.<span class="hljs-title function_ invoke__">write</span>().<span class="hljs-title function_ invoke__">push</span>(Note { id, text });
+        draft.<span class="hljs-title function_ invoke__">set</span>(<span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">new</span>());
+    };
+
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">count</span> = notes.<span class="hljs-title function_ invoke__">read</span>().<span class="hljs-title function_ invoke__">len</span>();
+
+    rsx! {
+        document::Stylesheet { href: MAIN_CSS }
+        h1 { <span class="hljs-string">&quot;Σημειώσεις ({count})&quot;</span> }
+        div { class: <span class="hljs-string">&quot;row&quot;</span>,
+            input {
+                value: <span class="hljs-string">&quot;{draft}&quot;</span>,
+                placeholder: <span class="hljs-string">&quot;Νέα σημείωση...&quot;</span>,
+                oninput: <span class="hljs-keyword">move</span> |e| draft.<span class="hljs-title function_ invoke__">set</span>(e.<span class="hljs-title function_ invoke__">value</span>()),
+            }
+            button { onclick: <span class="hljs-keyword">move</span> |_| <span class="hljs-title function_ invoke__">add</span>(), <span class="hljs-string">&quot;Προσθήκη&quot;</span> }
+        }
+        ul { class: <span class="hljs-string">&quot;list&quot;</span>,
+            <span class="hljs-keyword">for</span> (id, text) <span class="hljs-keyword">in</span> notes.<span class="hljs-title function_ invoke__">read</span>().<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">map</span>(|n| (n.id, n.text.<span class="hljs-title function_ invoke__">clone</span>())) {
+                li { key: <span class="hljs-string">&quot;{id}&quot;</span>,
+                    span { <span class="hljs-string">&quot;{text}&quot;</span> }
+                    button {
+                        onclick: <span class="hljs-keyword">move</span> |_| notes.<span class="hljs-title function_ invoke__">write</span>().<span class="hljs-title function_ invoke__">retain</span>(|n| n.id != id),
+                        <span class="hljs-string">&quot;🗑&quot;</span>
+                    }
+                }
+            }
+        }
+    }
+}
+</code></pre><p>Παρατήρησε: το <code>add</code> είναι closure που πιάνει μόνο signals (που είναι <code>Copy</code>), άρα είναι κι αυτό <code>Copy</code> και μπορείς να το καλέσεις από πολλά event handlers.</p>
+<h3>3. <code>assets/main.css</code></h3>
+<p>Γράψε στυλ για <code>.row</code> (flex, gap), <code>.list li</code> (flex, <code>justify-content: space-between</code>), κουμπιά με <code>min-height: 44px</code>, και <code>padding</code> με <code>env(safe-area-inset-top)</code> για το κινητό (Μέρα 4).</p>
+<h3>4. Τρέξιμο σε desktop</h3>
+<p><code>dx serve --desktop</code>. Πρόσθεσε 3 σημειώσεις, κλείσε, ξανάνοιξε: πρέπει να είναι εκεί. Βρες το αρχείο στο <code>$env:APPDATA\notes-dioxus\notes.json</code>.</p>
+<h3>5. Τρέξιμο σε Android</h3>
+<p>Άνοιξε emulator και <code>dx serve --android</code>. Πρόσθεσε σημειώσεις, κλείσε την app από τα «πρόσφατα», ξανάνοιξέ την. Έλεγξε το αρχείο:</p>
+<pre><code class="hljs language-powershell">adb shell run<span class="hljs-operator">-as</span> com.example.notesdioxus <span class="hljs-built_in">cat</span> files/notes.json
+</code></pre><p>(Το <code>run-as</code> δουλεύει μόνο σε debuggable builds, όπως αυτό του <code>dx serve</code>.)</p>
+<h2>Κριτήρια επιτυχίας</h2>
+<ul>
+<li><input disabled="" type="checkbox"> Ένα crate, ένα <code>main.rs</code>, τρέχει σε Windows και Android</li>
+<li><input disabled="" type="checkbox"> Προσθήκη με κουμπί, άδειο κείμενο αγνοείται</li>
+<li><input disabled="" type="checkbox"> Διαγραφή ανά σημείωση, με <code>key</code> το σταθερό <code>id</code></li>
+<li><input disabled="" type="checkbox"> Οι σημειώσεις μένουν μετά από επανεκκίνηση και στις δύο πλατφόρμες</li>
+<li><input disabled="" type="checkbox"> Όλη η πλατφορμο-εξαρτώμενη λογική είναι μέσα στο <code>storage.rs</code></li>
+<li><input disabled="" type="checkbox"> Κανένα <code>unwrap()</code> στην αποθήκευση/φόρτωση: ένα χαλασμένο JSON δίνει άδεια λίστα, όχι crash</li>
+<li><input disabled="" type="checkbox"> <code>cargo clippy --features desktop</code> χωρίς warnings</li>
+</ul>
+<h2>Bonus</h2>
+<ul>
+<li>Enter στο input = προσθήκη: <code>onkeydown: move |e| if e.key() == Key::Enter { add() }</code>.</li>
+<li>Επεξεργασία σημείωσης με διπλό κλικ (signal <code>editing: Option&lt;u64&gt;</code>).</li>
+<li>Αναζήτηση με <code>use_memo</code> που φιλτράρει τη λίστα.</li>
+<li>Αντικατάστησε τη σταθερή διαδρομή Android με κλήση <code>getFilesDir()</code> μέσω <code>jni</code> + <code>ndk-context</code>.</li>
+<li><code>dx bundle --android --release</code> και δες το μέγεθος του APK. Σύγκρινέ το με το APK των «Ταινιών» σε Tauri.</li>
+</ul>
+<h2>Κλείσιμο της εβδομάδας</h2>
+<p>Τσέκαρε το Σ/Κ και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 11 – Σ/Κ&quot;</code>, <code>git push</code>. Μετά λύσε το κουίζ της εβδομάδας για να δεις αν «έδεσαν» τα signals, ο router και ο πίνακας απόφασης.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week11/weekend/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week11/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week11/quiz/index.html">Επόμενη →</a></footer>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 10 – Μέρα 1: Η ιδέα: UI native, λογική σε Rust. FFI και UniFFI 🌉</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week09/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week10/day02/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 10 – Μέρα 1: Η ιδέα: UI native, λογική σε Rust. FFI και UniFFI 🌉</h1>
+<p>Την εβδομάδα 9 βάλαμε ολόκληρη την app (με UI σε WebView) στο κινητό. Υπάρχει και ο άλλος δρόμος, που ακολουθούν εταιρείες όπως η Mozilla και η 1Password: <strong>UI 100% native</strong> (Jetpack Compose, SwiftUI) και <strong>η λογική μία φορά, σε Rust</strong>. Σήμερα καταλαβαίνουμε τη γέφυρα ανάμεσά τους: το FFI.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Τρεις αρχιτεκτονικές για κινητό</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Tauri (εβδ. 9)</th>
+<th>Native UI + Rust core (εβδ. 10)</th>
+<th>Dioxus (εβδ. 11)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>UI</td>
+<td>HTML/CSS/React σε WebView</td>
+<td>Kotlin/Compose και Swift/SwiftUI</td>
+<td>Rust (<code>rsx!</code>)</td>
+</tr>
+<tr>
+<td>Λογική</td>
+<td>Rust</td>
+<td>Rust</td>
+<td>Rust</td>
+</tr>
+<tr>
+<td>Look &amp; feel</td>
+<td>«web»</td>
+<td>100% native</td>
+<td>«web»/custom</td>
+</tr>
+<tr>
+<td>Κόστος</td>
+<td>ένα UI</td>
+<td><strong>δύο</strong> UIs</td>
+<td>ένα UI</td>
+</tr>
+<tr>
+<td>Πότε</td>
+<td>εσωτερικές apps, MVP</td>
+<td>apps όπου μετράει η εμπειρία, ομάδες με mobile devs</td>
+<td>all-in Rust ομάδες</td>
+</tr>
+</tbody></table>
+<p>Η ιδέα θυμίζει backend: το <code>movies-core</code> είναι το «API», οι apps Android/iOS είναι «clients». Μόνο που δεν μιλάνε με HTTP, αλλά με <strong>κλήσεις συναρτήσεων μέσα στην ίδια διεργασία</strong>.</p>
+<h3>2. Τι είναι το FFI</h3>
+<p><strong>FFI</strong> (Foreign Function Interface) = μια γλώσσα καλεί συναρτήσεις μιας άλλης. Η κοινή «γλώσσα» όλων είναι το <strong>C ABI</strong>: πώς περνάνε ορίσματα, ποιος καθαρίζει τη μνήμη, πώς λέγονται τα σύμβολα. Η Rust μπορεί να βγάλει συναρτήσεις με C ABI:</p>
+<pre><code class="hljs language-rust"><span class="hljs-comment">// Cargo.toml: [lib] crate-type = [&quot;cdylib&quot;]</span>
+<span class="hljs-meta">#[unsafe(no_mangle)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">extern</span> <span class="hljs-string">&quot;C&quot;</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">add</span>(a: <span class="hljs-type">i32</span>, b: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span> {
+    a + b
+}
+</code></pre><ul>
+<li><code>extern &quot;C&quot;</code>: χρησιμοποίησε το C ABI.</li>
+<li><code>#[unsafe(no_mangle)]</code>: κράτα το όνομα <code>add</code> όπως είναι (χωρίς «mangling»). Στην edition 2024 είναι <strong>unsafe attribute</strong>: αν δύο βιβλιοθήκες εξάγουν το ίδιο όνομα, χαλάει το link.</li>
+<li><code>cdylib</code>: βγάλε shared library (<code>.dll</code> στα Windows, <code>.so</code> σε Android/Linux, <code>.dylib</code> σε macOS).</li>
+</ul>
+<p>PHP αναλογία: το <code>FFI::cdef(...)</code> της PHP 7.4+ φορτώνει ακριβώς τέτοιες βιβλιοθήκες.</p>
+<h3>3. Το δύσκολο κομμάτι: strings, structs, errors</h3>
+<p>Με αριθμούς είναι εύκολο. Με ένα <code>String</code> όμως:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::ffi::{CStr, CString, c_char};
+
+<span class="hljs-meta">#[unsafe(no_mangle)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">extern</span> <span class="hljs-string">&quot;C&quot;</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">greet</span>(name: *<span class="hljs-keyword">const</span> c_char) <span class="hljs-punctuation">-&gt;</span> *<span class="hljs-keyword">mut</span> c_char {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">name</span> = <span class="hljs-keyword">unsafe</span> { CStr::<span class="hljs-title function_ invoke__">from_ptr</span>(name) }.<span class="hljs-title function_ invoke__">to_string_lossy</span>();
+    CString::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;Γεια, {name}!&quot;</span>)).<span class="hljs-title function_ invoke__">unwrap</span>().<span class="hljs-title function_ invoke__">into_raw</span>()
+}
+
+<span class="hljs-comment">// Η μνήμη ανήκει στη Rust: ο καλών ΠΡΕΠΕΙ να την επιστρέψει εδώ.</span>
+<span class="hljs-meta">#[unsafe(no_mangle)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">extern</span> <span class="hljs-string">&quot;C&quot;</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">greet_free</span>(s: *<span class="hljs-keyword">mut</span> c_char) {
+    <span class="hljs-keyword">if</span> !s.<span class="hljs-title function_ invoke__">is_null</span>() {
+        <span class="hljs-keyword">unsafe</span> { <span class="hljs-title function_ invoke__">drop</span>(CString::<span class="hljs-title function_ invoke__">from_raw</span>(s)) };
+    }
+}
+</code></pre><p>Raw pointers, <code>unsafe</code>, χειροκίνητη απελευθέρωση, και από την άλλη πλευρά JNI σε Kotlin και C headers σε Swift. Για ένα <code>Vec&lt;Movie&gt;</code> ή ένα <code>Result&lt;_, MoviesError&gt;</code> γίνεται εφιάλτης. Ένα λάθος = crash ή memory leak.</p>
+<h3>4. UniFFI: γράφεις Rust, παίρνεις Kotlin και Swift</h3>
+<p>Το <strong>UniFFI</strong> της Mozilla (το χρησιμοποιεί ο Firefox για Android και iOS) κάνει τη «βρώμικη» δουλειά:</p>
+<ol>
+<li>Σημειώνεις τη Rust με macros: <code>#[uniffi::export]</code>, <code>#[derive(uniffi::Record)]</code>...</li>
+<li>Το UniFFI παράγει τον κώδικα C ABI (scaffolding) στο compile.</li>
+<li>Το εργαλείο <code>uniffi-bindgen</code> διαβάζει τη βιβλιοθήκη και <strong>παράγει</strong> Kotlin (και Swift, Python...) με ωραίους τύπους: <code>data class Movie</code>, <code>suspend fun</code>, exceptions.</li>
+</ol>
+<pre><code class="hljs">movies-core (Rust)  →  movies-ffi (Rust + #[uniffi::export])
+                              │ cargo build / cargo ndk
+                              ▼
+               libmovies_ffi.so / libmovies_ffi.a
+                              │ uniffi-bindgen generate
+                    ┌─────────┴─────────┐
+                    ▼                   ▼
+              movies_ffi.kt       movies_ffi.swift
+              (Android, JNA)      (iOS)
+</code></pre><h3>5. Γιατί ξεχωριστό crate <code>movies-ffi</code></h3>
+<p>Δεν βάζουμε το UniFFI μέσα στο <code>movies-core</code>:</p>
+<ul>
+<li>το <code>movies-core</code> μένει καθαρή Rust βιβλιοθήκη, που τη χρησιμοποιούν και το Tauri και το CLI,</li>
+<li>το <code>movies-ffi</code> είναι ένα λεπτό <strong>adapter</strong> («facade»): μετατρέπει τους τύπους του core σε τύπους φιλικούς για FFI,</li>
+<li>αλλάζεις το εσωτερικό του core χωρίς να σπάσεις τις apps.</li>
+</ul>
+<p>Αντίστοιχο σε Laravel: το domain δεν ξέρει τίποτα για HTTP. Τα API Resources το «μεταφράζουν» προς τα έξω.</p>
+<h3>6. Το <code>crate-type</code> του <code>movies-ffi</code></h3>
+<pre><code class="hljs language-toml"><span class="hljs-section">[lib]</span>
+<span class="hljs-attr">crate-type</span> = [<span class="hljs-string">&quot;cdylib&quot;</span>, <span class="hljs-string">&quot;staticlib&quot;</span>, <span class="hljs-string">&quot;lib&quot;</span>]
+</code></pre><table>
+<thead>
+<tr>
+<th>Τύπος</th>
+<th>Αρχείο</th>
+<th>Για</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>cdylib</code></td>
+<td><code>libmovies_ffi.so</code></td>
+<td>Android (φορτώνεται runtime) και για το <code>uniffi-bindgen --library</code></td>
+</tr>
+<tr>
+<td><code>staticlib</code></td>
+<td><code>libmovies_ffi.a</code></td>
+<td>iOS (μπαίνει μέσα στο εκτελέσιμο)</td>
+</tr>
+<tr>
+<td><code>lib</code></td>
+<td><code>.rlib</code></td>
+<td>για Rust tests και για το binary <code>uniffi-bindgen</code> του ίδιου crate</td>
+</tr>
+</tbody></table>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Από τη ρίζα: <code>cargo new --lib week10/day01/exercise --name w10d01</code>. Στο <code>Cargo.toml</code> πρόσθεσε <code>[lib]</code> με <code>crate-type = [&quot;cdylib&quot;, &quot;lib&quot;]</code>.</li>
+<li>Γράψε το <code>add</code> και το ζεύγος <code>greet</code>/<code>greet_free</code> της θεωρίας στο <code>src/lib.rs</code>.</li>
+<li>Γράψε ένα <code>#[test]</code> που καλεί <code>add(2, 3)</code> και ένα που καλεί <code>greet</code> με <code>CString::new(&quot;Νίκος&quot;)</code>, διαβάζει το αποτέλεσμα με <code>CStr::from_ptr</code> και μετά καλεί <code>greet_free</code>. Τρέξε <code>cargo test</code>.</li>
+<li>Τρέξε <code>cargo build</code> και βρες το <code>w10d01.dll</code> στο <code>target/debug/</code> της ρίζας.</li>
+<li>Σχολίασε την κλήση του <code>greet_free</code> στο test. Κάνει compile; Τι πρόβλημα θα είχες αν το καλούσες 1.000.000 φορές; Γράψε την απάντηση σε σχόλιο.</li>
+<li>Τώρα το πραγματικό crate: <code>cargo new --lib projects/movies/movies-ffi --name movies-ffi</code> και έλεγξε ότι μπήκε στα <code>members</code> του <code>projects/movies/Cargo.toml</code> (οι νέες εκδόσεις του cargo το προσθέτουν μόνες τους· αλλιώς πρόσθεσέ το εσύ).</li>
+<li>Στο <code>projects/movies/movies-ffi</code>: <code>cargo add uniffi --features cli</code> και <code>cargo add movies-core --path ../movies-core</code>. Βάλε το <code>[lib]</code> της ενότητας 6.</li>
+<li>Στο <code>src/lib.rs</code> γράψε:</li>
+</ol>
+<pre><code class="hljs language-rust">uniffi::setup_scaffolding!();
+
+<span class="hljs-meta">#[uniffi::export]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">ffi_version</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> {
+    <span class="hljs-built_in">env!</span>(<span class="hljs-string">&quot;CARGO_PKG_VERSION&quot;</span>).<span class="hljs-title function_ invoke__">to_string</span>()
+}
+</code></pre><p>και τρέξε <code>cargo build -p movies-ffi</code> από το <code>projects/movies</code>.
+9. <strong>Bonus:</strong> στο exercise φόρτωσε το <code>.dll</code> από PHP με <code>FFI::cdef(&quot;int add(int a, int b);&quot;, &quot;path/to/w10d01.dll&quot;)</code> και κάλεσε <code>add(2, 3)</code> (θέλει <code>ffi.enable=true</code> στο <code>php.ini</code> του WAMP).</p>
+<p>Τρέξιμο: <code>cargo test</code> μέσα στο <code>week10/day01/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 10 – Μέρα 1&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week10/day01/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week09/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week10/day02/index.html">Επόμενη →</a></footer>
+</body>
+</html>

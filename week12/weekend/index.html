@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 12 – Σαββατοκύριακο: Η δική σου app, από την ιδέα στο store 🏁</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week12/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week12/quiz/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 12 – Σαββατοκύριακο: Η δική σου app, από την ιδέα στο store 🏁</h1>
+<p><strong>Χρόνος:</strong> 1 ώρα.</p>
+<p>Η ώρα αυτή είναι για το πλάνο και τον σκελετό· η ίδια η app είναι το project των επόμενων εβδομάδων σου.</p>
+<h2>Τι φτιάχνεις</h2>
+<p>Μια <strong>δική σου</strong> app, από την ιδέα μέχρι το store, με όσα έμαθες σε 12 εβδομάδες. Σήμερα δεν γράφεις όλη την app. Γράφεις το <strong>πλάνο</strong>, διαλέγεις framework με τεκμηρίωση, ορίζεις το MVP και στήνεις τον σκελετό. Το πλάνο ζει στο <code>projects/my-app/PLAN.md</code>.</p>
+<h2>Βήματα</h2>
+<h3>1. Η ιδέα σε πέντε γραμμές</h3>
+<p>Στο <code>PLAN.md</code> απάντησε:</p>
+<ul>
+<li><strong>Ποιο πρόβλημα</strong> λύνει; (μία πρόταση)</li>
+<li><strong>Για ποιον</strong>; (συγκεκριμένος χρήστης, όχι «όλοι»)</li>
+<li><strong>Πού</strong> τρέχει; (Windows, Android, iOS, ποια πρώτα)</li>
+<li><strong>Τι δεδομένα</strong> χρειάζεται; Τοπικά ή σε server; Προσωπικά δεδομένα;</li>
+<li><strong>Πώς ξέρεις ότι πέτυχε</strong>; (π.χ. «το χρησιμοποιώ κάθε μέρα για έναν μήνα»)</li>
+</ul>
+<p>Ιδέες αν κολλήσεις: έξοδα σπιτιού, λίστα βιβλίων με ISBN scanner, χρονόμετρο προπόνησης, κατάλογος εξοπλισμού γραφείου, offline λεξικό ορολογίας για την ομάδα σου.</p>
+<h3>2. Διάλεξε framework με τον πίνακα της εβδ. 11</h3>
+<p>Πάρε τον πίνακα απόφασης από το <code>week11/day05/DECISION.md</code> και βαθμολόγησε 1–5:</p>
+<table>
+<thead>
+<tr>
+<th>Κριτήριο</th>
+<th>Βάρος</th>
+<th>egui</th>
+<th>Tauri</th>
+<th>UniFFI + native</th>
+<th>Dioxus</th>
+<th>Slint</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Πλατφόρμες που χρειάζομαι</td>
+<td>3</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Native APIs που χρειάζομαι</td>
+<td>2</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Look &amp; feel</td>
+<td>1</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Δικές μου γνώσεις / ομάδα</td>
+<td>3</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Ωριμότητα / συντήρηση</td>
+<td>2</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody></table>
+<p>Γράψε ένα σύντομο ADR (Πλαίσιο, Επιλογές, Απόφαση, Συνέπειες). Ό,τι κι αν διαλέξεις, η λογική μπαίνει σε <strong>ξεχωριστό core crate</strong>, όπως το <code>movies-core</code>, ώστε να μπορείς να αλλάξεις UI αργότερα.</p>
+<h3>3. MVP: τι ΔΕΝ φτιάχνεις</h3>
+<p>Χώρισε τις δυνατότητες σε τρεις στήλες:</p>
+<table>
+<thead>
+<tr>
+<th>v1.0 (MVP)</th>
+<th>v1.1</th>
+<th>Ίσως ποτέ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>3–5 πράγματα, το ελάχιστο που λύνει το πρόβλημα</td>
+<td></td>
+<td></td>
+</tr>
+</tbody></table>
+<p>Κανόνας: αν το MVP θέλει πάνω από 4 Σαββατοκύριακα, είναι πολύ μεγάλο. Κόψε.</p>
+<h3>4. Αρχιτεκτονική και σκελετός</h3>
+<pre><code class="hljs">projects/my-app/
+├── Cargo.toml          ← workspace + [profile.release] (εβδ. 12 Μ1)
+├── core/               ← λογική, tests, thiserror, tracing (εβδ. 3–5)
+├── &lt;ui&gt;/               ← Tauri / Dioxus / egui / native
+├── PLAN.md
+└── .gitignore          ← target/, .env, *.jks, keystore.properties
+</code></pre><p>Στήσε τον σκελετό: workspace, <code>core</code> με ένα struct και ένα test, και το UI project που καλεί μία function του <code>core</code>. Πρόσθεσε το CI της εβδ. 4 (fmt, clippy, test).</p>
+<h3>5. Privacy από την αρχή</h3>
+<p>Γράψε στο <code>PLAN.md</code> μια ενότητα «Δεδομένα»:</p>
+<ul>
+<li>Ποια δεδομένα, γιατί, πού αποθηκεύονται, πόσο κρατιούνται.</li>
+<li>Ποιοι τρίτοι τα βλέπουν (API, crash reporting, analytics).</li>
+<li>Πώς ο χρήστης τα διαγράφει.</li>
+</ul>
+<p>Αυτό γίνεται αργότερα privacy policy, Data safety και App Privacy labels. Γενική κατεύθυνση για GDPR: συλλέγεις όσο λιγότερο γίνεται, εξηγείς με απλά λόγια, επιτρέπεις διαγραφή, έχεις συμφωνία (DPA) με κάθε πάροχο που επεξεργάζεται δεδομένα για σένα. Δεν είναι νομική συμβουλή: για εταιρική app, ελέγχει ο νομικός σύμβουλος / DPO.</p>
+<h3>6. Το release checklist</h3>
+<p>Αντέγραψε στο <code>PLAN.md</code> και τσέκαρε όταν φτάσεις εκεί:</p>
+<ul>
+<li><input disabled="" type="checkbox"> Εικονίδιο (desktop, adaptive για Android, opaque για iOS) και splash (Μ1)</li>
+<li><input disabled="" type="checkbox"> <code>[profile.release]</code> ρυθμισμένο και μετρημένο μέγεθος (Μ1)</li>
+<li><input disabled="" type="checkbox"> Keystore εκτός repo, με backup· <code>keystore.properties</code> στο <code>.gitignore</code> (Μ2)</li>
+<li><input disabled="" type="checkbox"> Release AAB υπογεγραμμένο, <code>versionCode</code> σωστό, δοκιμή σε πραγματική συσκευή (Μ2)</li>
+<li><input disabled="" type="checkbox"> Λογαριασμός Play Console· πλάνο για 12 testers / 14 ημέρες αν σε αφορά (Μ3)</li>
+<li><input disabled="" type="checkbox"> Store listing: περιγραφές, screenshots, feature graphic (Μ3)</li>
+<li><input disabled="" type="checkbox"> Privacy policy σε δημόσιο URL, Data safety, content rating (Μ3)</li>
+<li><input disabled="" type="checkbox"> iOS: λογαριασμός, signing, TestFlight, App Privacy labels, ή γραπτό πλάνο αν δεν έχεις Mac (Μ4)</li>
+<li><input disabled="" type="checkbox"> Logging χωρίς secrets/προσωπικά δεδομένα· crash reporting δηλωμένο στο privacy policy (Μ5)</li>
+<li><input disabled="" type="checkbox"> Έλεγχος ελάχιστης έκδοσης ή updater (desktop) (Μ5)</li>
+<li><input disabled="" type="checkbox"> Έλεγχος ασφαλείας πριν από κάθε push: κανένα secret στο diff ή στο ιστορικό</li>
+</ul>
+<h2>Κριτήρια επιτυχίας</h2>
+<ul>
+<li><input disabled="" type="checkbox"> Το <code>PLAN.md</code> έχει ιδέα, χρήστη, πλατφόρμες, μετρήσιμο στόχο</li>
+<li><input disabled="" type="checkbox"> Υπάρχει βαθμολογημένος πίνακας και ADR για το framework</li>
+<li><input disabled="" type="checkbox"> Το MVP χωράει σε 4 Σαββατοκύριακα</li>
+<li><input disabled="" type="checkbox"> Ο σκελετός κάνει build, το <code>core</code> έχει τουλάχιστον ένα test, το CI περνάει</li>
+<li><input disabled="" type="checkbox"> Η ενότητα «Δεδομένα» είναι γραμμένη πριν από τον πρώτο κώδικα που αποθηκεύει κάτι</li>
+<li><input disabled="" type="checkbox"> Το release checklist είναι στο repo</li>
+</ul>
+<h2>Bonus</h2>
+<ul>
+<li>Βάλε ημερομηνίες στο checklist, μετρώντας προς τα πίσω από την ημέρα κυκλοφορίας (θυμήσου τις 14 ημέρες του closed testing και τα reviews).</li>
+<li>Δείξε το <code>PLAN.md</code> σε έναν πιθανό χρήστη πριν γράψεις κώδικα.</li>
+<li>Βγάλε ένα internal testing build του σκελετού στο Play μέσα στην πρώτη εβδομάδα: ο δρόμος προς το store δοκιμάζεται νωρίς, όχι στο τέλος.</li>
+</ul>
+<h2>Κλείσιμο της εβδομάδας</h2>
+<p>Τσέκαρε το Σ/Κ και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 12 – Σ/Κ&quot;</code>, <code>git push</code>. Λύσε και το τελευταίο κουίζ της εβδομάδας. Συγχαρητήρια: από το <code>println!</code> της πρώτης μέρας έφτασες σε app στο store. 🦀</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week12/weekend/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week12/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week12/quiz/index.html">Επόμενη →</a></footer>
+</body>
+</html>

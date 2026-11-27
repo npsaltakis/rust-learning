@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 2 – Σαββατοκύριακο: Αποθήκη προϊόντων (inventory) στο τερματικό 📦</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week02/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/quiz/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 2 – Σαββατοκύριακο: Αποθήκη προϊόντων (inventory) στο τερματικό 📦</h1>
+<p>Ένα μικρό σύστημα αποθήκης με μενού: προσθέτεις, βλέπεις, ψάχνεις και αφαιρείς προϊόντα, και βλέπεις τη συνολική αξία. Εδώ τα structs, τα enums, το <code>Option</code> και ο borrow checker δουλεύουν <strong>μαζί</strong> για πρώτη φορά.</p>
+<p><strong>Χρόνος:</strong> 1 ώρα.</p>
+<h2>Τι φτιάχνεις</h2>
+<pre><code class="hljs">=== Αποθήκη ===
+1) Προσθήκη   2) Λίστα   3) Αναζήτηση   4) Αφαίρεση   5) Συνολική αξία   0) Έξοδος
+Επιλογή: 2
+ ID  Όνομα                Κατηγορία        Τιμή   Ποσ.
+  1  Ποντίκι USB          Ηλεκτρονικά     12.90     15
+  2  Καφές 250g           Τρόφιμα          4.50     40
+  3  The Rust Book        Βιβλία          39.00      3
+
+Επιλογή: 3
+ID: 7
+⚠️ Δεν υπάρχει προϊόν με ID 7.
+</code></pre><h2>Στήσιμο</h2>
+<pre><code class="hljs language-powershell">cargo new week02/weekend/exercise <span class="hljs-literal">--name</span> w02weekend
+<span class="hljs-built_in">cd</span> week02/weekend/exercise
+</code></pre><h2><code>Vec</code> σε ένα λεπτό</h2>
+<p>Το <code>Vec&lt;T&gt;</code> είναι λίστα που μεγαλώνει (αναλυτικά στην εβδ. 3). Σήμερα χρειάζεσαι μόνο αυτά:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">v</span>: <span class="hljs-type">Vec</span>&lt;<span class="hljs-type">u32</span>&gt; = <span class="hljs-type">Vec</span>::<span class="hljs-title function_ invoke__">new</span>();
+v.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-number">10</span>);                          <span class="hljs-comment">// προσθήκη στο τέλος</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{} {}&quot;</span>, v.<span class="hljs-title function_ invoke__">len</span>(), v.<span class="hljs-title function_ invoke__">is_empty</span>());
+<span class="hljs-keyword">for</span> <span class="hljs-variable">x</span> <span class="hljs-keyword">in</span> &amp;v { <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{x}&quot;</span>); }     <span class="hljs-comment">// διάβασμα (borrow, το v μένει δικό σου)</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">removed</span> = v.<span class="hljs-title function_ invoke__">remove</span>(<span class="hljs-number">0</span>);           <span class="hljs-comment">// αφαιρεί και επιστρέφει το στοιχείο στη θέση 0</span>
+</code></pre><h2>Βήματα</h2>
+<h3>1. Τα δεδομένα</h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug, Clone, Copy, PartialEq)]</span>
+<span class="hljs-keyword">enum</span> <span class="hljs-title class_">Category</span> {
+    Electronics,
+    Food,
+    Books,
+    Other,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">Category</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">label</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> &amp;<span class="hljs-type">str</span> {
+        <span class="hljs-keyword">match</span> <span class="hljs-keyword">self</span> {
+            Category::Electronics =&gt; <span class="hljs-string">&quot;Ηλεκτρονικά&quot;</span>,
+            Category::Food =&gt; <span class="hljs-string">&quot;Τρόφιμα&quot;</span>,
+            Category::Books =&gt; <span class="hljs-string">&quot;Βιβλία&quot;</span>,
+            Category::Other =&gt; <span class="hljs-string">&quot;Λοιπά&quot;</span>,
+        }
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">from_choice</span>(input: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Option</span>&lt;Category&gt; {
+        <span class="hljs-keyword">match</span> input {
+            <span class="hljs-string">&quot;1&quot;</span> =&gt; <span class="hljs-title function_ invoke__">Some</span>(Category::Electronics),
+            <span class="hljs-string">&quot;2&quot;</span> =&gt; <span class="hljs-title function_ invoke__">Some</span>(Category::Food),
+            <span class="hljs-string">&quot;3&quot;</span> =&gt; <span class="hljs-title function_ invoke__">Some</span>(Category::Books),
+            <span class="hljs-string">&quot;4&quot;</span> =&gt; <span class="hljs-title function_ invoke__">Some</span>(Category::Other),
+            _ =&gt; <span class="hljs-literal">None</span>,
+        }
+    }
+}
+
+<span class="hljs-meta">#[derive(Debug)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Product</span> {
+    id: <span class="hljs-type">u32</span>,
+    name: <span class="hljs-type">String</span>,
+    category: Category,
+    price: <span class="hljs-type">f64</span>,
+    quantity: <span class="hljs-type">u32</span>,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">Product</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">value</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">f64</span> {
+        <span class="hljs-keyword">self</span>.price * <span class="hljs-keyword">self</span>.quantity <span class="hljs-keyword">as</span> <span class="hljs-type">f64</span>   <span class="hljs-comment">// το `as` δένει πιο δυνατά από το `*`</span>
+    }
+}
+</code></pre><p>⚠️ Για αληθινά χρήματα θα κρατούσες ακέραια λεπτά (<code>u64</code>), όπως είπαμε στην εβδ. 1. Εδώ το <code>f64</code> κρατάει το παράδειγμα απλό.</p>
+<h3>2. Η αποθήκη</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">struct</span> <span class="hljs-title class_">Inventory</span> {
+    products: <span class="hljs-type">Vec</span>&lt;Product&gt;,
+    next_id: <span class="hljs-type">u32</span>,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">Inventory</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">new</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span> {
+        <span class="hljs-keyword">Self</span> { products: <span class="hljs-type">Vec</span>::<span class="hljs-title function_ invoke__">new</span>(), next_id: <span class="hljs-number">1</span> }
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">add</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, name: <span class="hljs-type">String</span>, category: Category, price: <span class="hljs-type">f64</span>, quantity: <span class="hljs-type">u32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">u32</span> {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">id</span> = <span class="hljs-keyword">self</span>.next_id;
+        <span class="hljs-keyword">self</span>.products.<span class="hljs-title function_ invoke__">push</span>(Product { id, name, category, price, quantity });
+        <span class="hljs-keyword">self</span>.next_id += <span class="hljs-number">1</span>;
+        id
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">find</span>(&amp;<span class="hljs-keyword">self</span>, id: <span class="hljs-type">u32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Option</span>&lt;&amp;Product&gt; {
+        <span class="hljs-keyword">for</span> <span class="hljs-variable">p</span> <span class="hljs-keyword">in</span> &amp;<span class="hljs-keyword">self</span>.products {
+            <span class="hljs-keyword">if</span> p.id == id {
+                <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Some</span>(p);
+            }
+        }
+        <span class="hljs-literal">None</span>
+    }
+}
+</code></pre><p>Το <code>find</code> επιστρέφει <code>Option&lt;&amp;Product&gt;</code>: ένα <strong>δανεικό</strong> προϊόν που ζει όσο ζει και το <code>Inventory</code>. Αν δοκιμάσεις να κάνεις <code>inventory.add(...)</code> όσο κρατάς αυτό το reference, ο borrow checker θα σε σταματήσει (θυμήσου το <code>v.push</code> της Μέρας 2).</p>
+<p>Γράψε μόνος σου:</p>
+<ul>
+<li><code>fn remove(&amp;mut self, id: u32) -&gt; Option&lt;Product&gt;</code>: βρες τη θέση με <code>for (i, p) in self.products.iter().enumerate()</code>, κράτα τη σε <code>let mut index = None;</code>, και μετά <code>let Some(i) = index else { return None; };</code> και <code>Some(self.products.remove(i))</code>.</li>
+<li><code>fn total_value(&amp;self) -&gt; f64</code>: άθροισμα των <code>value()</code>.</li>
+<li><code>fn list(&amp;self)</code>: τυπώνει τον πίνακα· για άδεια αποθήκη τυπώνει «Η αποθήκη είναι άδεια».</li>
+</ul>
+<p>Για τον πίνακα: <code>println!(&quot;{:&gt;3}  {:&lt;20} {:&lt;12} {:&gt;8.2} {:&gt;6}&quot;, p.id, p.name, p.category.label(), p.price, p.quantity);</code>. Το πλάτος (<code>{:&lt;20}</code>) μετράει χαρακτήρες, όχι bytes, οπότε τα ελληνικά στοιχίζονται σωστά.</p>
+<h3>3. Είσοδος</h3>
+<p>Πάρε το <code>read_input(prompt: &amp;str) -&gt; String</code> από το Σ/Κ της εβδ. 1. Για αριθμούς, αυτή τη φορά επέστρεψε <code>Option</code>, ώστε ο καλών να αποφασίζει τι θα κάνει:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">read_u32</span>(prompt: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Option</span>&lt;<span class="hljs-type">u32</span>&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">input</span> = <span class="hljs-title function_ invoke__">read_input</span>(prompt);
+    <span class="hljs-keyword">match</span> input.parse::&lt;<span class="hljs-type">u32</span>&gt;() {
+        <span class="hljs-title function_ invoke__">Ok</span>(n) =&gt; <span class="hljs-title function_ invoke__">Some</span>(n),
+        <span class="hljs-title function_ invoke__">Err</span>(_) =&gt; <span class="hljs-literal">None</span>,
+    }
+}
+</code></pre><p>Γράψε αντίστοιχα το <code>read_f64</code>.</p>
+<h3>4. Το μενού</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">inventory</span> = Inventory::<span class="hljs-title function_ invoke__">new</span>();
+    inventory.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;Ποντίκι USB&quot;</span>), Category::Electronics, <span class="hljs-number">12.90</span>, <span class="hljs-number">15</span>);
+    inventory.<span class="hljs-title function_ invoke__">add</span>(<span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;Καφές 250g&quot;</span>), Category::Food, <span class="hljs-number">4.50</span>, <span class="hljs-number">40</span>);
+
+    <span class="hljs-keyword">loop</span> {
+        <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;\n1) Προσθήκη   2) Λίστα   3) Αναζήτηση   4) Αφαίρεση   5) Συνολική αξία   0) Έξοδος&quot;</span>);
+        <span class="hljs-keyword">match</span> <span class="hljs-title function_ invoke__">read_input</span>(<span class="hljs-string">&quot;Επιλογή: &quot;</span>).<span class="hljs-title function_ invoke__">as_str</span>() {
+            <span class="hljs-string">&quot;2&quot;</span> =&gt; inventory.<span class="hljs-title function_ invoke__">list</span>(),
+            <span class="hljs-string">&quot;3&quot;</span> =&gt; {
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(id) = <span class="hljs-title function_ invoke__">read_u32</span>(<span class="hljs-string">&quot;ID: &quot;</span>) <span class="hljs-keyword">else</span> {
+                    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;⚠️ Το ID είναι θετικός ακέραιος.&quot;</span>);
+                    <span class="hljs-keyword">continue</span>;
+                };
+                <span class="hljs-keyword">match</span> inventory.<span class="hljs-title function_ invoke__">find</span>(id) {
+                    <span class="hljs-title function_ invoke__">Some</span>(p) =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{} ({}): {:.2} €&quot;</span>, p.name, p.category.<span class="hljs-title function_ invoke__">label</span>(), p.<span class="hljs-title function_ invoke__">value</span>()),
+                    <span class="hljs-literal">None</span> =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;⚠️ Δεν υπάρχει προϊόν με ID {id}.&quot;</span>),
+                }
+            }
+            <span class="hljs-string">&quot;0&quot;</span> =&gt; <span class="hljs-keyword">break</span>,
+            _ =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;⚠️ Άγνωστη επιλογή.&quot;</span>),
+        }
+    }
+}
+</code></pre><p>Συμπλήρωσε τα <code>&quot;1&quot;</code> (ρωτάει όνομα, κατηγορία 1–4, τιμή, ποσότητα· άκυρη τιμή → μήνυμα και <code>continue</code>), <code>&quot;4&quot;</code> και <code>&quot;5&quot;</code>.</p>
+<h2>Κριτήρια επιτυχίας</h2>
+<ul>
+<li><input disabled="" type="checkbox"> <code>struct Product</code>, <code>enum Category</code> και <code>struct Inventory</code> με τις μεθόδους σε <code>impl</code></li>
+<li><input disabled="" type="checkbox"> Η λίστα δείχνει στοιχισμένο πίνακα, με ελληνικά ονόματα κατηγοριών</li>
+<li><input disabled="" type="checkbox"> Το <code>find</code> επιστρέφει <code>Option&lt;&amp;Product&gt;</code> και το <code>remove</code> επιστρέφει <code>Option&lt;Product&gt;</code></li>
+<li><input disabled="" type="checkbox"> Μετά την αφαίρεση τυπώνεται «Αφαιρέθηκε: &lt;όνομα&gt;» (χρησιμοποιείς το <code>Product</code> που επέστρεψε το <code>remove</code>)</li>
+<li><input disabled="" type="checkbox"> Γράμματα αντί για αριθμό, άγνωστη κατηγορία, ανύπαρκτο ID → φιλικό μήνυμα, <strong>κανένα</strong> panic</li>
+<li><input disabled="" type="checkbox"> Πουθενά <code>.unwrap()</code> ή <code>.clone()</code> χωρίς λόγο</li>
+<li><input disabled="" type="checkbox"> <code>cargo clippy</code> χωρίς warnings. Αν σου προτείνει <code>.ok()</code> αντί για το <code>match</code> στο <code>read_u32</code> ή <code>iter().find(...)</code> αντί για το <code>for</code> στο <code>find</code>, είναι συντομεύσεις των εβδ. 3–4: δοκίμασέ τες, ο compiler θα σε βοηθήσει</li>
+</ul>
+<h2>Bonus</h2>
+<ul>
+<li>Επιλογή «Αλλαγή ποσότητας»: <code>fn find_mut(&amp;mut self, id: u32) -&gt; Option&lt;&amp;mut Product&gt;</code> (ίδιο με το <code>find</code>, με <code>&amp;mut self.products</code>) και <code>p.quantity = ...</code>.</li>
+<li>Συνολική αξία <strong>ανά κατηγορία</strong>: μια function <code>fn value_of(&amp;self, category: Category) -&gt; f64</code> και ένα <code>for</code> πάνω σε array με τις 4 κατηγορίες.</li>
+<li>Αναζήτηση με κομμάτι ονόματος (χωρίς διάκριση πεζών/κεφαλαίων): <code>p.name.to_lowercase().contains(&amp;query.to_lowercase())</code>, τυπώνοντας όλα τα αποτελέσματα.</li>
+<li>Προειδοποίηση «⚠️ χαμηλό απόθεμα» στη λίστα για ποσότητα κάτω από 5.</li>
+</ul>
+<p>💡 Την εβδ. 4 θα γράψεις το <code>find</code> σε μία γραμμή με iterators (<code>self.products.iter().find(|p| p.id == id)</code>). Το να το έχεις γράψει πρώτα με το χέρι σε βοηθάει να καταλάβεις τι κάνει.</p>
+<h2>Κλείσιμο της εβδομάδας</h2>
+<p>Τσέκαρε το Σ/Κ και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 2 – Σ/Κ&quot;</code>, <code>git push</code>. Μετά λύσε το 📝 κουίζ της εβδομάδας: αν περάσεις τις ερωτήσεις για ownership και borrowing, είσαι έτοιμος για την εβδ. 3.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week02/weekend/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week02/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/quiz/index.html">Επόμενη →</a></footer>
+</body>
+</html>

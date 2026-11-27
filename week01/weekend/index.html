@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 1 – Σαββατοκύριακο: CLI μετατροπέας μονάδων 🌡️</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week01/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week01/quiz/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 1 – Σαββατοκύριακο: CLI μετατροπέας μονάδων 🌡️</h1>
+<p>Βάζεις μαζί όλα όσα είδες την εβδομάδα: μεταβλητές, functions, <code>loop</code>, <code>match</code>, <code>String</code> και ανάγνωση από το τερματικό. Το αποτέλεσμα είναι ένα μικρό πρόγραμμα με μενού που δεν «σκάει» όταν ο χρήστης γράψει κάτι λάθος.</p>
+<p><strong>Χρόνος:</strong> 1 ώρα.</p>
+<h2>Τι φτιάχνεις</h2>
+<pre><code class="hljs">=== Μετατροπέας μονάδων ===
+1) km → μίλια        2) μίλια → km
+3) °C → °F           4) °F → °C
+5) kg → lb           6) lb → kg
+0) Έξοδος
+Επιλογή: 3
+Τιμή σε °C: abc
+⚠️ «abc» δεν είναι αριθμός, ξαναδοκίμασε.
+Τιμή σε °C: 36.6
+36.60 °C = 97.88 °F
+
+Επιλογή: 9
+⚠️ Άγνωστη επιλογή.
+
+Επιλογή: 0
+Αντίο! Έκανες 1 μετατροπή(ές).
+</code></pre><h2>Στήσιμο</h2>
+<pre><code class="hljs language-powershell">cargo new week01/weekend/exercise <span class="hljs-literal">--name</span> w01weekend
+<span class="hljs-built_in">cd</span> week01/weekend/exercise
+</code></pre><h2>Βήματα</h2>
+<h3>1. Σταθερές και functions μετατροπής</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">const</span> KM_PER_MILE: <span class="hljs-type">f64</span> = <span class="hljs-number">1.609344</span>;
+<span class="hljs-keyword">const</span> LB_PER_KG: <span class="hljs-type">f64</span> = <span class="hljs-number">2.20462262</span>;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">km_to_miles</span>(km: <span class="hljs-type">f64</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">f64</span> {
+    km / KM_PER_MILE
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">c_to_f</span>(c: <span class="hljs-type">f64</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">f64</span> {
+    c * <span class="hljs-number">9.0</span> / <span class="hljs-number">5.0</span> + <span class="hljs-number">32.0</span>
+}
+</code></pre><p>Γράψε και τις υπόλοιπες τέσσερις: <code>miles_to_km</code>, <code>f_to_c</code>, <code>kg_to_lb</code>, <code>lb_to_kg</code>. Μία γραμμή η καθεμία, χωρίς <code>return</code>.</p>
+<h3>2. Βοηθητική για είσοδο</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::io;
+<span class="hljs-keyword">use</span> std::io::Write;
+
+<span class="hljs-comment">/// Τυπώνει το prompt και επιστρέφει τη γραμμή χωρίς κενά/Enter.</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">read_input</span>(prompt: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> {
+    <span class="hljs-built_in">print!</span>(<span class="hljs-string">&quot;{prompt}&quot;</span>);
+    io::<span class="hljs-title function_ invoke__">stdout</span>().<span class="hljs-title function_ invoke__">flush</span>().<span class="hljs-title function_ invoke__">expect</span>(<span class="hljs-string">&quot;Αποτυχία flush&quot;</span>);
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">buf</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">new</span>();
+    io::<span class="hljs-title function_ invoke__">stdin</span>().<span class="hljs-title function_ invoke__">read_line</span>(&amp;<span class="hljs-keyword">mut</span> buf).<span class="hljs-title function_ invoke__">expect</span>(<span class="hljs-string">&quot;Αποτυχία ανάγνωσης&quot;</span>);
+    buf.<span class="hljs-title function_ invoke__">trim</span>().<span class="hljs-title function_ invoke__">to_string</span>()
+}
+</code></pre><p>Επιστρέφει <code>String</code> (δικό του κείμενο), γιατί το <code>buf</code> «πεθαίνει» στο τέλος της function. Το γιατί θα το δεις την εβδ. 2.</p>
+<h3>3. Ανάγνωση αριθμού που επιμένει</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">read_number</span>(prompt: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">f64</span> {
+    <span class="hljs-keyword">loop</span> {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">input</span> = <span class="hljs-title function_ invoke__">read_input</span>(prompt);
+        <span class="hljs-keyword">match</span> input.parse::&lt;<span class="hljs-type">f64</span>&gt;() {
+            <span class="hljs-title function_ invoke__">Ok</span>(value) =&gt; <span class="hljs-keyword">return</span> value,
+            <span class="hljs-title function_ invoke__">Err</span>(_) =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;⚠️ «{input}» δεν είναι αριθμός, ξαναδοκίμασε.&quot;</span>),
+        }
+    }
+}
+</code></pre><p>Το <code>match</code> πάνω στο <code>parse</code> είναι το μοτίβο της Μέρας 5. Το <code>Result</code> (<code>Ok</code> / <code>Err</code>) θα το δούμε αναλυτικά στην εβδ. 3· εδώ αρκεί ότι <strong>δεν</strong> χρησιμοποιούμε <code>expect</code>, άρα το πρόγραμμα δεν κρασάρει.</p>
+<h3>4. Το κύριο loop με μενού</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">count</span> = <span class="hljs-number">0</span>;
+    <span class="hljs-keyword">loop</span> {
+        <span class="hljs-title function_ invoke__">print_menu</span>();
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">choice</span> = <span class="hljs-title function_ invoke__">read_input</span>(<span class="hljs-string">&quot;Επιλογή: &quot;</span>);
+        <span class="hljs-keyword">match</span> choice.<span class="hljs-title function_ invoke__">as_str</span>() {
+            <span class="hljs-string">&quot;1&quot;</span> =&gt; {
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">km</span> = <span class="hljs-title function_ invoke__">read_number</span>(<span class="hljs-string">&quot;Τιμή σε km: &quot;</span>);
+                <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{km:.2} km = {:.2} μίλια\n&quot;</span>, <span class="hljs-title function_ invoke__">km_to_miles</span>(km));
+                count += <span class="hljs-number">1</span>;
+            }
+            <span class="hljs-string">&quot;3&quot;</span> =&gt; {
+                <span class="hljs-keyword">let</span> <span class="hljs-variable">c</span> = <span class="hljs-title function_ invoke__">read_number</span>(<span class="hljs-string">&quot;Τιμή σε °C: &quot;</span>);
+                <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{c:.2} °C = {:.2} °F\n&quot;</span>, <span class="hljs-title function_ invoke__">c_to_f</span>(c));
+                count += <span class="hljs-number">1</span>;
+            }
+            <span class="hljs-comment">// ... οι υπόλοιπες επιλογές</span>
+            <span class="hljs-string">&quot;0&quot;</span> =&gt; <span class="hljs-keyword">break</span>,
+            _ =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;⚠️ Άγνωστη επιλογή.\n&quot;</span>),
+        }
+    }
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Αντίο! Έκανες {count} μετατροπή(ές).&quot;</span>);
+}
+</code></pre><p>💡 Το <code>choice.as_str()</code> δίνει <code>&amp;str</code>, ώστε να ταιριάζει με τα literals <code>&quot;1&quot;</code>, <code>&quot;2&quot;</code>... στα σκέλη του <code>match</code>.</p>
+<p>Γράψε την <code>fn print_menu()</code> με <code>println!</code> (στοίχισε τις στήλες με <code>{:&lt;20}</code> αν θες).</p>
+<h2>Κριτήρια επιτυχίας</h2>
+<ul>
+<li><input disabled="" type="checkbox"> Και οι 6 μετατροπές δουλεύουν (έλεγξε: 10 km ≈ 6.21 μίλια, 100 °C = 212 °F, 1 kg ≈ 2.20 lb)</li>
+<li><input disabled="" type="checkbox"> Αποτελέσματα με 2 δεκαδικά</li>
+<li><input disabled="" type="checkbox"> Γράμματα αντί για αριθμό → μήνυμα και ξαναρωτάει, <strong>χωρίς</strong> panic</li>
+<li><input disabled="" type="checkbox"> Άγνωστη επιλογή μενού → μήνυμα και ξανά μενού</li>
+<li><input disabled="" type="checkbox"> <code>0</code> → έξοδος με πλήθος μετατροπών</li>
+<li><input disabled="" type="checkbox"> Καμία function μετατροπής δεν τυπώνει μόνη της: μόνο υπολογίζει και επιστρέφει</li>
+<li><input disabled="" type="checkbox"> <code>cargo clippy</code> χωρίς warnings και <code>cargo fmt</code> πριν το commit</li>
+</ul>
+<h2>Bonus</h2>
+<ul>
+<li>Πρόσθεσε Kelvin (°C → K, K → °C) και απέρριψε θερμοκρασίες κάτω από το απόλυτο μηδέν (−273.15 °C) με μήνυμα.</li>
+<li>Επιλογή «7) Πίνακας»: τύπωσε πίνακα km → μίλια για 0, 5, 10, ..., 50 με <code>(0..=50).step_by(5)</code> και στοιχισμένες στήλες (<code>{:&gt;6}</code>).</li>
+<li>Δέξου και κόμμα ως δεκαδικό (<code>36,6</code>): πριν το <code>parse</code>, <code>input.replace(&#39;,&#39;, &quot;.&quot;)</code>.</li>
+<li>Μέτρα πόσες μετατροπές έγιναν <strong>ανά κατηγορία</strong> (μήκος, θερμοκρασία, βάρος) με τρεις μετρητές και τύπωσέ τες στο τέλος.</li>
+</ul>
+<h2>Κλείσιμο της εβδομάδας</h2>
+<p>Τσέκαρε το Σ/Κ και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 1 – Σ/Κ&quot;</code>, <code>git push</code>. Μετά λύσε το 📝 κουίζ της εβδομάδας για να δεις τι θυμάσαι από τα βασικά.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week01/weekend/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week01/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week01/quiz/index.html">Επόμενη →</a></footer>
+</body>
+</html>

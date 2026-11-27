@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 7 – Μέρα 2: Commands: κλήση Rust από το frontend 📞</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week07/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week07/day03/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 7 – Μέρα 2: Commands: κλήση Rust από το frontend 📞</h1>
+<p>Τα <strong>commands</strong> είναι το «API» του app σου: functions της Rust που το React καλεί σαν να ήταν <code>fetch</code>, μόνο που δεν υπάρχει server ούτε HTTP. Σήμερα μαθαίνεις να τα ορίζεις, να περνάς ορίσματα, να επιστρέφεις δεδομένα και errors.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Ορισμός και καταχώριση</h3>
+<pre><code class="hljs language-rust"><span class="hljs-comment">// src-tauri/src/lib.rs</span>
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">add</span>(a: <span class="hljs-type">i32</span>, b: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span> {
+    a + b
+}
+
+<span class="hljs-meta">#[cfg_attr(mobile, tauri::mobile_entry_point)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">run</span>() {
+    tauri::Builder::<span class="hljs-title function_ invoke__">default</span>()
+        .<span class="hljs-title function_ invoke__">invoke_handler</span>(tauri::generate_handler![greet, add]) <span class="hljs-comment">// ΟΛΑ σε ΕΝΑ generate_handler!</span>
+        .<span class="hljs-title function_ invoke__">run</span>(tauri::generate_context!())
+        .<span class="hljs-title function_ invoke__">expect</span>(<span class="hljs-string">&quot;error while running tauri application&quot;</span>);
+}
+</code></pre><p>⚠️ Αν καλέσεις <code>.invoke_handler(...)</code> δύο φορές, το δεύτερο <strong>αντικαθιστά</strong> το πρώτο. Βάλε όλα τα commands σε ένα <code>generate_handler!</code>.</p>
+<p>⚠️ Commands μέσα στο <code>lib.rs</code> <strong>δεν</strong> πρέπει να είναι <code>pub</code>. Αν τα βάλεις σε module (π.χ. <code>commands.rs</code>), εκεί γίνονται <code>pub</code> και τα γράφεις <code>generate_handler![commands::add]</code>. Το όνομα στο JS μένει σκέτο <code>add</code>, άρα πρέπει να είναι μοναδικό.</p>
+<h3>2. Κλήση από React</h3>
+<pre><code class="hljs language-tsx"><span class="hljs-keyword">import</span> { invoke } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/api/core&quot;</span>;
+
+<span class="hljs-keyword">const</span> sum = <span class="hljs-keyword">await</span> invoke&lt;<span class="hljs-built_in">number</span>&gt;(<span class="hljs-string">&quot;add&quot;</span>, { <span class="hljs-attr">a</span>: <span class="hljs-number">2</span>, <span class="hljs-attr">b</span>: <span class="hljs-number">3</span> }); <span class="hljs-comment">// 5</span>
+</code></pre><ul>
+<li>Το <code>invoke</code> επιστρέφει <strong>Promise</strong>, πάντα. Ακόμη κι αν το command είναι sync στη Rust.</li>
+<li>Το generic <code>&lt;number&gt;</code> είναι μόνο για το TypeScript: <strong>δεν</strong> ελέγχεται στο runtime.</li>
+</ul>
+<h3>3. Ονόματα ορισμάτων: camelCase ↔ snake_case</h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">rate_movie</span>(movie_id: <span class="hljs-type">i64</span>, stars: <span class="hljs-type">u8</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> {
+    <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;Η ταινία {movie_id} πήρε {stars} αστέρια&quot;</span>)
+}
+</code></pre><pre><code class="hljs language-ts"><span class="hljs-keyword">await</span> <span class="hljs-title function_">invoke</span>(<span class="hljs-string">&quot;rate_movie&quot;</span>, { <span class="hljs-attr">movieId</span>: <span class="hljs-number">42</span>, <span class="hljs-attr">stars</span>: <span class="hljs-number">5</span> });   <span class="hljs-comment">// ✅ camelCase στο JS</span>
+<span class="hljs-keyword">await</span> <span class="hljs-title function_">invoke</span>(<span class="hljs-string">&quot;rate_movie&quot;</span>, { <span class="hljs-attr">movie_id</span>: <span class="hljs-number">42</span>, <span class="hljs-attr">stars</span>: <span class="hljs-number">5</span> });  <span class="hljs-comment">// ❌ &quot;missing required key movieId&quot;</span>
+</code></pre><p>Το όνομα του <strong>command</strong> μένει όπως στη Rust (<code>rate_movie</code>). Τα <strong>ορίσματα</strong> γίνονται camelCase. Αν θες snake_case και στο JS: <code>#[tauri::command(rename_all = &quot;snake_case&quot;)]</code>.</p>
+<h3>4. Structs: <code>serde</code> και στις δύο κατευθύνσεις</h3>
+<p>Ό,τι επιστρέφεις πρέπει να είναι <code>Serialize</code>. Ό,τι δέχεσαι πρέπει να είναι <code>Deserialize</code>. Το Tauri τα μετατρέπει σε/από JSON.</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> serde::{Deserialize, Serialize};
+
+<span class="hljs-meta">#[derive(Serialize, Deserialize)]</span>
+<span class="hljs-meta">#[serde(rename_all = <span class="hljs-string">&quot;camelCase&quot;</span>)]</span>          <span class="hljs-comment">// ίδια ονόματα πεδίων με το TS</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Note</span> {
+    id: <span class="hljs-type">u32</span>,
+    title: <span class="hljs-type">String</span>,
+    created_at: <span class="hljs-type">String</span>,
+}
+
+<span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">echo_note</span>(note: Note) <span class="hljs-punctuation">-&gt;</span> Note {
+    Note { title: note.title.<span class="hljs-title function_ invoke__">to_uppercase</span>(), ..note }
+}
+</code></pre><pre><code class="hljs language-ts"><span class="hljs-keyword">type</span> <span class="hljs-title class_">Note</span> = { <span class="hljs-attr">id</span>: <span class="hljs-built_in">number</span>; <span class="hljs-attr">title</span>: <span class="hljs-built_in">string</span>; <span class="hljs-attr">createdAt</span>: <span class="hljs-built_in">string</span> };
+<span class="hljs-keyword">const</span> n = <span class="hljs-keyword">await</span> invoke&lt;<span class="hljs-title class_">Note</span>&gt;(<span class="hljs-string">&quot;echo_note&quot;</span>, { <span class="hljs-attr">note</span>: { <span class="hljs-attr">id</span>: <span class="hljs-number">1</span>, <span class="hljs-attr">title</span>: <span class="hljs-string">&quot;γεια&quot;</span>, <span class="hljs-attr">createdAt</span>: <span class="hljs-string">&quot;2026-11-27&quot;</span> } });
+</code></pre><p>💡 Το <code>rename_all = &quot;camelCase&quot;</code> του <strong>serde</strong> αφορά τα <strong>πεδία</strong> του struct. Το <code>rename_all</code> του <strong>tauri::command</strong> αφορά τα <strong>ορίσματα</strong> της function. Δύο διαφορετικά πράγματα.</p>
+<h3>5. Errors: <code>Result&lt;T, E&gt;</code> όπου το <code>E: Serialize</code></h3>
+<p><code>Ok</code> → το Promise κάνει resolve. <code>Err</code> → κάνει <strong>reject</strong> και πας στο <code>catch</code>.</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">divide</span>(a: <span class="hljs-type">f64</span>, b: <span class="hljs-type">f64</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">f64</span>, <span class="hljs-type">String</span>&gt; {
+    <span class="hljs-keyword">if</span> b == <span class="hljs-number">0.0</span> {
+        <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Err</span>(<span class="hljs-string">&quot;Διαίρεση με το μηδέν&quot;</span>.<span class="hljs-title function_ invoke__">into</span>());
+    }
+    <span class="hljs-title function_ invoke__">Ok</span>(a / b)
+}
+</code></pre><pre><code class="hljs language-ts"><span class="hljs-keyword">try</span> {
+  <span class="hljs-keyword">await</span> invoke&lt;<span class="hljs-built_in">number</span>&gt;(<span class="hljs-string">&quot;divide&quot;</span>, { <span class="hljs-attr">a</span>: <span class="hljs-number">1</span>, <span class="hljs-attr">b</span>: <span class="hljs-number">0</span> });
+} <span class="hljs-keyword">catch</span> (e) {
+  <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">error</span>(e); <span class="hljs-comment">// &quot;Διαίρεση με το μηδέν&quot;</span>
+}
+</code></pre><p>⚠️ Το <code>std::io::Error</code> και τα περισσότερα error types <strong>δεν</strong> είναι <code>Serialize</code>. Για αρχή, <code>.map_err(|e| e.to_string())</code>. Αύριο φτιάχνουμε κανονικό error type με <code>thiserror</code>.</p>
+<h3>6. Sync ή <code>async</code>;</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>fn</code></th>
+<th><code>async fn</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Πού τρέχει</td>
+<td>στο <strong>main thread</strong> (κολλάει το UI αν αργεί)</td>
+<td>σε async runtime, χωρίς να μπλοκάρει</td>
+</tr>
+<tr>
+<td>Για</td>
+<td>γρήγορους υπολογισμούς</td>
+<td>δίκτυο, αρχεία, DB, ό,τι αργεί</td>
+</tr>
+</tbody></table>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">slow_hello</span>(name: <span class="hljs-type">String</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> {       <span class="hljs-comment">// String, όχι &amp;str</span>
+    tokio::time::<span class="hljs-title function_ invoke__">sleep</span>(std::time::Duration::<span class="hljs-title function_ invoke__">from_secs</span>(<span class="hljs-number">2</span>)).<span class="hljs-keyword">await</span>;
+    <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;Γεια σου, {name}, μετά από 2 δευτερόλεπτα&quot;</span>)
+}
+</code></pre><p>⚠️ Σε <code>async</code> command, ορίσματα με δανεισμό (<code>&amp;str</code>, <code>State&lt;&#39;_, T&gt;</code>) δεν γίνονται compile αν η function δεν επιστρέφει <code>Result</code>. Λύσεις: owned τύποι (<code>String</code>), ή επιστροφή <code>Result&lt;T, E&gt;</code>.</p>
+<p>💡 Για το <code>tokio::time::sleep</code> χρειάζεσαι <code>cargo add tokio --features time</code> μέσα στο <code>src-tauri</code>. Το Tauri τρέχει ήδη Tokio από κάτω.</p>
+<h3>7. Ειδικά ορίσματα που «γεμίζει» το Tauri</h3>
+<p>Μπορείς να ζητήσεις στην υπογραφή <code>app: tauri::AppHandle</code> ή <code>window: tauri::WebviewWindow</code>. Δεν τα περνάς από το JS, τα βάζει το Tauri.</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">whoami</span>(window: tauri::WebviewWindow) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> {
+    <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;Με κάλεσε το παράθυρο &#x27;{}&#x27;&quot;</span>, window.<span class="hljs-title function_ invoke__">label</span>())
+}
+</code></pre><h2>Άσκηση (40&#39;)</h2>
+<p>Στο <code>week07/tauri-lab</code>:</p>
+<ol>
+<li>Φτιάξε <code>src-tauri/src/commands.rs</code> και δήλωσέ το με <code>mod commands;</code> στο <code>lib.rs</code>. Μετακίνησε εκεί το <code>greet</code> (ως <code>pub fn</code>).</li>
+<li>Γράψε <code>add(a: i32, b: i32) -&gt; i32</code> και <code>divide(a: f64, b: f64) -&gt; Result&lt;f64, String&gt;</code>. Καταχώρισέ τα στο ίδιο <code>generate_handler!</code>.</li>
+<li>Στο React φτιάξε μια μικρή αριθμομηχανή: δύο <code>&lt;input type=&quot;number&quot;&gt;</code>, κουμπιά «+» και «÷», και το αποτέλεσμα ή το error σε κόκκινο.</li>
+<li>Γράψε <code>word_stats(text: String) -&gt; WordStats</code> με struct <code>{ words: usize, chars: usize, longest_word: String }</code> (<code>Serialize</code> + <code>#[serde(rename_all = &quot;camelCase&quot;)]</code>). Δείξε τα στατιστικά ζωντανά καθώς γράφεις σε ένα <code>&lt;textarea&gt;</code>.</li>
+<li>Γράψε <code>rate_movie(movie_id: i64, stars: u8) -&gt; Result&lt;String, String&gt;</code> που επιστρέφει <code>Err</code> αν <code>stars &gt; 5</code>. Κάλεσέ το <strong>πρώτα</strong> με <code>movie_id</code> στο JS, διάβασε το error στην console, και μετά διόρθωσε σε <code>movieId</code>.</li>
+<li>Γράψε <code>async fn slow_hello(name: String)</code> με καθυστέρηση 2&quot;. Δείξε «Φόρτωση…» στο React όσο περιμένεις. Βεβαιώσου ότι το παράθυρο μένει responsive (μπορείς να το μετακινήσεις).</li>
+<li>Κάνε το <code>slow_hello</code> <strong>sync</strong> με <code>std::thread::sleep</code> και ξανατρέξε. Τι παθαίνει το UI; Γύρνα το σε <code>async</code>.</li>
+<li><strong>Bonus:</strong> φτιάξε <code>src/api.ts</code> με typed wrappers (<code>export const add = (a: number, b: number) =&gt; invoke&lt;number&gt;(&quot;add&quot;, { a, b })</code>), ώστε τα components να μη γράφουν ποτέ string ονόματα commands.</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri dev</code> μέσα στο <code>week07/tauri-lab</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 7 – Μέρα 2&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week07/day02/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week07/day01/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week07/day03/index.html">Επόμενη →</a></footer>
+</body>
+</html>

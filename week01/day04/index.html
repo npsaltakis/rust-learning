@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 1 – Μέρα 4: Έλεγχος ροής: if, loop, while, for, ranges 🔁</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week01/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week01/day05/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 1 – Μέρα 4: Έλεγχος ροής: <code>if</code>, <code>loop</code>, <code>while</code>, <code>for</code>, ranges 🔁</h1>
+<p>Τα <code>if</code> και οι βρόχοι υπάρχουν παντού, αλλά στη Rust έχουν δύο ιδιαιτερότητες: το <code>if</code> και το <code>loop</code> <strong>επιστρέφουν τιμή</strong>, και δεν υπάρχει το κλασικό <code>for ($i = 0; $i &lt; 10; $i++)</code>. Μετά από σήμερα γράφεις πραγματικά μικρά προγράμματα.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. <code>if</code>: μόνο <code>bool</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">n</span> = <span class="hljs-number">7</span>;
+<span class="hljs-keyword">if</span> n &lt; <span class="hljs-number">0</span> {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;αρνητικός&quot;</span>);
+} <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> n == <span class="hljs-number">0</span> {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;μηδέν&quot;</span>);
+} <span class="hljs-keyword">else</span> {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;θετικός&quot;</span>);
+}
+</code></pre><ul>
+<li>Δεν χρειάζονται παρενθέσεις στη συνθήκη, τα <code>{ }</code> όμως είναι υποχρεωτικά.</li>
+<li><strong>Δεν υπάρχει «truthy»</strong>: το <code>if n { }</code> με <code>n: i32</code> δεν κάνει compile (<code>expected bool, found integer</code>). Στην PHP το <code>if ($count)</code> και στη JS το <code>if (str)</code> είναι συνηθισμένα· στη Rust γράφεις <code>if n != 0</code> ή <code>if !s.is_empty()</code>.</li>
+</ul>
+<h3>2. <code>if</code> ως expression: αντί για ternary</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">label</span> = <span class="hljs-keyword">if</span> n % <span class="hljs-number">2</span> == <span class="hljs-number">0</span> { <span class="hljs-string">&quot;ζυγός&quot;</span> } <span class="hljs-keyword">else</span> { <span class="hljs-string">&quot;μονός&quot;</span> };
+</code></pre><p>Δεν υπάρχει <code>? :</code>. Το <code>if</code> κάνει τη δουλειά, αρκεί <strong>όλα τα σκέλη</strong> να έχουν τον ίδιο τύπο:</p>
+<pre><code class="hljs language-rust"><span class="hljs-comment">// let x = if ok { 5 } else { &quot;πέντε&quot; };   ❌ mismatched types</span>
+</code></pre><h3>3. <code>loop</code>: ατέρμονος βρόχος, με τιμή</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">counter</span> = <span class="hljs-number">0</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">result</span> = <span class="hljs-keyword">loop</span> {
+    counter += <span class="hljs-number">1</span>;
+    <span class="hljs-keyword">if</span> counter == <span class="hljs-number">10</span> {
+        <span class="hljs-keyword">break</span> counter * <span class="hljs-number">2</span>;   <span class="hljs-comment">// το `break` επιστρέφει τιμή από το loop</span>
+    }
+};
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{result}&quot;</span>); <span class="hljs-comment">// 20</span>
+</code></pre><p>Το <code>loop</code> είναι η σωστή επιλογή για «ρώτα τον χρήστη μέχρι να δώσει σωστή τιμή» (θα το κάνουμε το Σ/Κ). Αντικαθιστά και το <code>do { } while ()</code>.</p>
+<h3>4. Ετικέτες (labels) σε φωλιασμένους βρόχους</h3>
+<pre><code class="hljs language-rust"><span class="hljs-symbol">&#x27;outer</span>: <span class="hljs-keyword">for</span> <span class="hljs-variable">i</span> <span class="hljs-keyword">in</span> <span class="hljs-number">1</span>..=<span class="hljs-number">3</span> {
+    <span class="hljs-keyword">for</span> <span class="hljs-variable">j</span> <span class="hljs-keyword">in</span> <span class="hljs-number">1</span>..=<span class="hljs-number">3</span> {
+        <span class="hljs-keyword">if</span> i * j == <span class="hljs-number">4</span> {
+            <span class="hljs-keyword">break</span> <span class="hljs-symbol">&#x27;outer</span>;     <span class="hljs-comment">// βγαίνει και από τους δύο</span>
+        }
+        <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{i} x {j}&quot;</span>);
+    }
+}
+</code></pre><p>Σαν το <code>break 2;</code> της PHP, αλλά με όνομα. Δουλεύει και το <code>continue &#39;outer;</code>.</p>
+<h3>5. <code>while</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">n</span> = <span class="hljs-number">3</span>;
+<span class="hljs-keyword">while</span> n &gt; <span class="hljs-number">0</span> {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{n}...&quot;</span>);
+    n -= <span class="hljs-number">1</span>;
+}
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Απογείωση! 🚀&quot;</span>);
+</code></pre><p>💡 Δεν υπάρχει <code>n++</code> ούτε <code>n--</code>. Γράφεις <code>n += 1</code> και <code>n -= 1</code>.</p>
+<h3>6. <code>for</code> και ranges</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">for</span> <span class="hljs-variable">i</span> <span class="hljs-keyword">in</span> <span class="hljs-number">0</span>..<span class="hljs-number">5</span> { <span class="hljs-built_in">print!</span>(<span class="hljs-string">&quot;{i} &quot;</span>); }          <span class="hljs-comment">// 0 1 2 3 4   (χωρίς το 5)</span>
+<span class="hljs-keyword">for</span> <span class="hljs-variable">i</span> <span class="hljs-keyword">in</span> <span class="hljs-number">1</span>..=<span class="hljs-number">5</span> { <span class="hljs-built_in">print!</span>(<span class="hljs-string">&quot;{i} &quot;</span>); }         <span class="hljs-comment">// 1 2 3 4 5   (με το 5)</span>
+<span class="hljs-keyword">for</span> <span class="hljs-variable">i</span> <span class="hljs-keyword">in</span> (<span class="hljs-number">1</span>..=<span class="hljs-number">5</span>).<span class="hljs-title function_ invoke__">rev</span>() { <span class="hljs-built_in">print!</span>(<span class="hljs-string">&quot;{i} &quot;</span>); } <span class="hljs-comment">// 5 4 3 2 1</span>
+<span class="hljs-keyword">for</span> <span class="hljs-variable">i</span> <span class="hljs-keyword">in</span> (<span class="hljs-number">0</span>..<span class="hljs-number">10</span>).<span class="hljs-title function_ invoke__">step_by</span>(<span class="hljs-number">3</span>) { <span class="hljs-built_in">print!</span>(<span class="hljs-string">&quot;{i} &quot;</span>); } <span class="hljs-comment">// 0 3 6 9</span>
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">primes</span> = [<span class="hljs-number">2</span>, <span class="hljs-number">3</span>, <span class="hljs-number">5</span>, <span class="hljs-number">7</span>];
+<span class="hljs-keyword">for</span> <span class="hljs-variable">p</span> <span class="hljs-keyword">in</span> primes { <span class="hljs-built_in">print!</span>(<span class="hljs-string">&quot;{p} &quot;</span>); }
+<span class="hljs-keyword">for</span> (index, p) <span class="hljs-keyword">in</span> primes.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">enumerate</span>() {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;#{index}: {p}&quot;</span>);
+}
+</code></pre><p>Το <code>for</code> δουλεύει σε οτιδήποτε είναι <strong>iterator</strong> (ranges, arrays, αργότερα <code>Vec</code>, <code>HashMap</code>, γραμμές αρχείου). Δεν υπάρχει index που ξεχνάς να αυξήσεις ή off-by-one στο <code>&lt;=</code>.</p>
+<table>
+<thead>
+<tr>
+<th>PHP / JS</th>
+<th>Rust</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>for ($i = 0; $i &lt; $n; $i++)</code></td>
+<td><code>for i in 0..n</code></td>
+</tr>
+<tr>
+<td><code>foreach ($arr as $x)</code> / <code>for (const x of arr)</code></td>
+<td><code>for x in arr</code></td>
+</tr>
+<tr>
+<td><code>foreach ($arr as $i =&gt; $x)</code></td>
+<td><code>for (i, x) in arr.iter().enumerate()</code></td>
+</tr>
+<tr>
+<td><code>$ok ? &#39;ναι&#39; : &#39;όχι&#39;</code></td>
+<td><code>if ok { &quot;ναι&quot; } else { &quot;όχι&quot; }</code></td>
+</tr>
+<tr>
+<td><code>do { ... } while (...)</code></td>
+<td><code>loop { ...; if !cond { break; } }</code></td>
+</tr>
+</tbody></table>
+<h3>7. Μια πρώτη ματιά στο <code>match</code></h3>
+<p>Το <code>match</code> είναι το <code>switch</code> της Rust, πιο κοντά στο <code>match</code> της PHP 8: είναι expression, χωρίς <code>break</code>, και ο compiler απαιτεί να καλύψεις <strong>όλες</strong> τις περιπτώσεις.</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">n</span> = <span class="hljs-number">42</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">size</span> = <span class="hljs-keyword">match</span> n {
+    <span class="hljs-number">0</span> =&gt; <span class="hljs-string">&quot;μηδέν&quot;</span>,
+    <span class="hljs-number">1</span>..=<span class="hljs-number">9</span> =&gt; <span class="hljs-string">&quot;μονοψήφιος&quot;</span>,
+    <span class="hljs-number">10</span>..=<span class="hljs-number">99</span> =&gt; <span class="hljs-string">&quot;διψήφιος&quot;</span>,
+    _ =&gt; <span class="hljs-string">&quot;μεγάλος&quot;</span>,              <span class="hljs-comment">// `_` = όλα τα υπόλοιπα (σαν `default`)</span>
+};
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{size}&quot;</span>);
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">cmd</span> = <span class="hljs-string">&quot;q&quot;</span>;
+<span class="hljs-keyword">match</span> cmd {
+    <span class="hljs-string">&quot;q&quot;</span> | <span class="hljs-string">&quot;quit&quot;</span> =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Έξοδος&quot;</span>),
+    _ =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Άγνωστη εντολή&quot;</span>),
+}
+</code></pre><p>Θα το δούμε σε βάθος την εβδ. 2. Προς το παρόν φτάνει για μενού.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> όταν διαλέγεις ανάμεσα σε πολλές συγκεκριμένες τιμές, προτίμησε <code>match</code> από μακριές αλυσίδες <code>else if</code>.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Από τη ρίζα: <code>cargo new week01/day04/exercise --name w01d04</code>.</li>
+<li><strong>FizzBuzz</strong> για 1 έως 100 με <code>for</code> και range <code>1..=100</code>: «Fizz» για πολλαπλάσια του 3, «Buzz» του 5, «FizzBuzz» και των δύο. Γράψ&#39; το μία φορά με <code>if</code>/<code>else if</code> και μία με <code>match</code> πάνω στο tuple <code>(i % 3, i % 5)</code> (π.χ. <code>(0, 0) =&gt; ...</code>).</li>
+<li>Με <code>while</code> υπολόγισε το άθροισμα των ζυγών αριθμών από 1 έως 1000.</li>
+<li>Με <code>loop</code> και <code>break τιμή</code> βρες τον μικρότερο αριθμό &gt; 0 που διαιρείται με το 7 <strong>και</strong> το 11.</li>
+<li>Τύπωσε την προπαίδεια 1–9 με δύο φωλιασμένα <code>for</code>. Πρόσθεσε label ώστε να σταματά όλη μόλις το γινόμενο ξεπεράσει το 50.</li>
+<li>Αντίστροφη μέτρηση 10 → 1 με <code>(1..=10).rev()</code> και στο τέλος «Καλή χρονιά! 🎆».</li>
+<li>Γράψε <code>fn grade(score: u32) -&gt; &amp;&#39;static str</code> που επιστρέφει «Άριστα» (90–100), «Καλά» (70–89), «Μέτρια» (50–69), «Κόπηκες» (0–49), με <code>match</code> και ranges. Για κάτι πάνω από 100, «Λάθος βαθμός». (Το <code>&#39;static</code> θα το εξηγήσουμε στην εβδ. 4· εδώ σημαίνει «string literal».)</li>
+<li><strong>Bonus:</strong> ακολουθία Collatz: ξεκίνα από το 27 και όσο <code>n != 1</code>, αν είναι ζυγός <code>n / 2</code>, αλλιώς <code>3 * n + 1</code>. Μέτρησε τα βήματα και τη μέγιστη τιμή που πέρασε.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week01/day04/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 1 – Μέρα 4&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week01/day04/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week01/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week01/day05/index.html">Επόμενη →</a></footer>
+</body>
+</html>

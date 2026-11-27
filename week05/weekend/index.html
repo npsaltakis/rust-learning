@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 5 – Σαββατοκύριακο: movies-core: ο κοινός πυρήνας για desktop και mobile 🎬</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week05/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week05/quiz/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 5 – Σαββατοκύριακο: <code>movies-core</code>: ο κοινός πυρήνας για desktop και mobile 🎬</h1>
+<p>Σήμερα γράφεις το crate που θα σε συνοδεύσει μέχρι το τέλος: αναζήτηση ταινιών στο TMDB και τοπικά «αγαπημένα» σε SQLite. Δεν έχει UI. Την εβδ. 7 θα το καλέσει μια Tauri app, την εβδ. 9 η ίδια app στο κινητό, και την εβδ. 10 Kotlin και Swift.</p>
+<p><strong>Χρόνος:</strong> 1 ώρα.</p>
+<h2>Τι φτιάχνεις</h2>
+<pre><code class="hljs">projects/movies/
+├── Cargo.toml            ← [workspace]
+├── .env                  ← TMDB_API_KEY=...   (ΔΕΝ γίνεται commit)
+└── movies-core/
+    ├── Cargo.toml
+    ├── examples/search.rs
+    └── src/
+        ├── lib.rs        ← pub use για όλα
+        ├── error.rs      ← MoviesError (thiserror)
+        ├── model.rs      ← struct Movie (serde)
+        ├── repo.rs       ← MovieRepository (rusqlite, sync)
+        └── tmdb.rs       ← TmdbClient (reqwest, async)
+</code></pre><p>Δύο αποφάσεις που κάνουν τη διαφορά αργότερα:</p>
+<ul>
+<li><strong><code>rusqlite</code> με <code>bundled</code></strong> και <strong><code>reqwest</code> με <code>rustls</code></strong>: τίποτα δεν εξαρτάται από βιβλιοθήκες C του λειτουργικού (sqlite3, OpenSSL). Όταν την εβδ. 9 γράψεις <code>--target aarch64-linux-android</code> ή <code>aarch64-apple-ios</code>, όλα γίνονται compile από πηγαίο κώδικα για τον target, χωρίς να ψάχνεις <code>.so</code> για κάθε αρχιτεκτονική.</li>
+<li><strong>Η βάση είναι sync, μόνο το HTTP είναι async.</strong> Το <code>rusqlite</code> είναι από τη φύση του sync και οι πράξεις του είναι μικροδευτερόλεπτα. Το core <strong>δεν</strong> εξαρτάται από το <code>tokio</code>· το runtime το φέρνει όποιος το χρησιμοποιεί (το Tauri έχει ήδη, τα tests και τα examples το παίρνουν ως dev-dependency).</li>
+</ul>
+<h2>Βήματα</h2>
+<p><strong>1. Workspace και dependencies</strong> (από τη ρίζα του repo):</p>
+<pre><code class="hljs language-powershell">mkdir projects/movies; <span class="hljs-built_in">cd</span> projects/movies
+<span class="hljs-built_in">Set-Content</span> Cargo.toml <span class="hljs-string">&quot;[workspace]`nresolver = `&quot;3`&quot;`nmembers = []&quot;</span>
+cargo new movies<span class="hljs-literal">-core</span> <span class="hljs-literal">--lib</span>
+<span class="hljs-built_in">cd</span> movies<span class="hljs-literal">-core</span>
+cargo add serde <span class="hljs-literal">--features</span> derive
+cargo add rusqlite <span class="hljs-literal">--features</span> bundled
+cargo add reqwest <span class="hljs-literal">--no-default-features</span> <span class="hljs-literal">--features</span> json,query,rustls
+cargo add thiserror
+cargo add <span class="hljs-literal">--dev</span> tokio <span class="hljs-literal">--features</span> macros,rt<span class="hljs-literal">-multi-thread</span>
+cargo add <span class="hljs-literal">--dev</span> serde_json dotenvy
+</code></pre><p>Κλειδί API: κάνε λογαριασμό στο <a href="https://www.themoviedb.org/settings/api">themoviedb.org</a> και βάλε στο <code>projects/movies/.env</code> τη γραμμή <code>TMDB_API_KEY=&lt;το κλειδί σου&gt;</code>. Το <code>.env</code> είναι ήδη στο <code>.gitignore</code> της ρίζας: έλεγξέ το με <code>git status</code> πριν από κάθε commit. Πρόσθεσε και <code>*.db</code> σε ένα <code>projects/movies/.gitignore</code>.</p>
+<p><strong>2. <code>src/error.rs</code></strong></p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug, thiserror::Error)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">enum</span> <span class="hljs-title class_">MoviesError</span> {
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;σφάλμα βάσης: {0}&quot;</span>)]</span>
+    <span class="hljs-title function_ invoke__">Db</span>(<span class="hljs-meta">#[from]</span> rusqlite::Error),
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;σφάλμα δικτύου: {0}&quot;</span>)]</span>
+    <span class="hljs-title function_ invoke__">Http</span>(reqwest::Error),
+    <span class="hljs-meta">#[error(<span class="hljs-string">&quot;λείπει η μεταβλητή περιβάλλοντος TMDB_API_KEY&quot;</span>)]</span>
+    MissingApiKey,
+}
+
+<span class="hljs-comment">// Χειροκίνητο From αντί για #[from]: το μήνυμα του reqwest περιέχει το URL,</span>
+<span class="hljs-comment">// άρα και το ?api_key=... Το without_url() το αφαιρεί πριν φτάσει σε logs ή στο UI.</span>
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">From</span>&lt;reqwest::Error&gt; <span class="hljs-keyword">for</span> <span class="hljs-title class_">MoviesError</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">from</span>(e: reqwest::Error) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span> {
+        MoviesError::<span class="hljs-title function_ invoke__">Http</span>(e.<span class="hljs-title function_ invoke__">without_url</span>())
+    }
+}
+
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">type</span> <span class="hljs-title class_">Result</span>&lt;T&gt; = std::result::<span class="hljs-type">Result</span>&lt;T, MoviesError&gt;;
+</code></pre><p><strong>3. <code>src/model.rs</code></strong></p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> serde::{Deserialize, Serialize};
+
+<span class="hljs-meta">#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">struct</span> <span class="hljs-title class_">Movie</span> {
+    <span class="hljs-keyword">pub</span> id: <span class="hljs-type">i64</span>,
+    <span class="hljs-keyword">pub</span> title: <span class="hljs-type">String</span>,
+    <span class="hljs-meta">#[serde(default)]</span>
+    <span class="hljs-keyword">pub</span> overview: <span class="hljs-type">String</span>,
+    <span class="hljs-keyword">pub</span> release_date: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">String</span>&gt;, <span class="hljs-comment">// το TMDB στέλνει &quot;2024-05-01&quot;, &quot;&quot; ή τίποτα</span>
+    <span class="hljs-keyword">pub</span> poster_path: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">String</span>&gt;,
+    <span class="hljs-meta">#[serde(default)]</span>
+    <span class="hljs-keyword">pub</span> vote_average: <span class="hljs-type">f64</span>,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">Movie</span> {
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">year</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Option</span>&lt;&amp;<span class="hljs-type">str</span>&gt; {
+        <span class="hljs-keyword">self</span>.release_date.<span class="hljs-title function_ invoke__">as_deref</span>().<span class="hljs-title function_ invoke__">filter</span>(|d| d.<span class="hljs-title function_ invoke__">len</span>() &gt;= <span class="hljs-number">4</span>).<span class="hljs-title function_ invoke__">map</span>(|d| &amp;d[..<span class="hljs-number">4</span>])
+    }
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">poster_url</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Option</span>&lt;<span class="hljs-type">String</span>&gt; {
+        <span class="hljs-keyword">self</span>.poster_path.<span class="hljs-title function_ invoke__">as_ref</span>().<span class="hljs-title function_ invoke__">map</span>(|p| <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;https://image.tmdb.org/t/p/w342{p}&quot;</span>))
+    }
+}
+</code></pre><p><strong>4. <code>src/repo.rs</code></strong></p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::path::Path;
+<span class="hljs-keyword">use</span> rusqlite::{Connection, OptionalExtension};
+<span class="hljs-keyword">use</span> crate::{Movie, <span class="hljs-type">Result</span>};
+
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">struct</span> <span class="hljs-title class_">MovieRepository</span> {
+    conn: Connection,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">MovieRepository</span> {
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">open</span>(path: <span class="hljs-keyword">impl</span> <span class="hljs-title class_">AsRef</span>&lt;Path&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-keyword">Self</span>&gt; {
+        <span class="hljs-keyword">Self</span>::<span class="hljs-title function_ invoke__">with_connection</span>(Connection::<span class="hljs-title function_ invoke__">open</span>(path)?)
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">open_in_memory</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-keyword">Self</span>&gt; {
+        <span class="hljs-keyword">Self</span>::<span class="hljs-title function_ invoke__">with_connection</span>(Connection::<span class="hljs-title function_ invoke__">open_in_memory</span>()?)
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">with_connection</span>(conn: Connection) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-keyword">Self</span>&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">repo</span> = <span class="hljs-keyword">Self</span> { conn };
+        repo.<span class="hljs-title function_ invoke__">migrate</span>()?;
+        <span class="hljs-title function_ invoke__">Ok</span>(repo)
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">migrate</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;()&gt; {
+        <span class="hljs-keyword">self</span>.conn.<span class="hljs-title function_ invoke__">execute_batch</span>(
+            <span class="hljs-string">&quot;CREATE TABLE IF NOT EXISTS favorites (
+                id           INTEGER PRIMARY KEY,
+                title        TEXT NOT NULL,
+                overview     TEXT NOT NULL DEFAULT &#x27;&#x27;,
+                release_date TEXT,
+                poster_path  TEXT,
+                vote_average REAL NOT NULL DEFAULT 0,
+                added_at     TEXT NOT NULL DEFAULT (datetime(&#x27;now&#x27;))
+            );&quot;</span>,
+        )?;
+        <span class="hljs-title function_ invoke__">Ok</span>(())
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">add_favorite</span>(&amp;<span class="hljs-keyword">self</span>, m: &amp;Movie) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;()&gt; {
+        <span class="hljs-keyword">self</span>.conn.<span class="hljs-title function_ invoke__">execute</span>(
+            <span class="hljs-string">&quot;INSERT OR REPLACE INTO favorites
+                 (id, title, overview, release_date, poster_path, vote_average)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)&quot;</span>,
+            (m.id, &amp;m.title, &amp;m.overview, &amp;m.release_date, &amp;m.poster_path, m.vote_average),
+        )?;
+        <span class="hljs-title function_ invoke__">Ok</span>(())
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">remove_favorite</span>(&amp;<span class="hljs-keyword">self</span>, id: <span class="hljs-type">i64</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">bool</span>&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">changed</span> = <span class="hljs-keyword">self</span>.conn.<span class="hljs-title function_ invoke__">execute</span>(<span class="hljs-string">&quot;DELETE FROM favorites WHERE id = ?1&quot;</span>, (id,))?;
+        <span class="hljs-title function_ invoke__">Ok</span>(changed &gt; <span class="hljs-number">0</span>)
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">is_favorite</span>(&amp;<span class="hljs-keyword">self</span>, id: <span class="hljs-type">i64</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">bool</span>&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">found</span> = <span class="hljs-keyword">self</span>
+            .conn
+            .<span class="hljs-title function_ invoke__">query_row</span>(<span class="hljs-string">&quot;SELECT 1 FROM favorites WHERE id = ?1&quot;</span>, (id,), |_| <span class="hljs-title function_ invoke__">Ok</span>(()))
+            .<span class="hljs-title function_ invoke__">optional</span>()?;
+        <span class="hljs-title function_ invoke__">Ok</span>(found.<span class="hljs-title function_ invoke__">is_some</span>())
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">list_favorites</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;Movie&gt;&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">stmt</span> = <span class="hljs-keyword">self</span>.conn.<span class="hljs-title function_ invoke__">prepare</span>(
+            <span class="hljs-string">&quot;SELECT id, title, overview, release_date, poster_path, vote_average
+             FROM favorites ORDER BY added_at DESC, id DESC&quot;</span>,
+        )?;
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">movies</span> = stmt
+            .<span class="hljs-title function_ invoke__">query_map</span>([], |r| {
+                <span class="hljs-title function_ invoke__">Ok</span>(Movie {
+                    id: r.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">0</span>)?,
+                    title: r.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">1</span>)?,
+                    overview: r.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">2</span>)?,
+                    release_date: r.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">3</span>)?,
+                    poster_path: r.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">4</span>)?,
+                    vote_average: r.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">5</span>)?,
+                })
+            })?
+            .collect::&lt;rusqlite::<span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;_&gt;&gt;&gt;()?;
+        <span class="hljs-title function_ invoke__">Ok</span>(movies)
+    }
+}
+</code></pre><p><strong>5. <code>src/tmdb.rs</code></strong>: endpoint <code>GET https://api.themoviedb.org/3/search/movie</code> του TMDB v3.</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> serde::Deserialize;
+<span class="hljs-keyword">use</span> crate::{Movie, MoviesError, <span class="hljs-type">Result</span>};
+
+<span class="hljs-keyword">const</span> BASE_URL: &amp;<span class="hljs-type">str</span> = <span class="hljs-string">&quot;https://api.themoviedb.org/3&quot;</span>;
+
+<span class="hljs-meta">#[derive(Deserialize)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">SearchResponse</span> {
+    results: <span class="hljs-type">Vec</span>&lt;Movie&gt;,
+}
+
+<span class="hljs-meta">#[derive(Clone)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">struct</span> <span class="hljs-title class_">TmdbClient</span> {
+    http: reqwest::Client,
+    api_key: <span class="hljs-type">String</span>,
+    language: <span class="hljs-type">String</span>,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">TmdbClient</span> {
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">new</span>(api_key: <span class="hljs-keyword">impl</span> <span class="hljs-title class_">Into</span>&lt;<span class="hljs-type">String</span>&gt;) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span> {
+        <span class="hljs-keyword">Self</span> { http: reqwest::Client::<span class="hljs-title function_ invoke__">new</span>(), api_key: api_key.<span class="hljs-title function_ invoke__">into</span>(), language: <span class="hljs-string">&quot;el-GR&quot;</span>.<span class="hljs-title function_ invoke__">into</span>() }
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">from_env</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-keyword">Self</span>&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">key</span> = std::env::<span class="hljs-title function_ invoke__">var</span>(<span class="hljs-string">&quot;TMDB_API_KEY&quot;</span>).<span class="hljs-title function_ invoke__">map_err</span>(|_| MoviesError::MissingApiKey)?;
+        <span class="hljs-title function_ invoke__">Ok</span>(<span class="hljs-keyword">Self</span>::<span class="hljs-title function_ invoke__">new</span>(key))
+    }
+
+    <span class="hljs-keyword">pub</span> <span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">search</span>(&amp;<span class="hljs-keyword">self</span>, query: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;Movie&gt;&gt; {
+        <span class="hljs-keyword">if</span> query.<span class="hljs-title function_ invoke__">trim</span>().<span class="hljs-title function_ invoke__">is_empty</span>() {
+            <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Ok</span>(<span class="hljs-type">Vec</span>::<span class="hljs-title function_ invoke__">new</span>());
+        }
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">resp</span>: SearchResponse = <span class="hljs-keyword">self</span>
+            .http
+            .<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;{BASE_URL}/search/movie&quot;</span>))
+            .<span class="hljs-title function_ invoke__">query</span>(&amp;[
+                (<span class="hljs-string">&quot;api_key&quot;</span>, <span class="hljs-keyword">self</span>.api_key.<span class="hljs-title function_ invoke__">as_str</span>()),
+                (<span class="hljs-string">&quot;query&quot;</span>, query),
+                (<span class="hljs-string">&quot;language&quot;</span>, <span class="hljs-keyword">self</span>.language.<span class="hljs-title function_ invoke__">as_str</span>()),
+            ])
+            .<span class="hljs-title function_ invoke__">send</span>()
+            .<span class="hljs-keyword">await</span>?
+            .<span class="hljs-title function_ invoke__">error_for_status</span>()?
+            .<span class="hljs-title function_ invoke__">json</span>()
+            .<span class="hljs-keyword">await</span>?;
+        <span class="hljs-title function_ invoke__">Ok</span>(resp.results)
+    }
+}
+</code></pre><p><strong>6. <code>src/lib.rs</code></strong></p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">mod</span> error;
+<span class="hljs-keyword">mod</span> model;
+<span class="hljs-keyword">mod</span> repo;
+<span class="hljs-keyword">mod</span> tmdb;
+
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">use</span> error::{MoviesError, <span class="hljs-type">Result</span>};
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">use</span> model::Movie;
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">use</span> repo::MovieRepository;
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">use</span> tmdb::TmdbClient;
+</code></pre><p><strong>7. Tests με in-memory SQLite</strong> (στο τέλος του <code>repo.rs</code>):</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[cfg(test)]</span>
+<span class="hljs-keyword">mod</span> tests {
+    <span class="hljs-keyword">use</span> super::*;
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">movie</span>(id: <span class="hljs-type">i64</span>, title: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> Movie {
+        Movie { id, title: title.<span class="hljs-title function_ invoke__">into</span>(), overview: <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">new</span>(), release_date: <span class="hljs-title function_ invoke__">Some</span>(<span class="hljs-string">&quot;1999-03-31&quot;</span>.<span class="hljs-title function_ invoke__">into</span>()), poster_path: <span class="hljs-literal">None</span>, vote_average: <span class="hljs-number">8.2</span> }
+    }
+
+    <span class="hljs-meta">#[test]</span>
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">add_list_remove</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;()&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">repo</span> = MovieRepository::<span class="hljs-title function_ invoke__">open_in_memory</span>()?;
+        repo.<span class="hljs-title function_ invoke__">add_favorite</span>(&amp;<span class="hljs-title function_ invoke__">movie</span>(<span class="hljs-number">603</span>, <span class="hljs-string">&quot;The Matrix&quot;</span>))?;
+        repo.<span class="hljs-title function_ invoke__">add_favorite</span>(&amp;<span class="hljs-title function_ invoke__">movie</span>(<span class="hljs-number">604</span>, <span class="hljs-string">&quot;The Matrix Reloaded&quot;</span>))?;
+        <span class="hljs-built_in">assert_eq!</span>(repo.<span class="hljs-title function_ invoke__">list_favorites</span>()?.<span class="hljs-title function_ invoke__">len</span>(), <span class="hljs-number">2</span>);
+        <span class="hljs-built_in">assert!</span>(repo.<span class="hljs-title function_ invoke__">is_favorite</span>(<span class="hljs-number">603</span>)?);
+        <span class="hljs-built_in">assert!</span>(repo.<span class="hljs-title function_ invoke__">remove_favorite</span>(<span class="hljs-number">603</span>)?);
+        <span class="hljs-built_in">assert!</span>(!repo.<span class="hljs-title function_ invoke__">is_favorite</span>(<span class="hljs-number">603</span>)?);
+        <span class="hljs-built_in">assert!</span>(!repo.<span class="hljs-title function_ invoke__">remove_favorite</span>(<span class="hljs-number">603</span>)?); <span class="hljs-comment">// δεύτερη φορά: τίποτα να σβήσει</span>
+        <span class="hljs-title function_ invoke__">Ok</span>(())
+    }
+
+    <span class="hljs-meta">#[test]</span>
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">same_movie_twice_is_stored_once</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;()&gt; {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">repo</span> = MovieRepository::<span class="hljs-title function_ invoke__">open_in_memory</span>()?;
+        repo.<span class="hljs-title function_ invoke__">add_favorite</span>(&amp;<span class="hljs-title function_ invoke__">movie</span>(<span class="hljs-number">603</span>, <span class="hljs-string">&quot;The Matrix&quot;</span>))?;
+        repo.<span class="hljs-title function_ invoke__">add_favorite</span>(&amp;<span class="hljs-title function_ invoke__">movie</span>(<span class="hljs-number">603</span>, <span class="hljs-string">&quot;The Matrix&quot;</span>))?;
+        <span class="hljs-built_in">assert_eq!</span>(repo.<span class="hljs-title function_ invoke__">list_favorites</span>()?, <span class="hljs-built_in">vec!</span>[<span class="hljs-title function_ invoke__">movie</span>(<span class="hljs-number">603</span>, <span class="hljs-string">&quot;The Matrix&quot;</span>)]);
+        <span class="hljs-title function_ invoke__">Ok</span>(())
+    }
+}
+</code></pre><p>Και ένα για το JSON, στο τέλος του <code>model.rs</code>, χωρίς δίκτυο:</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[cfg(test)]</span>
+<span class="hljs-keyword">mod</span> tests {
+    <span class="hljs-meta">#[test]</span>
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">parses_tmdb_result_with_missing_fields</span>() {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">json</span> = <span class="hljs-string">r#&quot;{&quot;id&quot;:603,&quot;title&quot;:&quot;The Matrix&quot;,&quot;release_date&quot;:&quot;&quot;,&quot;poster_path&quot;:null}&quot;#</span>;
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">m</span>: super::Movie = serde_json::<span class="hljs-title function_ invoke__">from_str</span>(json).<span class="hljs-title function_ invoke__">unwrap</span>();
+        <span class="hljs-built_in">assert_eq!</span>(m.<span class="hljs-title function_ invoke__">year</span>(), <span class="hljs-literal">None</span>);
+        <span class="hljs-built_in">assert_eq!</span>(m.overview, <span class="hljs-string">&quot;&quot;</span>);
+    }
+}
+</code></pre><p><strong>8. <code>examples/search.rs</code></strong>: δοκιμή με πραγματικό δίκτυο.</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> movies_core::{MovieRepository, TmdbClient};
+
+<span class="hljs-meta">#[tokio::main]</span>
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), <span class="hljs-type">Box</span>&lt;<span class="hljs-keyword">dyn</span> std::error::Error&gt;&gt; {
+    dotenvy::<span class="hljs-title function_ invoke__">dotenv</span>().<span class="hljs-title function_ invoke__">ok</span>(); <span class="hljs-comment">// διαβάζει το .env από τον τρέχοντα φάκελο, αν υπάρχει</span>
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">query</span> = std::env::<span class="hljs-title function_ invoke__">args</span>().<span class="hljs-title function_ invoke__">nth</span>(<span class="hljs-number">1</span>).<span class="hljs-title function_ invoke__">unwrap_or_else</span>(|| <span class="hljs-string">&quot;Matrix&quot;</span>.<span class="hljs-title function_ invoke__">into</span>());
+
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">movies</span> = TmdbClient::<span class="hljs-title function_ invoke__">from_env</span>()?.<span class="hljs-title function_ invoke__">search</span>(&amp;query).<span class="hljs-keyword">await</span>?;
+    <span class="hljs-keyword">for</span> <span class="hljs-variable">m</span> <span class="hljs-keyword">in</span> movies.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">take</span>(<span class="hljs-number">5</span>) {
+        <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:&gt;7}  {} ({}) ★{:.1}&quot;</span>, m.id, m.title, m.<span class="hljs-title function_ invoke__">year</span>().<span class="hljs-title function_ invoke__">unwrap_or</span>(<span class="hljs-string">&quot;—&quot;</span>), m.vote_average);
+    }
+
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">repo</span> = MovieRepository::<span class="hljs-title function_ invoke__">open</span>(<span class="hljs-string">&quot;movies.db&quot;</span>)?;
+    <span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(first) = movies.<span class="hljs-title function_ invoke__">first</span>() {
+        repo.<span class="hljs-title function_ invoke__">add_favorite</span>(first)?;
+    }
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Αγαπημένα: {}&quot;</span>, repo.<span class="hljs-title function_ invoke__">list_favorites</span>()?.<span class="hljs-title function_ invoke__">len</span>());
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+</code></pre><p>Από το <code>projects/movies</code>: <code>cargo test</code> και <code>cargo run -p movies-core --example search -- &quot;Ο Νονός&quot;</code>.</p>
+<h2>Κριτήρια επιτυχίας</h2>
+<ul>
+<li><input disabled="" type="checkbox"> <code>cargo test</code> στο <code>projects/movies</code> περνάει (3 tests), <strong>χωρίς</strong> δίκτυο και χωρίς κλειδί</li>
+<li><input disabled="" type="checkbox"> Το example βρίσκει ταινίες με ελληνικούς τίτλους (<code>language=el-GR</code>)</li>
+<li><input disabled="" type="checkbox"> Χωρίς <code>TMDB_API_KEY</code> το example τυπώνει «λείπει η μεταβλητή περιβάλλοντος TMDB_API_KEY» και όχι panic</li>
+<li><input disabled="" type="checkbox"> Με λάθος κλειδί το μήνυμα λάθους (401) <strong>δεν</strong> περιέχει το κλειδί</li>
+<li><input disabled="" type="checkbox"> Το <code>movies-core</code> δεν έχει το <code>tokio</code> στις κανονικές dependencies (μόνο στο <code>[dev-dependencies]</code>)</li>
+<li><input disabled="" type="checkbox"> Το <code>cargo clippy --all-targets</code> δεν βγάζει warnings</li>
+<li><input disabled="" type="checkbox"> Το <code>.env</code> και το <code>movies.db</code> <strong>δεν</strong> εμφανίζονται στο <code>git status</code></li>
+</ul>
+<h2>Bonus</h2>
+<ul>
+<li>Πρόσθεσε <code>TmdbClient::popular()</code> με το endpoint <code>/movie/popular</code>.</li>
+<li>Αντί για <code>CREATE TABLE IF NOT EXISTS</code>, κράτα έκδοση σχήματος με <code>PRAGMA user_version</code> και τρέξε migrations με τη σειρά (σαν τα migrations της Laravel).</li>
+<li>Πρόσθεσε σημείωση (<code>note TEXT</code>) στα αγαπημένα και <code>fn set_note(&amp;self, id: i64, note: &amp;str) -&gt; Result&lt;bool&gt;</code>.</li>
+</ul>
+<h2>Κλείσιμο της εβδομάδας</h2>
+<p>Τσέκαρε το Σ/Κ και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 5 – Σ/Κ&quot;</code>, <code>git push</code> (έλεγξε πρώτα ότι το <code>.env</code> δεν είναι στη λίστα!). Μετά δοκίμασε το κουίζ της εβδομάδας: threads, async και δεδομένα σε 12 ερωτήσεις.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week05/weekend/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week05/day05/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week05/quiz/index.html">Επόμενη →</a></footer>
+</body>
+</html>

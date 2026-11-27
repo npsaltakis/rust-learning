@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 3 – Μέρα 5: Generics και trait bounds, impl Trait, dyn Trait 🧬</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week03/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week03/weekend/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 3 – Μέρα 5: Generics και trait bounds, <code>impl Trait</code>, <code>dyn Trait</code> 🧬</h1>
+<p>Θες μια function που δουλεύει για <strong>κάθε</strong> τύπο που «ξέρει» να κάνει κάτι. Η Rust σου δίνει δύο δρόμους: generics (ο compiler φτιάχνει ειδική έκδοση για κάθε τύπο, μηδενικό κόστος) και <code>dyn Trait</code> (μία έκδοση, επιλογή την ώρα της εκτέλεσης). Σήμερα μαθαίνεις και τους δύο και πότε διαλέγεις τον καθένα.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Generics σε functions</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">largest</span>&lt;T: <span class="hljs-built_in">PartialOrd</span> + <span class="hljs-built_in">Copy</span>&gt;(items: &amp;[T]) <span class="hljs-punctuation">-&gt;</span> T {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">max</span> = items[<span class="hljs-number">0</span>];
+    <span class="hljs-keyword">for</span> &amp;x <span class="hljs-keyword">in</span> items {
+        <span class="hljs-keyword">if</span> x &gt; max {
+            max = x;
+        }
+    }
+    max
+}
+
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-title function_ invoke__">largest</span>(&amp;[<span class="hljs-number">3</span>, <span class="hljs-number">9</span>, <span class="hljs-number">2</span>]));        <span class="hljs-comment">// 9</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-title function_ invoke__">largest</span>(&amp;[<span class="hljs-number">1.5</span>, <span class="hljs-number">0.2</span>]));       <span class="hljs-comment">// 1.5</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, <span class="hljs-title function_ invoke__">largest</span>(&amp;[<span class="hljs-string">&#x27;α&#x27;</span>, <span class="hljs-string">&#x27;ω&#x27;</span>, <span class="hljs-string">&#x27;μ&#x27;</span>]));  <span class="hljs-comment">// ω</span>
+</code></pre><p>Το <code>&lt;T: PartialOrd + Copy&gt;</code> λέει: «για κάθε τύπο <code>T</code> που συγκρίνεται και αντιγράφεται». Αυτό είναι <strong>trait bound</strong>. Χωρίς το <code>PartialOrd</code> το <code>x &gt; max</code> δεν κάνει compile: ο compiler δεν ξέρει ότι ένα τυχαίο <code>T</code> συγκρίνεται.</p>
+<p>Σαν τα generics της TypeScript (<code>function f&lt;T extends Comparable&gt;(x: T)</code>), με τη διαφορά ότι στη Rust ο έλεγχος είναι αυστηρός και ο κώδικας γίνεται compile ξεχωριστά για κάθε τύπο.</p>
+<h3>2. <code>where</code> για πολλά bounds</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::fmt::Display;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">show_all</span>&lt;T&gt;(items: &amp;[T]) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">where</span>
+    T: Display + <span class="hljs-built_in">Clone</span>,
+{
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">out</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">new</span>();
+    <span class="hljs-keyword">for</span> <span class="hljs-variable">x</span> <span class="hljs-keyword">in</span> items {
+        out.<span class="hljs-title function_ invoke__">push_str</span>(&amp;<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;[{x}] &quot;</span>));
+    }
+    out
+}
+</code></pre><p>Ίδιο νόημα με το <code>&lt;T: Display + Clone&gt;</code>, πιο ευανάγνωστο όταν τα bounds μεγαλώνουν.</p>
+<h3>3. Generics σε structs και <code>impl</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Stack</span>&lt;T&gt; {
+    items: <span class="hljs-type">Vec</span>&lt;T&gt;,
+}
+
+<span class="hljs-keyword">impl</span>&lt;T&gt; Stack&lt;T&gt; {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">new</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span> { Stack { items: <span class="hljs-type">Vec</span>::<span class="hljs-title function_ invoke__">new</span>() } }
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">push</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, x: T) { <span class="hljs-keyword">self</span>.items.<span class="hljs-title function_ invoke__">push</span>(x); }
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">pop</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Option</span>&lt;T&gt; { <span class="hljs-keyword">self</span>.items.<span class="hljs-title function_ invoke__">pop</span>() }
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">peek</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Option</span>&lt;&amp;T&gt; { <span class="hljs-keyword">self</span>.items.<span class="hljs-title function_ invoke__">last</span>() }
+}
+
+<span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">s</span>: Stack&lt;&amp;<span class="hljs-type">str</span>&gt; = Stack::<span class="hljs-title function_ invoke__">new</span>();
+s.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-string">&quot;α&quot;</span>);
+s.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-string">&quot;β&quot;</span>);
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:?}&quot;</span>, s.<span class="hljs-title function_ invoke__">pop</span>());   <span class="hljs-comment">// Some(&quot;β&quot;)</span>
+</code></pre><p>Τα <code>Vec&lt;T&gt;</code>, <code>Option&lt;T&gt;</code>, <code>Result&lt;T, E&gt;</code>, <code>HashMap&lt;K, V&gt;</code> είναι όλα generics. Τα χρησιμοποιείς από την πρώτη μέρα.</p>
+<h3>4. <code>impl Trait</code>: η σύντομη γραφή</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">print_area</span>(shape: &amp;<span class="hljs-keyword">impl</span> <span class="hljs-title class_">Shape</span>) {           <span class="hljs-comment">// = fn print_area&lt;S: Shape&gt;(shape: &amp;S)</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{:.2}&quot;</span>, shape.<span class="hljs-title function_ invoke__">area</span>());
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">make_shape</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">impl</span> <span class="hljs-title class_">Shape</span> {               <span class="hljs-comment">// «επιστρέφω κάτι που είναι Shape»</span>
+    Circle { r: <span class="hljs-number">1.0</span> }
+}
+</code></pre><ul>
+<li>Σε <strong>όρισμα</strong>: απλή γραφή για generic.</li>
+<li>Σε <strong>επιστροφή</strong>: κρύβεις τον ακριβή τύπο. Πολύ χρήσιμο για iterators και closures (εβδ. 4), που έχουν τύπους χωρίς όνομα.</li>
+</ul>
+<p>⚠️ Με <code>-&gt; impl Shape</code> επιστρέφεις <strong>έναν</strong> συγκεκριμένο τύπο. Αυτό δεν κάνει compile:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">pick</span>(round: <span class="hljs-type">bool</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">impl</span> <span class="hljs-title class_">Shape</span> {
+    <span class="hljs-keyword">if</span> round { Circle { r: <span class="hljs-number">1.0</span> } } <span class="hljs-keyword">else</span> { Rect { w: <span class="hljs-number">1.0</span>, h: <span class="hljs-number">2.0</span> } }   <span class="hljs-comment">// ❌ διαφορετικοί τύποι</span>
+}
+</code></pre><h3>5. <code>dyn Trait</code>: διαφορετικοί τύποι μαζί</h3>
+<p>Θες ένα <code>Vec</code> με κύκλους <strong>και</strong> ορθογώνια; Τα generics δεν βοηθούν: ένα <code>Vec&lt;T&gt;</code> έχει έναν τύπο. Χρειάζεσαι <strong>trait object</strong>:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">shapes</span>: <span class="hljs-type">Vec</span>&lt;<span class="hljs-type">Box</span>&lt;<span class="hljs-keyword">dyn</span> Shape&gt;&gt; = <span class="hljs-built_in">vec!</span>[
+    <span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(Circle { r: <span class="hljs-number">1.0</span> }),
+    <span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(Rect { w: <span class="hljs-number">2.0</span>, h: <span class="hljs-number">3.0</span> }),
+];
+
+<span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">total</span> = <span class="hljs-number">0.0</span>;
+<span class="hljs-keyword">for</span> <span class="hljs-variable">s</span> <span class="hljs-keyword">in</span> &amp;shapes {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, s.<span class="hljs-title function_ invoke__">describe</span>());
+    total += s.<span class="hljs-title function_ invoke__">area</span>();
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">pick</span>(round: <span class="hljs-type">bool</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Box</span>&lt;<span class="hljs-keyword">dyn</span> Shape&gt; {          <span class="hljs-comment">// τώρα κάνει compile</span>
+    <span class="hljs-keyword">if</span> round { <span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(Circle { r: <span class="hljs-number">1.0</span> }) } <span class="hljs-keyword">else</span> { <span class="hljs-type">Box</span>::<span class="hljs-title function_ invoke__">new</span>(Rect { w: <span class="hljs-number">1.0</span>, h: <span class="hljs-number">2.0</span> }) }
+}
+</code></pre><p>Το <code>dyn Shape</code> έχει άγνωστο μέγεθος (κύκλος και ορθογώνιο πιάνουν διαφορετική μνήμη), γι&#39; αυτό ζει πίσω από δείκτη: <code>Box&lt;dyn Shape&gt;</code> ή <code>&amp;dyn Shape</code>. Η κλήση μεθόδου γίνεται μέσω πίνακα δεικτών (vtable), όπως οι κλήσεις σε interface στην PHP ή τη Java.</p>
+<p>Τώρα καταλαβαίνεις και το <code>Box&lt;dyn Error&gt;</code> της Μέρας 1: «οποιοσδήποτε τύπος λάθους, σε κουτί».</p>
+<h3>6. Generics ή <code>dyn</code>;</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Generics / <code>impl Trait</code></th>
+<th><code>dyn Trait</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Πότε αποφασίζεται ο τύπος</td>
+<td>compile time</td>
+<td>runtime</td>
+</tr>
+<tr>
+<td>Ταχύτητα</td>
+<td>μέγιστη (inline)</td>
+<td>μια έμμεση κλήση</td>
+</tr>
+<tr>
+<td>Μέγεθος binary</td>
+<td>μεγαλύτερο (μία έκδοση ανά τύπο)</td>
+<td>μικρότερο</td>
+</tr>
+<tr>
+<td>Ανάμεικτοι τύποι σε μία λίστα</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Plugins, handlers που προστίθενται δυναμικά</td>
+<td>δύσκολο</td>
+<td>✅</td>
+</tr>
+</tbody></table>
+<p>✅ <strong>Καλή πρακτική:</strong> ξεκίνα με generics / <code>impl Trait</code>. Πήγαινε σε <code>dyn</code> όταν χρειάζεσαι ανάμεικτη συλλογή ή όταν τα generics «μολύνουν» κάθε υπογραφή του κώδικα.</p>
+<p>💡 Δεν γίνεται κάθε trait <code>dyn</code>. Π.χ. ένα trait με generic method ή με μέθοδο που επιστρέφει <code>Self</code> δεν είναι «dyn compatible». Αν το συναντήσεις, ο compiler σου λέει ακριβώς ποια μέθοδος φταίει.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week03/day05/exercise --name w03d05</code>. Αντέγραψε το <code>trait Shape</code> και τα shapes από χθες.</li>
+<li>Γράψε τη <code>largest&lt;T: PartialOrd + Copy&gt;</code> και δοκίμασέ τη με <code>i32</code>, <code>f64</code>, <code>char</code>. Δοκίμασε να βγάλεις το <code>Copy</code> και διάβασε το λάθος.</li>
+<li>Γράψε τη <code>Stack&lt;T&gt;</code> με <code>new</code>, <code>push</code>, <code>pop</code>, <code>peek</code>, <code>len</code>, <code>is_empty</code>. Χρησιμοποίησέ τη με <code>i32</code> και με <code>String</code>.</li>
+<li>Γράψε <code>fn total_area(shapes: &amp;[Box&lt;dyn Shape&gt;]) -&gt; f64</code> και φτιάξε ένα <code>Vec&lt;Box&lt;dyn Shape&gt;&gt;</code> με τρία διαφορετικά shapes.</li>
+<li>Γράψε <code>fn print_area(shape: &amp;impl Shape)</code> και κάλεσέ τη με έναν κύκλο. Μετά δοκίμασε να της δώσεις ένα στοιχείο του <code>Vec&lt;Box&lt;dyn Shape&gt;&gt;</code>: δεν κάνει compile, γιατί το <code>impl Shape</code> θέλει τύπο με γνωστό μέγεθος (<code>Sized</code>). Γράψε <code>fn print_area_dyn(shape: &amp;dyn Shape)</code>: αυτή δέχεται και τον κύκλο (<code>&amp;c</code>) και το στοιχείο της λίστας (<code>s</code>, το <code>&amp;Box&lt;dyn Shape&gt;</code> γίνεται αυτόματα <code>&amp;dyn Shape</code>).</li>
+<li>Γράψε <code>fn biggest(shapes: &amp;[Box&lt;dyn Shape&gt;]) -&gt; Option&lt;&amp;dyn Shape&gt;</code> που βρίσκει το μεγαλύτερο εμβαδόν με ένα <code>for</code> (<code>Some(s.as_ref())</code> για να πάρεις <code>&amp;dyn Shape</code> από το <code>Box</code>).</li>
+<li>Γράψε <code>fn make_unit_circle() -&gt; impl Shape</code> και τύπωσε το <code>describe()</code> του.</li>
+<li><strong>Bonus:</strong> γράψε <code>struct Pair&lt;T&gt; { a: T, b: T }</code> με <code>impl&lt;T: PartialOrd + std::fmt::Display&gt; Pair&lt;T&gt; { fn show_max(&amp;self) }</code>. Η μέθοδος υπάρχει μόνο για τύπους που ικανοποιούν τα bounds: δοκίμασε να την καλέσεις σε <code>Pair&lt;Vec&lt;i32&gt;&gt;</code>.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week03/day05/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 3 – Μέρα 5&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week03/day05/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week03/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week03/weekend/index.html">Επόμενη →</a></footer>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 6 – Μέρα 5: Background εργασίες χωρίς να «παγώνει» το UI ⏳</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week06/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week06/weekend/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 6 – Μέρα 5: Background εργασίες χωρίς να «παγώνει» το UI ⏳</h1>
+<p>Η <code>ui</code> καλείται σε κάθε frame. Αν μέσα της κάνεις ένα HTTP request 2 δευτερολέπτων, το παράθυρο παγώνει για 2 δευτερόλεπτα: δεν σέρνεται, δεν ζωγραφίζεται, και τα Windows γράφουν «(Δεν αποκρίνεται)». Σήμερα ενώνουμε όσα έμαθες την εβδ. 5 (threads, channels, async) με το egui.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Ο κανόνας</h3>
+<pre><code class="hljs language-rust"><span class="hljs-comment">// ❌ ΠΟΤΕ μέσα στην ui:</span>
+<span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">button</span>(<span class="hljs-string">&quot;Φόρτωσε&quot;</span>).<span class="hljs-title function_ invoke__">clicked</span>() {
+    std::thread::<span class="hljs-title function_ invoke__">sleep</span>(std::time::Duration::<span class="hljs-title function_ invoke__">from_secs</span>(<span class="hljs-number">2</span>)); <span class="hljs-comment">// ή reqwest, ή μεγάλο αρχείο</span>
+}
+</code></pre><p>Το μοτίβο είναι πάντα το ίδιο:</p>
+<ol>
+<li>Το κουμπί <strong>ξεκινάει</strong> εργασία σε άλλο thread και κρατάει έναν <code>Receiver</code>.</li>
+<li>Σε κάθε frame το app <strong>ρωτάει</strong> με <code>try_recv()</code> αν ήρθε κάτι (δεν περιμένει ποτέ).</li>
+<li>Όταν το thread τελειώσει, στέλνει το αποτέλεσμα και καλεί <strong><code>ctx.request_repaint()</code></strong>, ώστε το egui να ξυπνήσει και να το δείξει.</li>
+</ol>
+<h3>2. Γιατί το <code>request_repaint()</code>;</h3>
+<p>Το egui δεν ζωγραφίζει συνέχεια: ζωγραφίζει όταν συμβαίνει κάτι (ποντίκι, πλήκτρο). Αν το αποτέλεσμα έρθει ενώ ο χρήστης δεν αγγίζει τίποτα, η <code>ui</code> δεν θα ξανακληθεί, και το αποτέλεσμα θα φανεί μόνο όταν κουνήσει το ποντίκι. Το <code>egui::Context</code> είναι <code>Clone + Send + Sync</code>, οπότε στέλνεις ένα αντίγραφό του στο thread και ζητάς ξαναζωγράφισμα από εκεί.</p>
+<h3>3. Πλήρες παράδειγμα με <code>std::thread</code> + channel</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::sync::mpsc::{<span class="hljs-keyword">self</span>, Receiver, TryRecvError};
+<span class="hljs-keyword">use</span> std::thread;
+<span class="hljs-keyword">use</span> std::time::Duration;
+<span class="hljs-keyword">use</span> eframe::egui;
+
+<span class="hljs-keyword">enum</span> <span class="hljs-title class_">Msg</span> {
+    <span class="hljs-title function_ invoke__">Progress</span>(<span class="hljs-type">u32</span>),
+    <span class="hljs-title function_ invoke__">Done</span>(<span class="hljs-type">u64</span>),
+}
+
+<span class="hljs-meta">#[derive(Default)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">WorkerApp</span> {
+    rx: <span class="hljs-type">Option</span>&lt;Receiver&lt;Msg&gt;&gt;,   <span class="hljs-comment">// Some = τρέχει εργασία</span>
+    progress: <span class="hljs-type">u32</span>,
+    result: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">u64</span>&gt;,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">WorkerApp</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">start</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, ctx: &amp;egui::Context) {
+        <span class="hljs-keyword">let</span> (tx, rx) = mpsc::<span class="hljs-title function_ invoke__">channel</span>();
+        <span class="hljs-keyword">self</span>.rx = <span class="hljs-title function_ invoke__">Some</span>(rx);
+        <span class="hljs-keyword">self</span>.progress = <span class="hljs-number">0</span>;
+        <span class="hljs-keyword">self</span>.result = <span class="hljs-literal">None</span>;
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">ctx</span> = ctx.<span class="hljs-title function_ invoke__">clone</span>();
+        thread::<span class="hljs-title function_ invoke__">spawn</span>(<span class="hljs-keyword">move</span> || {
+            <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">sum</span> = <span class="hljs-number">0u64</span>;
+            <span class="hljs-keyword">for</span> <span class="hljs-variable">step</span> <span class="hljs-keyword">in</span> <span class="hljs-number">1</span>..=<span class="hljs-number">100u32</span> {
+                thread::<span class="hljs-title function_ invoke__">sleep</span>(Duration::<span class="hljs-title function_ invoke__">from_millis</span>(<span class="hljs-number">30</span>)); <span class="hljs-comment">// «βαριά» δουλειά</span>
+                sum += <span class="hljs-type">u64</span>::<span class="hljs-title function_ invoke__">from</span>(step);
+                <span class="hljs-keyword">if</span> tx.<span class="hljs-title function_ invoke__">send</span>(Msg::<span class="hljs-title function_ invoke__">Progress</span>(step)).<span class="hljs-title function_ invoke__">is_err</span>() {
+                    <span class="hljs-keyword">return</span>; <span class="hljs-comment">// ο Receiver χάθηκε (π.χ. έκλεισε το app): σταματάμε</span>
+                }
+                ctx.<span class="hljs-title function_ invoke__">request_repaint</span>();
+            }
+            <span class="hljs-keyword">let</span> <span class="hljs-variable">_</span> = tx.<span class="hljs-title function_ invoke__">send</span>(Msg::<span class="hljs-title function_ invoke__">Done</span>(sum));
+            ctx.<span class="hljs-title function_ invoke__">request_repaint</span>();
+        });
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">poll</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>) {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(rx) = &amp;<span class="hljs-keyword">self</span>.rx <span class="hljs-keyword">else</span> { <span class="hljs-keyword">return</span> };
+        <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">finished</span> = <span class="hljs-literal">false</span>;
+        <span class="hljs-keyword">loop</span> {
+            <span class="hljs-keyword">match</span> rx.<span class="hljs-title function_ invoke__">try_recv</span>() {
+                <span class="hljs-title function_ invoke__">Ok</span>(Msg::<span class="hljs-title function_ invoke__">Progress</span>(p)) =&gt; <span class="hljs-keyword">self</span>.progress = p,
+                <span class="hljs-title function_ invoke__">Ok</span>(Msg::<span class="hljs-title function_ invoke__">Done</span>(sum)) =&gt; <span class="hljs-keyword">self</span>.result = <span class="hljs-title function_ invoke__">Some</span>(sum),
+                <span class="hljs-title function_ invoke__">Err</span>(TryRecvError::Empty) =&gt; <span class="hljs-keyword">break</span>,
+                <span class="hljs-title function_ invoke__">Err</span>(TryRecvError::Disconnected) =&gt; {
+                    finished = <span class="hljs-literal">true</span>; <span class="hljs-comment">// το thread τελείωσε και έκλεισε το κανάλι</span>
+                    <span class="hljs-keyword">break</span>;
+                }
+            }
+        }
+        <span class="hljs-keyword">if</span> finished {
+            <span class="hljs-keyword">self</span>.rx = <span class="hljs-literal">None</span>;
+        }
+    }
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">eframe</span>::App <span class="hljs-keyword">for</span> <span class="hljs-title class_">WorkerApp</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">logic</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, _ctx: &amp;egui::Context, _frame: &amp;<span class="hljs-keyword">mut</span> eframe::Frame) {
+        <span class="hljs-keyword">self</span>.<span class="hljs-title function_ invoke__">poll</span>(); <span class="hljs-comment">// τρέχει πριν από κάθε ui, χωρίς να σχεδιάζει</span>
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">ui</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, ui: &amp;<span class="hljs-keyword">mut</span> egui::Ui, _frame: &amp;<span class="hljs-keyword">mut</span> eframe::Frame) {
+        egui::CentralPanel::<span class="hljs-title function_ invoke__">default</span>().<span class="hljs-title function_ invoke__">show</span>(ui, |ui| {
+            <span class="hljs-keyword">let</span> <span class="hljs-variable">running</span> = <span class="hljs-keyword">self</span>.rx.<span class="hljs-title function_ invoke__">is_some</span>();
+            <span class="hljs-keyword">if</span> ui.<span class="hljs-title function_ invoke__">add_enabled</span>(!running, egui::Button::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-string">&quot;Ξεκίνα&quot;</span>)).<span class="hljs-title function_ invoke__">clicked</span>() {
+                <span class="hljs-keyword">self</span>.<span class="hljs-title function_ invoke__">start</span>(ui.<span class="hljs-title function_ invoke__">ctx</span>());
+            }
+            <span class="hljs-keyword">if</span> running {
+                ui.<span class="hljs-title function_ invoke__">horizontal</span>(|ui| {
+                    ui.<span class="hljs-title function_ invoke__">spinner</span>();
+                    ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-string">&quot;Δουλεύω...&quot;</span>);
+                });
+            }
+            ui.<span class="hljs-title function_ invoke__">add</span>(egui::ProgressBar::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-keyword">self</span>.progress <span class="hljs-keyword">as</span> <span class="hljs-type">f32</span> / <span class="hljs-number">100.0</span>).<span class="hljs-title function_ invoke__">show_percentage</span>());
+            <span class="hljs-keyword">if</span> <span class="hljs-keyword">let</span> <span class="hljs-variable">Some</span>(sum) = <span class="hljs-keyword">self</span>.result {
+                ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;Αποτέλεσμα: {sum}&quot;</span>));
+            }
+        });
+    }
+}
+</code></pre><ul>
+<li>Η <code>logic</code> (eframe 0.34+) είναι το σωστό σημείο για «διάβασε μηνύματα, ενημέρωσε κατάσταση». Αν προτιμάς, το <code>self.poll()</code> μπορεί να μπει και στην αρχή της <code>ui</code>.</li>
+<li>Το <code>while let Ok(..) = rx.try_recv()</code> θα «έτρωγε» και το <code>Disconnected</code>, γι&#39; αυτό το <code>match</code>: θέλουμε να ξέρουμε πότε τελείωσε.</li>
+<li>💡 Το <code>Msg</code> enum είναι σαν τα actions ενός Redux reducer: ένας τύπος για κάθε είδος ενημέρωσης.</li>
+</ul>
+<h3>4. Async (π.χ. <code>reqwest</code>) μέσα σε egui</h3>
+<p>Το egui δεν έχει async runtime. Φτιάχνεις ένα <code>tokio</code> runtime, το κρατάς στο app, και στέλνεις εργασίες σε αυτό:</p>
+<pre><code class="hljs language-powershell">cargo add tokio <span class="hljs-literal">--features</span> rt<span class="hljs-literal">-multi-thread</span>
+</code></pre><pre><code class="hljs language-rust"><span class="hljs-keyword">struct</span> <span class="hljs-title class_">SearchApp</span> {
+    rt: tokio::runtime::Runtime,
+    rx: <span class="hljs-type">Option</span>&lt;Receiver&lt;<span class="hljs-type">Result</span>&lt;<span class="hljs-type">Vec</span>&lt;<span class="hljs-type">String</span>&gt;, <span class="hljs-type">String</span>&gt;&gt;&gt;,
+    <span class="hljs-comment">// ...</span>
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">start_search</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, ctx: &amp;egui::Context, query: <span class="hljs-type">String</span>) {
+    <span class="hljs-keyword">let</span> (tx, rx) = mpsc::<span class="hljs-title function_ invoke__">channel</span>();
+    <span class="hljs-keyword">self</span>.rx = <span class="hljs-title function_ invoke__">Some</span>(rx);
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">ctx</span> = ctx.<span class="hljs-title function_ invoke__">clone</span>();
+    <span class="hljs-keyword">self</span>.rt.<span class="hljs-title function_ invoke__">spawn</span>(<span class="hljs-keyword">async</span> <span class="hljs-keyword">move</span> {
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">result</span> = <span class="hljs-title function_ invoke__">fake_search</span>(&amp;query).<span class="hljs-keyword">await</span>.<span class="hljs-title function_ invoke__">map_err</span>(|e| e.<span class="hljs-title function_ invoke__">to_string</span>());
+        <span class="hljs-keyword">let</span> <span class="hljs-variable">_</span> = tx.<span class="hljs-title function_ invoke__">send</span>(result);
+        ctx.<span class="hljs-title function_ invoke__">request_repaint</span>();
+    });
+}
+</code></pre><p>Το runtime το φτιάχνεις μία φορά: <code>rt: tokio::runtime::Runtime::new().expect(&quot;tokio runtime&quot;)</code>. Το <code>Sender</code> του <code>std::sync::mpsc</code> δουλεύει και μέσα σε async (το <code>send</code> δεν μπλοκάρει).</p>
+<h3>5. Εναλλακτική: <code>poll-promise</code></h3>
+<p>Το crate <a href="https://docs.rs/poll-promise"><code>poll-promise</code></a> (από τον δημιουργό του egui) τυλίγει το μοτίβο σε έναν τύπο:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> poll_promise::Promise;
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">promise</span> = Promise::<span class="hljs-title function_ invoke__">spawn_thread</span>(<span class="hljs-string">&quot;slow&quot;</span>, || <span class="hljs-title function_ invoke__">slow_computation</span>());
+<span class="hljs-comment">// σε κάθε frame:</span>
+<span class="hljs-keyword">match</span> promise.<span class="hljs-title function_ invoke__">ready</span>() {
+    <span class="hljs-title function_ invoke__">Some</span>(value) =&gt; { ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;{value}&quot;</span>)); }
+    <span class="hljs-literal">None</span> =&gt; { ui.<span class="hljs-title function_ invoke__">spinner</span>(); }
+}
+</code></pre><p>Βολικό για «ένα αίτημα, ένα αποτέλεσμα». Για πρόοδο ή πολλά μηνύματα, το channel είναι πιο ευέλικτο. Το <code>poll-promise</code> έχει και feature <code>tokio</code> για async εργασίες· δες τα docs του για την έκδοση που θα πάρεις.</p>
+<h3>6. Περιοδική ανανέωση</h3>
+<pre><code class="hljs language-rust">ui.<span class="hljs-title function_ invoke__">label</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;{:?}&quot;</span>, std::time::SystemTime::<span class="hljs-title function_ invoke__">now</span>()));
+ui.<span class="hljs-title function_ invoke__">ctx</span>().<span class="hljs-title function_ invoke__">request_repaint_after</span>(std::time::Duration::<span class="hljs-title function_ invoke__">from_secs</span>(<span class="hljs-number">1</span>)); <span class="hljs-comment">// ρολόι, χωρίς να «καίει» CPU</span>
+</code></pre><p>✅ <strong>Καλή πρακτική:</strong> μην καλείς <code>request_repaint()</code> σε κάθε frame «για σιγουριά». Το app θα ζωγραφίζει συνέχεια και θα τρώει μπαταρία. Ζήτα ξαναζωγράφισμα <strong>μόνο</strong> όταν άλλαξε κάτι.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li><code>cargo new week06/day05/exercise --name w06d05</code> και <code>cargo add eframe</code>.</li>
+<li>Γράψε πρώτα τη <strong>λάθος</strong> εκδοχή: κουμπί που κάνει <code>thread::sleep(3s)</code> μέσα στην <code>ui</code>. Πάτα το και δοκίμασε να σύρεις το παράθυρο.</li>
+<li>Ξαναγράψ&#39; το με το μοτίβο της ενότητας 3: thread, <code>Msg::Progress</code> / <code>Msg::Done</code>, <code>ProgressBar</code>, spinner.</li>
+<li>Βγάλε τα <code>ctx.request_repaint()</code> από το thread. Πάτα «Ξεκίνα» και μην αγγίξεις το ποντίκι: τι βλέπεις; Ξαναβάλ&#39; τα.</li>
+<li>Πρόσθεσε κουμπί «Ακύρωση»: κράτα ένα <code>Arc&lt;AtomicBool&gt;</code> (εβδ. 5, Μ2) που το thread ελέγχει σε κάθε βήμα και σταματάει αν είναι <code>true</code>.</li>
+<li>Πρόσθεσε ένα ρολόι στο κάτω panel με <code>request_repaint_after(1s)</code>.</li>
+<li>Κλείσε το παράθυρο ενώ τρέχει εργασία: το thread σταματάει όταν το <code>send</code> αποτύχει. Επιβεβαίωσέ το με ένα <code>eprintln!</code> πριν το <code>return</code>.</li>
+<li><strong>Bonus:</strong> σύνδεσε το <code>movies-core</code> του Σ/Κ της εβδ. 5: <code>cargo add movies-core --path ../../../projects/movies/movies-core</code>, <code>cargo add tokio --features rt-multi-thread</code>, <code>cargo add dotenvy</code>. Φτιάξε πεδίο αναζήτησης που καλεί <code>TmdbClient::search</code> μέσα σε <code>rt.spawn(...)</code> (ενότητα 4) και δείχνει τους τίτλους σε <code>ScrollArea</code>.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week06/day05/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 6 – Μέρα 5&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week06/day05/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week06/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week06/weekend/index.html">Επόμενη →</a></footer>
+</body>
+</html>

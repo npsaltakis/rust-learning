@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📝 Κουίζ · Εβδ. 3: Errors, collections, traits, generics</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week03/weekend/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/day01/index.html">Επόμενη →</a></header>
+<main><h1>📝 Κουίζ · Εβδ. 3: Errors, collections, traits, generics</h1>
+<p class="muted">13 ερωτήσεις, Σωστό/Λάθος και πολλαπλής επιλογής. Διάλεξε μια απάντηση για να δεις αν είναι σωστή και γιατί. Δεν μετράει στην πρόοδο, είναι για να δεις τι θυμάσαι.</p>
+<ol class="quiz" data-quiz="rust-learning/week03"><li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">n</span>: <span class="hljs-type">i32</span> = <span class="hljs-string">&quot;42&quot;</span>.<span class="hljs-title function_ invoke__">parse</span>()?;
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{n}&quot;</span>);
+}
+</code></pre><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Το <code>?</code> επιστρέφει το λάθος από την τρέχουσα function, άρα αυτή πρέπει να επιστρέφει <code>Result</code> (ή <code>Option</code>). Με <code>fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt;</code> και <code>Ok(())</code> στο τέλος κάνει compile.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">a</span>: <span class="hljs-type">i32</span> = <span class="hljs-string">&quot;12&quot;</span>.<span class="hljs-title function_ invoke__">parse</span>().<span class="hljs-title function_ invoke__">unwrap_or</span>(<span class="hljs-number">0</span>);
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">b</span>: <span class="hljs-type">i32</span> = <span class="hljs-string">&quot;δώδεκα&quot;</span>.<span class="hljs-title function_ invoke__">parse</span>().<span class="hljs-title function_ invoke__">unwrap_or</span>(<span class="hljs-number">0</span>);
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, a + b);
+}
+</code></pre><div class="opts"><button type="button" class="opt"><code>0</code></button><button type="button" class="opt" data-ok="1"><code>12</code></button><button type="button" class="opt">Panic</button><button type="button" class="opt">Δεν κάνει compile</button></div><div class="expl" hidden><p>Το δεύτερο <code>parse</code> αποτυγχάνει και το <code>unwrap_or</code> δίνει <code>0</code> αντί για panic. Άρα <code>12 + 0</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι κάνει το <code>?</code> όταν η τιμή είναι <code>Err(e)</code>;</div><div class="opts"><button type="button" class="opt">Τυπώνει το λάθος και συνεχίζει</button><button type="button" class="opt" data-ok="1">Επιστρέφει αμέσως <code>Err</code> από την τρέχουσα function, μετατρέποντας το <code>e</code> με <code>From</code> αν χρειάζεται</button><button type="button" class="opt">Συνεχίζει με την προκαθορισμένη τιμή του τύπου</button><button type="button" class="opt">Κάνει panic με το <code>e</code></button></div><div class="expl" hidden><p>Είναι σύντομη γραφή για <code>match</code> με <code>return Err(From::from(e))</code>. Γι&#39; αυτό διαφορετικά λάθη μπορούν να γίνουν <code>Box&lt;dyn Error&gt;</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Το <code>.expect(&quot;μήνυμα&quot;)</code> σε <code>Err</code> επιστρέφει το μήνυμα ως <code>Err</code>.</div><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Το <code>expect</code> είναι σαν το <code>unwrap</code>: σε <code>Err</code> κάνει <strong>panic</strong>, απλώς με το δικό σου μήνυμα. Για είσοδο χρήστη και αρχεία θέλεις <code>Result</code> και <code>?</code>, όχι <code>expect</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::collections::HashMap;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">m</span>: HashMap&lt;&amp;<span class="hljs-type">str</span>, <span class="hljs-type">i32</span>&gt; = HashMap::<span class="hljs-title function_ invoke__">new</span>();
+    <span class="hljs-keyword">for</span> <span class="hljs-variable">w</span> <span class="hljs-keyword">in</span> [<span class="hljs-string">&quot;α&quot;</span>, <span class="hljs-string">&quot;β&quot;</span>, <span class="hljs-string">&quot;α&quot;</span>, <span class="hljs-string">&quot;α&quot;</span>] {
+        *m.<span class="hljs-title function_ invoke__">entry</span>(w).<span class="hljs-title function_ invoke__">or_insert</span>(<span class="hljs-number">0</span>) += <span class="hljs-number">1</span>;
+    }
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, m[<span class="hljs-string">&quot;α&quot;</span>]);
+}
+</code></pre><div class="opts"><button type="button" class="opt"><code>2</code></button><button type="button" class="opt"><code>1</code></button><button type="button" class="opt" data-ok="1"><code>3</code></button><button type="button" class="opt">Δεν κάνει compile</button></div><div class="expl" hidden><p>Το <code>entry(...).or_insert(0)</code> δίνει <code>&amp;mut i32</code> προς την τιμή (νέα ή υπάρχουσα), και το <code>+= 1</code> την αυξάνει. Το <code>&quot;α&quot;</code> εμφανίζεται τρεις φορές.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Ένα <code>HashMap</code> τυπώνει τα κλειδιά του πάντα με τη σειρά που μπήκαν.</div><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Η σειρά είναι αυθαίρετη και αλλάζει από εκτέλεση σε εκτέλεση. Για ταξινόμηση κατά κλειδί υπάρχει το <code>BTreeMap</code>. Διαφέρει από τα arrays της PHP, που κρατούν σειρά εισαγωγής.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::collections::HashSet;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">s</span> = HashSet::<span class="hljs-title function_ invoke__">new</span>();
+    s.<span class="hljs-title function_ invoke__">insert</span>(<span class="hljs-number">3</span>);
+    s.<span class="hljs-title function_ invoke__">insert</span>(<span class="hljs-number">1</span>);
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">again</span> = s.<span class="hljs-title function_ invoke__">insert</span>(<span class="hljs-number">3</span>);
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{} {}&quot;</span>, s.<span class="hljs-title function_ invoke__">len</span>(), again);
+}
+</code></pre><div class="opts"><button type="button" class="opt"><code>3 false</code></button><button type="button" class="opt"><code>3 true</code></button><button type="button" class="opt"><code>2 true</code></button><button type="button" class="opt" data-ok="1"><code>2 false</code></button></div><div class="expl" hidden><p>Ένα <code>HashSet</code> κρατά μοναδικές τιμές. Το δεύτερο <code>insert(3)</code> δεν προσθέτει τίποτα και επιστρέφει <code>false</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Έχεις <code>src/main.rs</code> και <code>src/storage.rs</code>. Τι χρειάζεται για να χρησιμοποιήσεις το <code>storage</code> από το <code>main.rs</code>;</div><div class="opts"><button type="button" class="opt"><code>include!(&quot;storage.rs&quot;);</code></button><button type="button" class="opt">Τίποτα, το <code>cargo</code> τα βρίσκει αυτόματα όπως το autoload του Composer</button><button type="button" class="opt"><code>use storage;</code> στο <code>main.rs</code></button><button type="button" class="opt" data-ok="1"><code>mod storage;</code> στο <code>main.rs</code>, και <code>pub</code> στα items του <code>storage.rs</code> που θες να φαίνονται</button></div><div class="expl" hidden><p>Κάθε module δηλώνεται ρητά με <code>mod</code> από τον γονιό του. Το <code>use</code> μόνο κονταίνει διαδρομές σε κάτι που ήδη υπάρχει. Και όλα είναι ιδιωτικά μέχρι να βάλεις <code>pub</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Για ένα binary (εφαρμογή), το <code>Cargo.lock</code> πρέπει να ανεβαίνει στο git.</div><div class="opts tf"><button type="button" class="opt" data-ok="1">Σωστό</button><button type="button" class="opt">Λάθος</button></div><div class="expl" hidden><p>Κρατά τις ακριβείς εκδόσεις, ώστε κάθε build (σε άλλο PC ή στο CI) να χρησιμοποιεί τις ίδιες. Όπως το <code>composer.lock</code>. Ο φάκελος <code>target/</code> δεν ανεβαίνει.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Ποιο trait χρειάζεται για να τυπωθεί ένας τύπος με <code>{}</code>;</div><div class="opts"><button type="button" class="opt" data-ok="1"><code>Display</code>, που το γράφεις μόνος σου με <code>impl fmt::Display</code></button><button type="button" class="opt"><code>Debug</code>, με <code>#[derive(Debug)]</code></button><button type="button" class="opt"><code>ToString</code>, με <code>#[derive(ToString)]</code></button><button type="button" class="opt"><code>Clone</code></button></div><div class="expl" hidden><p>Το <code>{:?}</code> θέλει <code>Debug</code> (derive), το <code>{}</code> θέλει <code>Display</code>, που δεν γίνεται derive από την std. Υλοποιώντας <code>Display</code> παίρνεις δωρεάν και το <code>.to_string()</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug, PartialEq)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Item</span> {
+    name: <span class="hljs-type">String</span>,
+    price: <span class="hljs-type">f64</span>,
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">a</span> = Item { name: <span class="hljs-string">&quot;x&quot;</span>.<span class="hljs-title function_ invoke__">into</span>(), price: <span class="hljs-number">1.0</span> };
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">b</span> = a.<span class="hljs-title function_ invoke__">clone</span>();
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, a == b);
+}
+</code></pre><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Το <code>Item</code> δεν έχει <code>Clone</code> στο <code>derive</code>, άρα δεν έχει μέθοδο <code>.clone()</code>. Αν προσθέσεις <code>Clone</code> τυπώνει <code>true</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Θες ένα <code>Vec</code> που να περιέχει μαζί <code>Circle</code> και <code>Rect</code>, που υλοποιούν και τα δύο το <code>trait Shape</code>. Ποιος τύπος δουλεύει;</div><div class="opts"><button type="button" class="opt"><code>Vec&lt;Shape&gt;</code></button><button type="button" class="opt"><code>Vec&lt;T&gt; where T: Shape</code></button><button type="button" class="opt" data-ok="1"><code>Vec&lt;Box&lt;dyn Shape&gt;&gt;</code></button><button type="button" class="opt"><code>Vec&lt;impl Shape&gt;</code></button></div><div class="expl" hidden><p>Τα generics και το <code>impl Shape</code> καταλήγουν σε <strong>έναν</strong> συγκεκριμένο τύπο. Για ανάμεικτους τύπους χρειάζεσαι trait objects πίσω από δείκτη: <code>Box&lt;dyn Shape&gt;</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Γιατί δεν κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">largest</span>&lt;T&gt;(items: &amp;[T]) <span class="hljs-punctuation">-&gt;</span> &amp;T {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">max</span> = &amp;items[<span class="hljs-number">0</span>];
+    <span class="hljs-keyword">for</span> <span class="hljs-variable">x</span> <span class="hljs-keyword">in</span> items {
+        <span class="hljs-keyword">if</span> x &gt; max {
+            max = x;
+        }
+    }
+    max
+}
+</code></pre><div class="opts"><button type="button" class="opt">Γιατί λείπει το <code>mut</code> στο <code>items</code></button><button type="button" class="opt" data-ok="1">Γιατί ο <code>T</code> δεν έχει bound <code>PartialOrd</code>, άρα ο compiler δεν ξέρει ότι συγκρίνεται με <code>&gt;</code></button><button type="button" class="opt">Γιατί οι generic functions δεν μπορούν να επιστρέψουν reference</button><button type="button" class="opt">Γιατί το <code>items[0]</code> κάνει πάντα panic</button></div><div class="expl" hidden><p>Μέσα σε generic function μπορείς να κάνεις με το <code>T</code> μόνο ό,τι επιτρέπουν τα bounds του. Με <code>fn largest&lt;T: PartialOrd&gt;</code> κάνει compile.</p>
+</div></li></ol><div class="lesson-done"><div class="quiz-result" hidden></div><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week03/QUIZ.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week03/weekend/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week04/day01/index.html">Επόμενη →</a></footer>
+</body>
+</html>

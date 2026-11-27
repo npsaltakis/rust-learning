@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 1 – Μέρα 5: Tuples, arrays, String vs &str, είσοδος από το τερματικό ⌨️</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week01/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week01/weekend/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 1 – Μέρα 5: Tuples, arrays, <code>String</code> vs <code>&amp;str</code>, είσοδος από το τερματικό ⌨️</h1>
+<p>Σήμερα ομαδοποιούμε τιμές (tuples, arrays), γνωρίζουμε τους <strong>δύο</strong> τύπους string της Rust και διαβάζουμε από το πληκτρολόγιο. Με αυτά, το Σ/Κ γράφεις ένα πλήρες διαδραστικό πρόγραμμα.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Tuples: λίγες τιμές, διαφορετικοί τύποι</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">person</span>: (&amp;<span class="hljs-type">str</span>, <span class="hljs-type">u8</span>, <span class="hljs-type">f64</span>) = (<span class="hljs-string">&quot;Ελένη&quot;</span>, <span class="hljs-number">34</span>, <span class="hljs-number">1.68</span>);
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{} είναι {} ετών&quot;</span>, person.<span class="hljs-number">0</span>, person.<span class="hljs-number">1</span>);   <span class="hljs-comment">// πρόσβαση με .0, .1, .2</span>
+
+<span class="hljs-keyword">let</span> (name, age, height) = person;                     <span class="hljs-comment">// destructuring</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{name}, {age}, {height:.2}&quot;</span>);
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{person:?}&quot;</span>);                               <span class="hljs-comment">// (&quot;Ελένη&quot;, 34, 1.68)</span>
+</code></pre><p>Σταθερό πλήθος στοιχείων, κάθε θέση με δικό της τύπο. Ιδανικό για «επιστρέφω δύο τιμές». Το κενό tuple <code>()</code> είναι το unit που είδαμε στη Μέρα 3.</p>
+<h3>2. Arrays: σταθερό μέγεθος, ίδιος τύπος</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">days</span>: [&amp;<span class="hljs-type">str</span>; <span class="hljs-number">3</span>] = [<span class="hljs-string">&quot;Δευ&quot;</span>, <span class="hljs-string">&quot;Τρι&quot;</span>, <span class="hljs-string">&quot;Τετ&quot;</span>];   <span class="hljs-comment">// τύπος: [T; πλήθος]</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">zeros</span> = [<span class="hljs-number">0</span>; <span class="hljs-number">10</span>];                            <span class="hljs-comment">// δέκα μηδενικά</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{} {}&quot;</span>, days[<span class="hljs-number">0</span>], days.<span class="hljs-title function_ invoke__">len</span>());         <span class="hljs-comment">// Δευ 3</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{zeros:?}&quot;</span>);
+</code></pre><ul>
+<li>Το μέγεθος είναι <strong>μέρος του τύπου</strong> (<code>[i32; 3]</code> και <code>[i32; 4]</code> είναι διαφορετικοί τύποι) και ζουν στο stack.</li>
+<li>Index εκτός ορίων: αν ο compiler το δει, error· αλλιώς <strong>panic</strong> στο runtime (<code>index out of bounds</code>), ποτέ σιωπηλή ανάγνωση σκουπιδιών όπως στη C.</li>
+<li>Για λίστα που <strong>μεγαλώνει</strong> (σαν το <code>array</code> της PHP ή το <code>[]</code> της JS) υπάρχει το <code>Vec</code>: <code>let mut v = vec![1, 2, 3]; v.push(4);</code>. Αναλυτικά στην εβδ. 3.</li>
+</ul>
+<h3>3. <code>String</code> vs <code>&amp;str</code></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>&amp;str</code> (string slice)</th>
+<th><code>String</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Τι είναι</td>
+<td>«ματιά» σε κείμενο που ανήκει σε κάποιον άλλον</td>
+<td>δικό σου κείμενο στο heap</td>
+</tr>
+<tr>
+<td>Αλλάζει;</td>
+<td>όχι</td>
+<td>ναι (<code>push_str</code>, <code>push</code>, <code>clear</code>)</td>
+</tr>
+<tr>
+<td>Από πού</td>
+<td>literals <code>&quot;γεια&quot;</code>, κομμάτια άλλων strings</td>
+<td><code>String::from</code>, <code>to_string</code>, <code>format!</code>, είσοδος χρήστη</td>
+</tr>
+<tr>
+<td>Αντίστοιχο</td>
+<td><code>string_view</code> στη C++</td>
+<td><code>StringBuilder</code> / ένα PHP string</td>
+</tr>
+</tbody></table>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">greeting</span>: &amp;<span class="hljs-type">str</span> = <span class="hljs-string">&quot;Γεια&quot;</span>;                <span class="hljs-comment">// literal: είναι μέσα στο .exe</span>
+<span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(greeting);         <span class="hljs-comment">// αντίγραφο στο heap, δικό μας</span>
+s.<span class="hljs-title function_ invoke__">push_str</span>(<span class="hljs-string">&quot;, κόσμε&quot;</span>);
+s.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-string">&#x27;!&#x27;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">t</span> = <span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;{s} ({} bytes)&quot;</span>, s.<span class="hljs-title function_ invoke__">len</span>()); <span class="hljs-comment">// σαν sprintf, επιστρέφει String</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">back</span>: &amp;<span class="hljs-type">str</span> = &amp;s;                        <span class="hljs-comment">// String → &amp;str: απλώς `&amp;`</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">owned</span>: <span class="hljs-type">String</span> = <span class="hljs-string">&quot;Rust&quot;</span>.<span class="hljs-title function_ invoke__">to_string</span>();     <span class="hljs-comment">// &amp;str → String</span>
+</code></pre><p>Γιατί δύο τύποι; Γιατί η Rust ξεχωρίζει <strong>ποιος κατέχει</strong> τη μνήμη (ownership). Θα το καταλάβεις πλήρως την εβδ. 2. Κανόνας για τώρα: <strong>παράμετροι συναρτήσεων <code>&amp;str</code>, πεδία και επιστροφές <code>String</code></strong>.</p>
+<h3>4. UTF-8: το <code>len()</code> μετράει bytes</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">word</span> = <span class="hljs-string">&quot;Γεια&quot;</span>;
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, word.<span class="hljs-title function_ invoke__">len</span>());             <span class="hljs-comment">// 8  (bytes: κάθε ελληνικό γράμμα = 2)</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, word.<span class="hljs-title function_ invoke__">chars</span>().<span class="hljs-title function_ invoke__">count</span>());   <span class="hljs-comment">// 4  (χαρακτήρες)</span>
+<span class="hljs-comment">// let c = word[0];                     ❌ δεν κάνει compile: δεν υπάρχει index σε string</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">first</span> = word.<span class="hljs-title function_ invoke__">chars</span>().<span class="hljs-title function_ invoke__">next</span>();        <span class="hljs-comment">// Some(&#x27;Γ&#x27;)</span>
+</code></pre><p>Ακριβώς η διαφορά <code>strlen()</code> / <code>mb_strlen()</code> της PHP. Η Rust σε αναγκάζει να διαλέξεις, αντί να σου δώσει μισό ελληνικό γράμμα.</p>
+<p>Χρήσιμες μέθοδοι: <code>trim()</code>, <code>to_uppercase()</code>, <code>to_lowercase()</code>, <code>contains(&quot;x&quot;)</code>, <code>starts_with(&quot;x&quot;)</code>, <code>replace(&quot;a&quot;, &quot;b&quot;)</code>, <code>split_whitespace()</code>, <code>is_empty()</code>.</p>
+<h3>5. Ανάγνωση από το τερματικό</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::io;
+<span class="hljs-keyword">use</span> std::io::Write; <span class="hljs-comment">// για το flush()</span>
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-built_in">print!</span>(<span class="hljs-string">&quot;Πώς σε λένε; &quot;</span>);
+    io::<span class="hljs-title function_ invoke__">stdout</span>().<span class="hljs-title function_ invoke__">flush</span>().<span class="hljs-title function_ invoke__">expect</span>(<span class="hljs-string">&quot;Αποτυχία flush&quot;</span>);   <span class="hljs-comment">// αλλιώς το print! μπορεί να μη φανεί</span>
+
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">input</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">new</span>();
+    io::<span class="hljs-title function_ invoke__">stdin</span>()
+        .<span class="hljs-title function_ invoke__">read_line</span>(&amp;<span class="hljs-keyword">mut</span> input)
+        .<span class="hljs-title function_ invoke__">expect</span>(<span class="hljs-string">&quot;Αποτυχία ανάγνωσης&quot;</span>);
+
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">name</span> = input.<span class="hljs-title function_ invoke__">trim</span>();   <span class="hljs-comment">// κόβει κενά και το \r\n του Enter</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Γεια σου, {name}!&quot;</span>);
+}
+</code></pre><ul>
+<li>Το <code>read_line</code> <strong>προσθέτει</strong> στο <code>String</code> που του δίνεις (<code>&amp;mut input</code>: «σου δανείζω το string να το αλλάξεις», εβδ. 2). Αν το ξαναχρησιμοποιείς μέσα σε <code>loop</code>, κάνε πρώτα <code>input.clear()</code>.</li>
+<li>Η γραμμή περιέχει και το Enter (<code>\r\n</code> στα Windows), γι&#39; αυτό <strong>πάντα</strong> <code>trim()</code>.</li>
+<li>Το <code>.expect(&quot;...&quot;)</code> σημαίνει «αν αποτύχει, σταμάτα το πρόγραμμα με αυτό το μήνυμα».</li>
+</ul>
+<h3>6. Από κείμενο σε αριθμό: <code>parse</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">text</span> = <span class="hljs-string">&quot;42&quot;</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">n</span>: <span class="hljs-type">i32</span> = text.<span class="hljs-title function_ invoke__">parse</span>().<span class="hljs-title function_ invoke__">expect</span>(<span class="hljs-string">&quot;Δεν είναι αριθμός&quot;</span>);   <span class="hljs-comment">// ο τύπος από το annotation</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">x</span> = <span class="hljs-string">&quot;3.5&quot;</span>.parse::&lt;<span class="hljs-type">f64</span>&gt;().<span class="hljs-title function_ invoke__">expect</span>(<span class="hljs-string">&quot;Δεν είναι αριθμός&quot;</span>); <span class="hljs-comment">// ή με «turbofish» ::&lt;&gt;</span>
+</code></pre><p>Το <code>expect</code> κρασάρει αν ο χρήστης γράψει «abc». Για να το χειριστείς ομαλά:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">match</span> input.<span class="hljs-title function_ invoke__">trim</span>().parse::&lt;<span class="hljs-type">f64</span>&gt;() {
+    <span class="hljs-title function_ invoke__">Ok</span>(value) =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Διπλάσιο: {}&quot;</span>, value * <span class="hljs-number">2.0</span>),
+    <span class="hljs-title function_ invoke__">Err</span>(_) =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;⚠️ «{}» δεν είναι αριθμός&quot;</span>, input.<span class="hljs-title function_ invoke__">trim</span>()),
+}
+</code></pre><p>Το <code>parse</code> επιστρέφει <code>Result</code>: ή <code>Ok(τιμή)</code> ή <code>Err(λάθος)</code>. Θα το δούμε αναλυτικά στην εβδ. 3· για τώρα κράτα αυτό το μοτίβο.</p>
+<p>⚠️ <code>&quot;42\n&quot;.parse::&lt;i32&gt;()</code> αποτυγχάνει. Ξεχασμένο <code>trim()</code> είναι το #1 λάθος των αρχαρίων.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Από τη ρίζα: <code>cargo new week01/day05/exercise --name w01d05</code>.</li>
+<li>Ρώτα το όνομα του χρήστη και τύπωσε: το όνομα με κεφαλαία, πόσα <strong>bytes</strong> και πόσους <strong>χαρακτήρες</strong> έχει. Δοκίμασε με «Νίκος» και με «Nick».</li>
+<li>Ρώτα την ηλικία και κάνε <code>parse::&lt;u8&gt;()</code> με <code>match</code>. Σε <code>Ok</code> τύπωσε σε πόσα χρόνια γίνεται 100· σε <code>Err</code> ένα φιλικό μήνυμα. Δοκίμασε <code>abc</code>, <code>-5</code> και <code>300</code>.</li>
+<li>Γράψε <code>fn stats(temps: [f64; 7]) -&gt; (f64, f64, f64)</code> που επιστρέφει (ελάχιστη, μέγιστη, μέσος όρος) θερμοκρασιών εβδομάδας. Κάνε destructuring στο αποτέλεσμα και τύπωσέ το με 1 δεκαδικό.</li>
+<li>Φτιάξε ένα <code>String</code> με <code>String::new()</code> και, με <code>for</code> πάνω σε ένα array από λέξεις, χτίσε μια πρόταση με <code>push_str</code> και κενά. Τύπωσέ τη με <code>trim()</code>.</li>
+<li>Με <code>loop</code> διάβαζε αριθμούς έναν-έναν και κράτα άθροισμα. Κενή γραμμή → <code>break</code> και τύπωσε άθροισμα και πλήθος. Μην ξεχάσεις το <code>input.clear()</code>!</li>
+<li>Δοκίμασε <code>let s = &quot;Γεια&quot;; let c = s[0];</code> και διάβασε το error.</li>
+<li><strong>Bonus:</strong> διάβασε μια πρόταση και τύπωσε πόσες λέξεις έχει (<code>split_whitespace().count()</code>) και την πιο μακριά λέξη (σε χαρακτήρες).</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week01/day05/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 1 – Μέρα 5&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week01/day05/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week01/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week01/weekend/index.html">Επόμενη →</a></footer>
+</body>
+</html>

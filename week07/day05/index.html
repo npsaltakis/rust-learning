@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 7 – Μέρα 5: Ασφάλεια: capabilities, permissions, CSP 🔐</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week07/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week07/weekend/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 7 – Μέρα 5: Ασφάλεια: capabilities, permissions, CSP 🔐</h1>
+<p>Το frontend ενός Tauri app είναι web, άρα κληρονομεί και τα ρίσκα του web: ένα XSS ή ένα κακόβουλο npm package τρέχει JS μέσα στο παράθυρό σου. Το Tauri 2 σε προστατεύει με <strong>least privilege</strong>: το JS μπορεί να καλέσει <strong>μόνο</strong> ό,τι του επέτρεψες ρητά. Σήμερα μαθαίνεις να το ρυθμίζεις σωστά.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Τα τρία επίπεδα</h3>
+<table>
+<thead>
+<tr>
+<th>Έννοια</th>
+<th>Τι είναι</th>
+<th>Παράδειγμα</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Permission</strong></td>
+<td>δικαίωμα για μία ή περισσότερες εντολές, προαιρετικά με scope</td>
+<td><code>fs:allow-read-text-file</code></td>
+</tr>
+<tr>
+<td><strong>Permission set</strong></td>
+<td>ομάδα permissions με ένα όνομα</td>
+<td><code>fs:default</code>, <code>core:default</code></td>
+</tr>
+<tr>
+<td><strong>Capability</strong></td>
+<td>«ποια παράθυρα παίρνουν ποια permissions, σε ποιες πλατφόρμες»</td>
+<td><code>capabilities/default.json</code></td>
+</tr>
+</tbody></table>
+<p>Σκέψου τα σαν ρόλους και δικαιώματα σε ένα PHP admin: το permission είναι το δικαίωμα, η capability είναι ο ρόλος που ανατίθεται σε συγκεκριμένους «χρήστες» (εδώ: παράθυρα).</p>
+<h3>2. Ανατομία ενός capability αρχείου</h3>
+<pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;$schema&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;../gen/schemas/desktop-schema.json&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;identifier&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;default&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;description&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Δικαιώματα του κύριου παραθύρου&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;windows&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;main&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;permissions&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+    <span class="hljs-string">&quot;core:default&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-string">&quot;dialog:allow-open&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-string">&quot;fs:allow-read-text-file&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;identifier&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;fs:scope&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;allow&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;path&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;$APPDATA/**/*&quot;</span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span> <span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">]</span>
+<span class="hljs-punctuation">}</span>
+</code></pre><ul>
+<li><code>windows</code>: ποια παράθυρα (με βάση το <strong>label</strong>) την παίρνουν. Το παράθυρο του <code>tauri.conf.json</code> χωρίς label λέγεται <code>main</code>.</li>
+<li><code>$schema</code>: δίνει <strong>autocomplete</strong> στο VS Code για όλα τα identifiers. Το <code>gen/schemas/</code> φτιάχνεται στο πρώτο build.</li>
+<li>Όλα τα αρχεία του <code>src-tauri/capabilities/</code> ενεργοποιούνται αυτόματα. Αν όμως γράψεις λίστα στο <code>app.security.capabilities</code> του <code>tauri.conf.json</code>, ισχύουν <strong>μόνο</strong> αυτά.</li>
+</ul>
+<h3>3. Ονοματολογία permissions</h3>
+<pre><code class="hljs">&lt;plugin&gt;:default              → το προτεινόμενο σετ του plugin
+&lt;plugin&gt;:allow-&lt;εντολή&gt;       → επιτρέπει μία εντολή (kebab-case)
+&lt;plugin&gt;:deny-&lt;εντολή&gt;        → απαγορεύει μία εντολή (νικά το allow)
+core:&lt;περιοχή&gt;:default        → π.χ. core:window:default, core:event:default
+core:window:allow-set-title   → μία εντολή του core
+</code></pre><p>Το <code>core:default</code> περιλαμβάνει τα <code>default</code> των <code>app</code>, <code>event</code>, <code>image</code>, <code>menu</code>, <code>path</code>, <code>resources</code>, <code>tray</code>, <code>webview</code>, <code>window</code>. Το <code>default</code> κάθε περιοχής είναι κυρίως εντολές ανάγνωσης. Π.χ. για να αλλάξει το JS τον τίτλο του παραθύρου χρειάζεσαι και <code>core:window:allow-set-title</code>.</p>
+<p>⚠️ Τα <strong>δικά σου</strong> commands (<code>generate_handler!</code>) επιτρέπονται από προεπιλογή σε όλα τα παράθυρα. Τα permissions φρενάρουν τα plugins και το core, όχι το δικό σου API. Άρα: <strong>επικύρωνε τα ορίσματα</strong> μέσα στα commands σου (paths, μεγέθη, IDs), όπως θα έκανες σε ένα PHP controller.</p>
+<h3>4. Capabilities ανά παράθυρο και πλατφόρμα</h3>
+<pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;identifier&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;settings-window&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;windows&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;settings&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;platforms&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;windows&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;macOS&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;linux&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;permissions&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;core:default&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;store:default&quot;</span><span class="hljs-punctuation">]</span>
+<span class="hljs-punctuation">}</span>
+</code></pre><p>Το παράθυρο «Ρυθμίσεις» βλέπει το <code>store</code>, το κύριο όχι. Αν ένα παράθυρο παραβιαστεί, η ζημιά περιορίζεται σε ό,τι έχει αυτό.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> ξεκίνα από <code>core:default</code> και πρόσθεσε ένα-ένα ό,τι χρειάζεσαι. Αντί για <code>fs:default</code> + τεράστιο scope, προτίμησε συγκεκριμένα <code>allow-*</code> με στενό scope.</p>
+<h3>5. CSP (Content Security Policy)</h3>
+<p>Το template έχει <code>&quot;csp&quot;: null</code>, δηλαδή καμία CSP. Σε production βάλε μία:</p>
+<pre><code class="hljs language-json"><span class="hljs-attr">&quot;app&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;security&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;csp&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+      <span class="hljs-attr">&quot;default-src&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;&#x27;self&#x27;&quot;</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">&quot;connect-src&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;ipc: http://ipc.localhost&quot;</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">&quot;img-src&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;&#x27;self&#x27; asset: http://asset.localhost data: https://image.tmdb.org&quot;</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">&quot;style-src&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;&#x27;self&#x27; &#x27;unsafe-inline&#x27;&quot;</span>
+    <span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span>
+</code></pre><ul>
+<li>Το <code>connect-src: ipc: http://ipc.localhost</code> χρειάζεται για να δουλεύει το IPC (<code>invoke</code>).</li>
+<li>Το Tauri προσθέτει <strong>μόνο του</strong> nonces/hashes για τα δικά σου scripts και styles στο build. Εσύ δηλώνεις μόνο ό,τι είναι ειδικό για το app σου.</li>
+<li>Το <code>https://image.tmdb.org</code> είναι για τις αφίσες των ταινιών (Σ/Κ).</li>
+</ul>
+<p>⚠️ Με CSP, ένα <code>&lt;script src=&quot;https://cdn...&quot;&gt;</code> ή ένα inline <code>onclick=&quot;...&quot;</code> σταματά να δουλεύει. Αυτό είναι το νόημα: ό,τι δεν δήλωσες δεν τρέχει.</p>
+<h3>6. Μυστικά και άλλα «μην»</h3>
+<ul>
+<li><strong>Ποτέ</strong> API keys στο frontend (<code>.ts</code>, <code>.env</code> του Vite με <code>VITE_</code>): ό,τι μπαίνει στο bundle το διαβάζει όποιος ανοίξει το <code>.exe</code>.</li>
+<li>Τα μυστικά μένουν στη Rust (μεταβλητή περιβάλλοντος, OS keychain) και το JS καλεί command που κάνει τη δουλειά.</li>
+<li>Μην ανοίγεις <code>remote</code> URLs στις capabilities αν δεν ξέρεις ακριβώς τι κάνεις: δίνεις τα permissions σου σε ξένο site.</li>
+<li>Ενημέρωνε dependencies: <code>cargo update</code>, <code>npm audit</code>.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Ρίσκο</th>
+<th>Άμυνα στο Tauri</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>XSS στο frontend</td>
+<td>CSP + λίγα permissions</td>
+</tr>
+<tr>
+<td>κακόβουλο npm package</td>
+<td>permissions: δεν μπορεί να καλέσει ό,τι δεν επέτρεψες</td>
+</tr>
+<tr>
+<td>path traversal σε command</td>
+<td>έλεγχος path στη Rust (<code>canonicalize</code> + <code>starts_with</code>)</td>
+</tr>
+<tr>
+<td>διαρροή API key</td>
+<td>το key μόνο στη Rust</td>
+</tr>
+</tbody></table>
+<h2>Άσκηση (40&#39;)</h2>
+<p>Στο <code>week07/tauri-lab</code> κάνε ένα <strong>security review</strong> του επεξεργαστή σημειώσεων της Μέρας 4:</p>
+<ol>
+<li>Γράψε σε ένα <code>SECURITY-NOTES.md</code> (μέσα στο <code>tauri-lab</code>) όλα τα permissions του <code>capabilities/default.json</code> και, δίπλα σε καθένα, ποιο κουμπί του UI το χρειάζεται.</li>
+<li>Αφαίρεσε ένα-ένα τα <code>*:default</code> και βάλε μόνο τα συγκεκριμένα <code>allow-*</code> που χρειάζεσαι (το autocomplete του <code>$schema</code> βοηθά). Τρέξε και δοκίμασε κάθε κουμπί.</li>
+<li>Στην console των DevTools δοκίμασε κάτι που <strong>δεν</strong> επέτρεψες, π.χ. <code>window.__TAURI_INTERNALS__.invoke(&quot;plugin:fs|remove&quot;, { path: &quot;C:\\Windows\\win.ini&quot; })</code>. Διάβασε το error.</li>
+<li>Βάλε CSP στο <code>tauri.conf.json</code> όπως στη θεωρία (χωρίς το TMDB). Πρόσθεσε στο <code>index.html</code> ένα <code>&lt;img src=&quot;https://picsum.photos/200&quot;&gt;</code>. Τι γράφει η console; Διόρθωσέ το προσθέτοντας <strong>μόνο</strong> αυτό το origin στο <code>img-src</code>.</li>
+<li>Γράψε ένα command <code>read_note(name: String) -&gt; Result&lt;String, String&gt;</code> που διαβάζει <strong>μόνο</strong> από <code>app_data_dir()/notes/</code>. Απόρριψε ονόματα με <code>..</code>, <code>/</code>, <code>\</code> ή απόλυτο path. Δοκίμασε <code>invoke(&quot;read_note&quot;, { name: &quot;../../secret.txt&quot; })</code>.</li>
+<li>Φτιάξε δεύτερο capability <code>capabilities/readonly.json</code> για ένα μελλοντικό παράθυρο με label <code>preview</code>, μόνο με <code>core:default</code>.</li>
+<li>Τρέξε <code>npm audit</code> και <code>cargo tree -d</code> (διπλότυπα crates) μέσα στο <code>src-tauri</code>. Σημείωσε ό,τι βρεις.</li>
+<li><strong>Bonus:</strong> ποια από τα <code>allow-*</code> του Βήματος 2 θα ήταν επικίνδυνα αν το app φόρτωνε ένα κακόβουλο npm package; Γράψ&#39; το στο <code>SECURITY-NOTES.md</code>.</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri dev</code> μέσα στο <code>week07/tauri-lab</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 7 – Μέρα 5&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week07/day05/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week07/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week07/weekend/index.html">Επόμενη →</a></footer>
+</body>
+</html>

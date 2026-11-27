@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📝 Κουίζ · Εβδ. 2: Ownership & borrowing</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week02/weekend/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week03/day01/index.html">Επόμενη →</a></header>
+<main><h1>📝 Κουίζ · Εβδ. 2: Ownership &amp; borrowing</h1>
+<p class="muted">14 ερωτήσεις, Σωστό/Λάθος και πολλαπλής επιλογής. Διάλεξε μια απάντηση για να δεις αν είναι σωστή και γιατί. Δεν μετράει στην πρόοδο, είναι για να δεις τι θυμάσαι.</p>
+<ol class="quiz" data-quiz="rust-learning/week02"><li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">s1</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;rust&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">s2</span> = s1;
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{s1}&quot;</span>);
+</code></pre><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Το <code>let s2 = s1;</code> μεταφέρει την ιδιοκτησία (move) και το <code>s1</code> δεν είναι πια έγκυρο (E0382). Λύσεις: <code>s1.clone()</code> ή χρήση του <code>s2</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">a</span> = <span class="hljs-number">5</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">b</span> = a;
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{a} {b}&quot;</span>);
+</code></pre><div class="opts tf"><button type="button" class="opt" data-ok="1">Σωστό</button><button type="button" class="opt">Λάθος</button></div><div class="expl" hidden><p>Το <code>i32</code> είναι <code>Copy</code>: η ανάθεση αντιγράφει την τιμή αντί να τη μετακινήσει, οπότε και τα δύο μένουν έγκυρα.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Ποιος από αυτούς τους τύπους ΔΕΝ είναι <code>Copy</code>;</div><div class="opts"><button type="button" class="opt"><code>(i32, f64)</code></button><button type="button" class="opt"><code>[u8; 4]</code></button><button type="button" class="opt" data-ok="1"><code>String</code></button><button type="button" class="opt"><code>char</code></button></div><div class="expl" hidden><p>Το <code>String</code> έχει δεδομένα στο heap· αν αντιγραφόταν σιωπηλά, θα είχαμε δύο owners για το ίδιο buffer. Tuples και arrays είναι <code>Copy</code> μόνο αν όλα τα στοιχεία τους είναι.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Πότε ελευθερώνεται η μνήμη ενός <code>String</code> στη Rust;</div><div class="opts"><button type="button" class="opt">Όταν το reference count γίνει μηδέν, στο runtime</button><button type="button" class="opt">Όταν περάσει ο garbage collector</button><button type="button" class="opt" data-ok="1">Όταν ο owner του βγει από το scope, σε σημείο που ξέρει ο compiler</button><button type="button" class="opt">Μόνο όταν καλέσεις ρητά <code>free()</code></button></div><div class="expl" hidden><p>Στο τέλος του scope ο compiler εισάγει αυτόματα το <code>drop</code>. Δεν υπάρχει GC και ο χρόνος καθαρισμού είναι ντετερμινιστικός.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;a&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r1</span> = &amp;s;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r2</span> = &amp;<span class="hljs-keyword">mut</span> s;
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{r1} {r2}&quot;</span>);
+</code></pre><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Το <code>r1</code> (shared) ζει ακόμα όταν φτιάχνεται το <code>r2</code> (mutable), γιατί χρησιμοποιείται στο <code>println!</code>. Πολλά <code>&amp;</code> ή ένα <code>&amp;mut</code>, ποτέ μαζί (E0502).</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;γεια&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r1</span> = &amp;s;
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{r1}&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r2</span> = &amp;<span class="hljs-keyword">mut</span> s;
+r2.<span class="hljs-title function_ invoke__">push</span>(<span class="hljs-string">&#x27;!&#x27;</span>);
+</code></pre><div class="opts tf"><button type="button" class="opt" data-ok="1">Σωστό</button><button type="button" class="opt">Λάθος</button></div><div class="expl" hidden><p>Ο δανεισμός του <code>r1</code> τελειώνει στην τελευταία χρήση του, πριν φτιαχτεί το <code>r2</code> (non-lexical lifetimes).</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Γιατί δεν κάνει compile η <code>fn dangle() -&gt; &amp;String { let s = String::from(&quot;x&quot;); &amp;s }</code>;</div><div class="opts"><button type="button" class="opt" data-ok="1">Γιατί το <code>s</code> καταστρέφεται στο τέλος της function και το reference θα έδειχνε σε ελευθερωμένη μνήμη</button><button type="button" class="opt">Γιατί λείπει το <code>return</code></button><button type="button" class="opt">Γιατί το <code>String</code> δεν είναι <code>Copy</code></button><button type="button" class="opt">Γιατί τα references δεν επιστρέφονται ποτέ από functions</button></div><div class="expl" hidden><p>Ο compiler αρνείται dangling references (E0106). Η λύση είναι να επιστρέψεις το ίδιο το <code>String</code>, δηλαδή την ιδιοκτησία.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Ποια υπογραφή δέχεται και <code>String</code> και string literal χωρίς καμία αλλαγή στον καλούντα πέρα από ένα <code>&amp;</code>;</div><div class="opts"><button type="button" class="opt"><code>fn greet(name: String)</code></button><button type="button" class="opt"><code>fn greet(name: &amp;String)</code></button><button type="button" class="opt" data-ok="1"><code>fn greet(name: &amp;str)</code></button><button type="button" class="opt"><code>fn greet(name: &amp;mut String)</code></button></div><div class="expl" hidden><p>Το <code>&amp;String</code> μετατρέπεται αυτόματα σε <code>&amp;str</code> (deref coercion), και τα literals είναι ήδη <code>&amp;str</code>. Γι&#39; αυτό οι παράμετροι κειμένου γράφονται <code>&amp;str</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι κάνει το <code>&amp;s[0..1]</code> όταν <code>let s = String::from(&quot;Γεια&quot;);</code>;</div><div class="opts"><button type="button" class="opt">Επιστρέφει <code>&quot;Γ&quot;</code></button><button type="button" class="opt" data-ok="1">Panic στο runtime, γιατί το byte 1 είναι στη μέση του «Γ»</button><button type="button" class="opt">Δεν κάνει compile</button><button type="button" class="opt">Επιστρέφει <code>&quot;&quot;</code></button></div><div class="expl" hidden><p>Τα όρια των slices είναι σε bytes και το «Γ» πιάνει 2. Για ασφαλή εκδοχή χωρίς panic υπάρχει το <code>s.get(0..1)</code>, που επιστρέφει <code>None</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Ένα <code>&amp;str</code> είναι αντίγραφο του κειμένου στο heap.</div><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Είναι μόνο pointer + μήκος που δείχνει σε κείμενο κάποιου άλλου (ή μέσα στο εκτελέσιμο, για literals). Δεν δεσμεύεται νέα μνήμη.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Ποια μέθοδος «καταναλώνει» το instance, ώστε να μην μπορείς να το χρησιμοποιήσεις μετά την κλήση;</div><div class="opts"><button type="button" class="opt" data-ok="1"><code>fn into_tuple(self) -&gt; (u32, u32)</code></button><button type="button" class="opt"><code>fn scale(&amp;mut self, f: u32)</code></button><button type="button" class="opt"><code>fn new(w: u32, h: u32) -&gt; Self</code></button><button type="button" class="opt"><code>fn area(&amp;self) -&gt; u32</code></button></div><div class="expl" hidden><p>Το <code>self</code> χωρίς <code>&amp;</code> παίρνει την ιδιοκτησία. Το <code>new</code> δεν έχει καθόλου <code>self</code>: είναι associated function και καλείται με <code>Rectangle::new(...)</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">enum</span> <span class="hljs-title class_">Light</span> { Red, Yellow, Green }
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">stop</span>(l: Light) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">bool</span> {
+    <span class="hljs-keyword">match</span> l {
+        Light::Red =&gt; <span class="hljs-literal">true</span>,
+        Light::Yellow =&gt; <span class="hljs-literal">true</span>,
+    }
+}
+</code></pre><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Το <code>match</code> πρέπει να είναι εξαντλητικό: λείπει το <code>Light::Green</code> (E0004). Ο compiler σού λέει ακριβώς ποια περίπτωση ξέχασες.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">names</span> = [<span class="hljs-string">&quot;Άννα&quot;</span>, <span class="hljs-string">&quot;Βασίλης&quot;</span>];
+<span class="hljs-keyword">match</span> names.<span class="hljs-title function_ invoke__">get</span>(<span class="hljs-number">5</span>) {
+    <span class="hljs-title function_ invoke__">Some</span>(n) =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{n}&quot;</span>),
+    <span class="hljs-literal">None</span> =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;κανείς&quot;</span>),
+}
+</code></pre><div class="opts"><button type="button" class="opt">Panic: index out of bounds</button><button type="button" class="opt"><code>Άννα</code></button><button type="button" class="opt" data-ok="1"><code>κανείς</code></button><button type="button" class="opt">Δεν κάνει compile</button></div><div class="expl" hidden><p>Το <code>get</code> επιστρέφει <code>Option</code> αντί να κάνει panic όπως το <code>names[5]</code>. Εκτός ορίων δίνει <code>None</code>.</p>
+</div></li>
+<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">x</span>: <span class="hljs-type">Option</span>&lt;<span class="hljs-type">i32</span>&gt; = <span class="hljs-title function_ invoke__">Some</span>(<span class="hljs-number">5</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">y</span> = x + <span class="hljs-number">1</span>;
+</code></pre><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Το <code>Option&lt;i32&gt;</code> δεν είναι <code>i32</code>. Πρέπει πρώτα να χειριστείς το <code>None</code>, π.χ. με <code>match</code>, <code>if let</code> ή <code>x.unwrap_or(0) + 1</code>. Αυτό αντικαθιστά τα null errors.</p>
+</div></li></ol><div class="lesson-done"><div class="quiz-result" hidden></div><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week02/QUIZ.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week02/weekend/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week03/day01/index.html">Επόμενη →</a></footer>
+</body>
+</html>

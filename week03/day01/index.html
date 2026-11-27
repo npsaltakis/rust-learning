@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 3 – Μέρα 1: Result, ο τελεστής ?, panic! και πότε 🧯</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week02/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week03/day02/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 3 – Μέρα 1: <code>Result</code>, ο τελεστής <code>?</code>, <code>panic!</code> και πότε 🧯</h1>
+<p>Η Rust δεν έχει exceptions. Ένα λάθος που μπορεί να συμβεί (αρχείο που λείπει, άκυρος αριθμός) είναι <strong>τιμή</strong> που επιστρέφεις, και ο compiler σε αναγκάζει να την κοιτάξεις. Σήμερα μαθαίνεις το <code>Result</code>, τον τελεστή <code>?</code> που κάνει τον χειρισμό σύντομο, και πότε ένα <code>panic!</code> είναι η σωστή απάντηση.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Δύο ειδών λάθη</h3>
+<table>
+<thead>
+<tr>
+<th>Είδος</th>
+<th>Παράδειγμα</th>
+<th>Στη Rust</th>
+<th>Στην PHP</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Αναμενόμενο</strong> (recoverable)</td>
+<td>αρχείο που λείπει, κακή είσοδος χρήστη</td>
+<td><code>Result&lt;T, E&gt;</code></td>
+<td><code>throw</code> + <code>try/catch</code></td>
+</tr>
+<tr>
+<td><strong>Bug</strong> (unrecoverable)</td>
+<td>index εκτός ορίων, «αδύνατη» κατάσταση</td>
+<td><code>panic!</code></td>
+<td>fatal error</td>
+</tr>
+</tbody></table>
+<p>Το <code>Result</code> είναι ένα απλό enum, όπως το <code>Option</code> της προηγούμενης εβδομάδας:</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">enum</span> <span class="hljs-title class_">Result</span>&lt;T, E&gt; {
+    <span class="hljs-title function_ invoke__">Ok</span>(T),    <span class="hljs-comment">// πέτυχε, με την τιμή</span>
+    <span class="hljs-title function_ invoke__">Err</span>(E),   <span class="hljs-comment">// απέτυχε, με το λάθος</span>
+}
+</code></pre><h3>2. Χειρισμός με <code>match</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">input</span> = <span class="hljs-string">&quot;42&quot;</span>;
+    <span class="hljs-keyword">match</span> input.parse::&lt;<span class="hljs-type">i32</span>&gt;() {
+        <span class="hljs-title function_ invoke__">Ok</span>(n) =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Αριθμός: {n}&quot;</span>),
+        <span class="hljs-title function_ invoke__">Err</span>(e) =&gt; <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Άκυρο: {e}&quot;</span>),
+    }
+}
+</code></pre><p>Το <code>parse</code> επιστρέφει <code>Result&lt;i32, ParseIntError&gt;</code>. Αν προσπαθήσεις να χρησιμοποιήσεις το αποτέλεσμα σαν <code>i32</code> χωρίς να το «ανοίξεις», δεν κάνει compile. Ξεχασμένο <code>catch</code> δεν υπάρχει.</p>
+<h3>3. Δικές σου functions που επιστρέφουν <code>Result</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">parse_age</span>(s: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">u8</span>, <span class="hljs-type">String</span>&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">age</span>: <span class="hljs-type">u8</span> = <span class="hljs-keyword">match</span> s.<span class="hljs-title function_ invoke__">trim</span>().<span class="hljs-title function_ invoke__">parse</span>() {
+        <span class="hljs-title function_ invoke__">Ok</span>(n) =&gt; n,
+        <span class="hljs-title function_ invoke__">Err</span>(_) =&gt; <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Err</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;«{s}» δεν είναι ηλικία&quot;</span>)),
+    };
+    <span class="hljs-keyword">if</span> age &gt; <span class="hljs-number">130</span> {
+        <span class="hljs-keyword">return</span> <span class="hljs-title function_ invoke__">Err</span>(<span class="hljs-built_in">format!</span>(<span class="hljs-string">&quot;{age} χρονών; Μάλλον όχι&quot;</span>));
+    }
+    <span class="hljs-title function_ invoke__">Ok</span>(age)
+}
+</code></pre><p>💡 Το <code>String</code> ως τύπος λάθους είναι μια χαρά για αρχή. Στην εβδ. 4 θα φτιάξουμε σωστά error enums με το <code>thiserror</code>.</p>
+<h3>4. Ο τελεστής <code>?</code></h3>
+<p>Το <code>?</code> σημαίνει: «αν είναι <code>Ok</code>, δώσε μου την τιμή· αν είναι <code>Err</code>, κάνε <strong>αμέσως</strong> <code>return</code> το λάθος».</p>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::fs;
+<span class="hljs-keyword">use</span> std::io;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">first_line</span>(path: &amp;<span class="hljs-type">str</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;<span class="hljs-type">String</span>, io::Error&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">text</span> = fs::<span class="hljs-title function_ invoke__">read_to_string</span>(path)?;          <span class="hljs-comment">// Err → return Err(...)</span>
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">line</span> = text.<span class="hljs-title function_ invoke__">lines</span>().<span class="hljs-title function_ invoke__">next</span>().<span class="hljs-title function_ invoke__">unwrap_or</span>(<span class="hljs-string">&quot;&quot;</span>);
+    <span class="hljs-title function_ invoke__">Ok</span>(line.<span class="hljs-title function_ invoke__">to_string</span>())
+}
+</code></pre><p>Χωρίς <code>?</code> θα έγραφες <code>match</code> σε κάθε βήμα. Με <code>?</code> ο κώδικας διαβάζεται σαν «ευτυχισμένο σενάριο», όπως με exceptions, αλλά το λάθος φαίνεται στην <strong>υπογραφή</strong> της function.</p>
+<p>⚠️ Το <code>?</code> δουλεύει μόνο μέσα σε function που επιστρέφει <code>Result</code> (ή <code>Option</code> για <code>Option</code>). Στο <code>fn main()</code> χωρίς τύπο επιστροφής δεν κάνει compile.</p>
+<h3>5. <code>main</code> που επιστρέφει <code>Result</code> και <code>Box&lt;dyn Error&gt;</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> std::error::Error;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Result</span>&lt;(), <span class="hljs-type">Box</span>&lt;<span class="hljs-keyword">dyn</span> Error&gt;&gt; {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">text</span> = std::fs::<span class="hljs-title function_ invoke__">read_to_string</span>(<span class="hljs-string">&quot;config.txt&quot;</span>)?;  <span class="hljs-comment">// io::Error</span>
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">port</span>: <span class="hljs-type">u16</span> = text.<span class="hljs-title function_ invoke__">trim</span>().<span class="hljs-title function_ invoke__">parse</span>()?;                <span class="hljs-comment">// ParseIntError</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;Port: {port}&quot;</span>);
+    <span class="hljs-title function_ invoke__">Ok</span>(())
+}
+</code></pre><p>Το <code>Box&lt;dyn Error&gt;</code> σημαίνει «οποιοδήποτε λάθος». Το <code>?</code> μετατρέπει αυτόματα κάθε λάθος σε αυτόν τον τύπο (μέσω του trait <code>From</code>). Αν το <code>main</code> επιστρέψει <code>Err</code>, το πρόγραμμα τυπώνει <code>Error: ...</code> και βγαίνει με exit code 1. Το <code>dyn</code> και το <code>Box</code> θα τα εξηγήσουμε στη Μέρα 5 και στην εβδ. 4.</p>
+<h3>6. Χρήσιμες μέθοδοι</h3>
+<table>
+<thead>
+<tr>
+<th>Μέθοδος</th>
+<th>Τι κάνει</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>.unwrap()</code></td>
+<td>δίνει την τιμή, αλλιώς <strong>panic</strong></td>
+</tr>
+<tr>
+<td><code>.expect(&quot;μήνυμα&quot;)</code></td>
+<td>σαν <code>unwrap</code>, με δικό σου μήνυμα στο panic</td>
+</tr>
+<tr>
+<td><code>.unwrap_or(0)</code></td>
+<td>δίνει την τιμή, αλλιώς το <code>0</code></td>
+</tr>
+<tr>
+<td><code>.unwrap_or_default()</code></td>
+<td>αλλιώς η «κενή» τιμή του τύπου (<code>0</code>, <code>&quot;&quot;</code>)</td>
+</tr>
+<tr>
+<td><code>.map_err(|e| ...)</code></td>
+<td>αλλάζει τον τύπο του λάθους</td>
+</tr>
+<tr>
+<td><code>.ok()</code></td>
+<td><code>Result</code> → <code>Option</code> (πετάει το λάθος)</td>
+</tr>
+<tr>
+<td><code>opt.ok_or(&quot;μήνυμα&quot;)</code></td>
+<td><code>Option</code> → <code>Result</code></td>
+</tr>
+</tbody></table>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">port</span>: <span class="hljs-type">u16</span> = <span class="hljs-string">&quot;abc&quot;</span>.<span class="hljs-title function_ invoke__">parse</span>().<span class="hljs-title function_ invoke__">unwrap_or</span>(<span class="hljs-number">8080</span>);                 <span class="hljs-comment">// 8080</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">n</span>: <span class="hljs-type">i32</span> = <span class="hljs-string">&quot;7&quot;</span>.<span class="hljs-title function_ invoke__">parse</span>().<span class="hljs-title function_ invoke__">map_err</span>(|_| <span class="hljs-string">&quot;όχι αριθμός&quot;</span>)?;          <span class="hljs-comment">// μέσα σε fn με Result&lt;_, &amp;str&gt;</span>
+</code></pre><h3>7. Πότε <code>panic!</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">v</span> = <span class="hljs-built_in">vec!</span>[<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>];
+<span class="hljs-keyword">let</span> <span class="hljs-variable">x</span> = v[<span class="hljs-number">10</span>];                        <span class="hljs-comment">// panic: index out of bounds</span>
+<span class="hljs-built_in">panic!</span>(<span class="hljs-string">&quot;Αυτό δεν έπρεπε να συμβεί&quot;</span>);  <span class="hljs-comment">// ρητό panic</span>
+</code></pre><ul>
+<li>✅ Σε <strong>tests</strong>, σε πρωτότυπα, και όταν μια κατάσταση είναι πραγματικά αδύνατη (bug στον δικό σου κώδικα).</li>
+<li>✅ <code>expect</code> με μήνυμα που λέει <strong>γιατί</strong> πιστεύεις ότι δεν θα αποτύχει: <code>.expect(&quot;το regex είναι σταθερό και σωστό&quot;)</code>.</li>
+<li>❌ Ποτέ για είσοδο χρήστη, αρχεία, δίκτυο. Εκεί επιστρέφεις <code>Result</code>.</li>
+</ul>
+<p>✅ <strong>Καλή πρακτική:</strong> σε βιβλιοθήκες (κώδικας που καλούν άλλοι) σχεδόν ποτέ <code>unwrap</code>. Το αν ένα λάθος είναι «μοιραίο» το αποφασίζει αυτός που καλεί, όχι εσύ.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Από τη ρίζα: <code>cargo new week03/day01/exercise --name w03d01</code>.</li>
+<li>Γράψε <code>fn parse_age(s: &amp;str) -&gt; Result&lt;u8, String&gt;</code> όπως στην ενότητα 3. Στο <code>main</code> δοκίμασέ το με <code>&quot;34&quot;</code>, <code>&quot;abc&quot;</code>, <code>&quot;200&quot;</code> και τύπωσε το αποτέλεσμα με <code>match</code>.</li>
+<li>Γράψε <code>fn sum_line(line: &amp;str) -&gt; Result&lt;i32, std::num::ParseIntError&gt;</code> που παίρνει <code>&quot;3 4 10&quot;</code>, κάνει <code>split_whitespace()</code>, <code>parse</code> κάθε κομμάτι με <code>?</code> και επιστρέφει το άθροισμα.</li>
+<li>Φτιάξε <code>numbers.txt</code> δίπλα στο <code>Cargo.toml</code> με μερικές γραμμές αριθμών. Γράψε <code>fn sum_file(path: &amp;str) -&gt; Result&lt;i32, Box&lt;dyn std::error::Error&gt;&gt;</code> που διαβάζει το αρχείο (<code>fs::read_to_string</code>) και αθροίζει όλες τις γραμμές με τη <code>sum_line</code>.</li>
+<li>Άλλαξε το <code>main</code> σε <code>fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt;</code> και κάλεσε <code>sum_file(&quot;numbers.txt&quot;)?</code>.</li>
+<li>Σβήσε το αρχείο και τρέξε ξανά: δες το <code>Error: ...</code> και το exit code (<code>$LASTEXITCODE</code> στο PowerShell).</li>
+<li>Βάλε στο αρχείο μια γραμμή <code>5 πέντε</code>. Τι λάθος βγαίνει τώρα; Πρόσθεσε <code>.map_err(|e| format!(&quot;γραμμή {}: {e}&quot;, i + 1))</code> ώστε το μήνυμα να λέει ποια γραμμή φταίει (θα χρειαστείς <code>.lines().enumerate()</code>).</li>
+<li>Γράψε <code>fn first_even(v: &amp;[i32]) -&gt; Option&lt;i32&gt;</code> και μέσα σε μια άλλη function που επιστρέφει <code>Option</code> χρησιμοποίησε <code>first_even(&amp;v)?</code>: το <code>?</code> δουλεύει και με <code>Option</code>.</li>
+<li><strong>Bonus:</strong> γράψε <code>let x: i32 = &quot;abc&quot;.parse().unwrap();</code> και τρέξε με <code>$env:RUST_BACKTRACE=1; cargo run</code>. Διάβασε το backtrace και μετά κάνε το <code>expect</code> με καλό μήνυμα.</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week03/day01/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 3 – Μέρα 1&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week03/day01/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week02/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week03/day02/index.html">Επόμενη →</a></footer>
+</body>
+</html>

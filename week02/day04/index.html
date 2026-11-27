@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 2 – Μέρα 4: Structs, impl, methods, associated functions 🏗️</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week02/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/day05/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 2 – Μέρα 4: Structs, <code>impl</code>, methods, associated functions 🏗️</h1>
+<p>Η Rust δεν έχει κλάσεις. Έχει <strong>structs</strong> για τα δεδομένα και <strong><code>impl</code></strong> blocks για τη συμπεριφορά. Αν έχεις γράψει <code>final class</code> με constructor promotion στην PHP, θα νιώσεις σαν στο σπίτι σου, μόνο χωρίς κληρονομικότητα.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Ορισμός και δημιουργία</h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">User</span> {
+    name: <span class="hljs-type">String</span>,
+    email: <span class="hljs-type">String</span>,
+    active: <span class="hljs-type">bool</span>,
+    logins: <span class="hljs-type">u64</span>,
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">user</span> = User {
+        name: <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;Ελένη&quot;</span>),
+        email: <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;eleni@example.com&quot;</span>),
+        active: <span class="hljs-literal">true</span>,
+        logins: <span class="hljs-number">1</span>,
+    };
+    user.logins += <span class="hljs-number">1</span>;
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{} &lt;{}&gt;: {} συνδέσεις&quot;</span>, user.name, user.email, user.logins);
+}
+</code></pre><ul>
+<li>Όλα τα πεδία <strong>πρέπει</strong> να πάρουν τιμή· δεν υπάρχει <code>null</code> ούτε default από μόνο του.</li>
+<li>Το <code>mut</code> αφορά <strong>όλο</strong> το instance· δεν γίνεται να είναι «mut» μόνο ένα πεδίο.</li>
+<li>Ονόματα: struct σε <code>PascalCase</code>, πεδία σε <code>snake_case</code>.</li>
+</ul>
+<p>⚠️ Το <code>println!(&quot;{user.name}&quot;)</code> <strong>δεν</strong> δουλεύει: μέσα στα <code>{}</code> μπαίνει μόνο σκέτο όνομα μεταβλητής. Γράφεις <code>println!(&quot;{}&quot;, user.name)</code>.</p>
+<h3>2. Συντομεύσεις</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">build_user</span>(name: <span class="hljs-type">String</span>, email: <span class="hljs-type">String</span>) <span class="hljs-punctuation">-&gt;</span> User {
+    User { name, email, active: <span class="hljs-literal">true</span>, logins: <span class="hljs-number">0</span> }   <span class="hljs-comment">// field init shorthand</span>
+}
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">u2</span> = User {
+    email: <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;other@example.com&quot;</span>),
+    ..user                                          <span class="hljs-comment">// struct update: τα υπόλοιπα από το user</span>
+};
+<span class="hljs-comment">// println!(&quot;{}&quot;, user.name);   ❌ το user.name ΜΕΤΑΚΙΝΗΘΗΚΕ στο u2 (String, όχι Copy)</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, user.active);    <span class="hljs-comment">// ✅ το bool είναι Copy</span>
+</code></pre><p>Το <code>..user</code> μοιάζει με το spread <code>{ ...user }</code> της JS, αλλά ακολουθεί το ownership: τα πεδία με heap γίνονται <strong>move</strong>.</p>
+<h3>3. Tuple structs και unit structs</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">struct</span> <span class="hljs-title class_">Point</span>(<span class="hljs-type">i32</span>, <span class="hljs-type">i32</span>);         <span class="hljs-comment">// πεδία χωρίς όνομα</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Meters</span>(<span class="hljs-type">f64</span>);             <span class="hljs-comment">// «newtype»: ένας τύπος-περιτύλιγμα</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Marker</span>;                  <span class="hljs-comment">// χωρίς πεδία (χρήσιμο με traits, εβδ. 3)</span>
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">p</span> = <span class="hljs-title function_ invoke__">Point</span>(<span class="hljs-number">3</span>, <span class="hljs-number">4</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">d</span> = <span class="hljs-title function_ invoke__">Meters</span>(<span class="hljs-number">42.0</span>);
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{} {} {}&quot;</span>, p.<span class="hljs-number">0</span>, p.<span class="hljs-number">1</span>, d.<span class="hljs-number">0</span>);
+</code></pre><p>💡 Το newtype σε προστατεύει από μπερδέματα: μια function <code>fn run(distance: Meters)</code> δεν δέχεται κατά λάθος δευτερόλεπτα ως <code>f64</code>.</p>
+<h3>4. <code>#[derive(Debug)]</code> και <code>dbg!</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">r</span> = Rectangle { width: <span class="hljs-number">30</span>, height: <span class="hljs-number">50</span> };
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{r:?}&quot;</span>);      <span class="hljs-comment">// Rectangle { width: 30, height: 50 }</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{r:#?}&quot;</span>);     <span class="hljs-comment">// σε πολλές γραμμές, σαν το print_r της PHP</span>
+dbg!(&amp;r);               <span class="hljs-comment">// στο stderr, με αρχείο και γραμμή: το var_dump της Rust</span>
+</code></pre><p>Χωρίς το <code>#[derive(Debug)]</code> το <code>{:?}</code> δεν κάνει compile. Το <code>derive</code> γράφει τον κώδικα για σένα (θα δούμε πώς στην εβδ. 3, στα traits).</p>
+<h3>5. <code>impl</code>: methods</h3>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[derive(Debug)]</span>
+<span class="hljs-keyword">struct</span> <span class="hljs-title class_">Rectangle</span> {
+    width: <span class="hljs-type">u32</span>,
+    height: <span class="hljs-type">u32</span>,
+}
+
+<span class="hljs-keyword">impl</span> <span class="hljs-title class_">Rectangle</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">area</span>(&amp;<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">u32</span> {                     <span class="hljs-comment">// διαβάζει</span>
+        <span class="hljs-keyword">self</span>.width * <span class="hljs-keyword">self</span>.height
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">can_hold</span>(&amp;<span class="hljs-keyword">self</span>, other: &amp;Rectangle) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">bool</span> {
+        <span class="hljs-keyword">self</span>.width &gt; other.width &amp;&amp; <span class="hljs-keyword">self</span>.height &gt; other.height
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">scale</span>(&amp;<span class="hljs-keyword">mut</span> <span class="hljs-keyword">self</span>, factor: <span class="hljs-type">u32</span>) {          <span class="hljs-comment">// αλλάζει</span>
+        <span class="hljs-keyword">self</span>.width *= factor;
+        <span class="hljs-keyword">self</span>.height *= factor;
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">into_tuple</span>(<span class="hljs-keyword">self</span>) <span class="hljs-punctuation">-&gt;</span> (<span class="hljs-type">u32</span>, <span class="hljs-type">u32</span>) {         <span class="hljs-comment">// καταναλώνει</span>
+        (<span class="hljs-keyword">self</span>.width, <span class="hljs-keyword">self</span>.height)
+    }
+}
+</code></pre><p>Το <code>self</code> είναι το <code>$this</code> της PHP, αλλά δηλώνεις <strong>ρητά</strong> πώς το παίρνεις:</p>
+<table>
+<thead>
+<tr>
+<th>Πρώτη παράμετρος</th>
+<th>Σημαίνει</th>
+<th>Μετά την κλήση</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>&amp;self</code></td>
+<td>δανείζομαι για διάβασμα</td>
+<td>το instance μένει ίδιο</td>
+</tr>
+<tr>
+<td><code>&amp;mut self</code></td>
+<td>δανείζομαι για αλλαγή</td>
+<td>το instance άλλαξε (πρέπει να είναι <code>let mut</code>)</td>
+</tr>
+<tr>
+<td><code>self</code></td>
+<td>παίρνω την ιδιοκτησία</td>
+<td>το instance δεν υπάρχει πια</td>
+</tr>
+</tbody></table>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">r</span> = Rectangle { width: <span class="hljs-number">10</span>, height: <span class="hljs-number">5</span> };
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{}&quot;</span>, r.<span class="hljs-title function_ invoke__">area</span>());        <span class="hljs-comment">// ο compiler βάζει μόνος του το &amp; (auto-ref)</span>
+r.<span class="hljs-title function_ invoke__">scale</span>(<span class="hljs-number">2</span>);                      <span class="hljs-comment">// ...και το &amp;mut</span>
+<span class="hljs-keyword">let</span> (w, h) = r.<span class="hljs-title function_ invoke__">into_tuple</span>();     <span class="hljs-comment">// move: το r δεν χρησιμοποιείται μετά</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{w}x{h}&quot;</span>);
+</code></pre><h3>6. Associated functions: χωρίς <code>self</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">impl</span> <span class="hljs-title class_">Rectangle</span> {
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">new</span>(width: <span class="hljs-type">u32</span>, height: <span class="hljs-type">u32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span> {   <span class="hljs-comment">// Self = Rectangle</span>
+        <span class="hljs-keyword">Self</span> { width, height }
+    }
+
+    <span class="hljs-keyword">fn</span> <span class="hljs-title function_">square</span>(size: <span class="hljs-type">u32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-keyword">Self</span> {
+        <span class="hljs-keyword">Self</span> { width: size, height: size }
+    }
+}
+
+<span class="hljs-keyword">let</span> <span class="hljs-variable">r</span> = Rectangle::<span class="hljs-title function_ invoke__">new</span>(<span class="hljs-number">30</span>, <span class="hljs-number">50</span>);   <span class="hljs-comment">// καλείται με ::, σαν static method</span>
+<span class="hljs-keyword">let</span> <span class="hljs-variable">sq</span> = Rectangle::<span class="hljs-title function_ invoke__">square</span>(<span class="hljs-number">10</span>);
+</code></pre><p>Η Rust <strong>δεν</strong> έχει constructors. Το <code>new</code> είναι απλώς σύμβαση ονομασίας. Το <code>String::from(...)</code> που ήδη χρησιμοποιείς είναι επίσης associated function.</p>
+<h3>7. Σύγκριση με PHP</h3>
+<pre><code class="hljs language-php"><span class="hljs-keyword">final</span> <span class="hljs-class"><span class="hljs-keyword">class</span> <span class="hljs-title">Rectangle</span> </span>{
+    <span class="hljs-keyword">public</span> <span class="hljs-function"><span class="hljs-keyword">function</span> <span class="hljs-title">__construct</span>(<span class="hljs-params"><span class="hljs-keyword">public</span> <span class="hljs-keyword">int</span> <span class="hljs-variable">$width</span>, <span class="hljs-keyword">public</span> <span class="hljs-keyword">int</span> <span class="hljs-variable">$height</span></span>) </span>{}
+    <span class="hljs-keyword">public</span> <span class="hljs-built_in">static</span> <span class="hljs-function"><span class="hljs-keyword">function</span> <span class="hljs-title">square</span>(<span class="hljs-params"><span class="hljs-keyword">int</span> <span class="hljs-variable">$size</span></span>): <span class="hljs-title">self</span> </span>{ <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-built_in">self</span>(<span class="hljs-variable">$size</span>, <span class="hljs-variable">$size</span>); }
+    <span class="hljs-keyword">public</span> <span class="hljs-function"><span class="hljs-keyword">function</span> <span class="hljs-title">area</span>(<span class="hljs-params"></span>): <span class="hljs-title">int</span> </span>{ <span class="hljs-keyword">return</span> <span class="hljs-variable language_">$this</span>-&gt;width * <span class="hljs-variable language_">$this</span>-&gt;height; }
+}
+</code></pre><table>
+<thead>
+<tr>
+<th>PHP</th>
+<th>Rust</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>class</code> (δεδομένα + μέθοδοι μαζί)</td>
+<td><code>struct</code> + ένα ή περισσότερα <code>impl</code></td>
+</tr>
+<tr>
+<td><code>new Rectangle(30, 50)</code></td>
+<td><code>Rectangle::new(30, 50)</code></td>
+</tr>
+<tr>
+<td><code>Rectangle::square(10)</code></td>
+<td><code>Rectangle::square(10)</code></td>
+</tr>
+<tr>
+<td><code>$r-&gt;area()</code></td>
+<td><code>r.area()</code></td>
+</tr>
+<tr>
+<td><code>extends</code></td>
+<td>δεν υπάρχει· traits και σύνθεση (εβδ. 3)</td>
+</tr>
+<tr>
+<td><code>private</code> / <code>public</code></td>
+<td><code>pub</code> σε modules (εβδ. 3)· μέσα στο ίδιο αρχείο όλα είναι ορατά</td>
+</tr>
+</tbody></table>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Από τη ρίζα: <code>cargo new week02/day04/exercise --name w02d04</code>.</li>
+<li>Γράψε το <code>Rectangle</code> με <code>new</code>, <code>square</code>, <code>area</code>, <code>perimeter</code>, <code>can_hold</code>, <code>scale</code>. Τύπωσε με <code>{:#?}</code> και δοκίμασε το <code>dbg!</code>.</li>
+<li>Κάλεσε το <code>into_tuple</code> και μετά δοκίμασε να χρησιμοποιήσεις ξανά το rectangle. Διάβασε το error (E0382).</li>
+<li>Φτιάξε <code>struct BankAccount { owner: String, balance_cents: i64 }</code> με <code>fn new(owner: &amp;str) -&gt; Self</code> (μηδενικό υπόλοιπο), <code>fn deposit(&amp;mut self, cents: i64)</code> και <code>fn withdraw(&amp;mut self, cents: i64) -&gt; bool</code> που αρνείται (επιστρέφει <code>false</code>) αν δεν φτάνει το υπόλοιπο.</li>
+<li>Πρόσθεσε <code>fn display(&amp;self) -&gt; String</code> που επιστρέφει π.χ. <code>Ελένη: 12.50 €</code>. Υπόδειξη: <code>format!(&quot;{}.{:02} €&quot;, c / 100, c % 100)</code>.</li>
+<li>Φτιάξε <code>struct Celsius(f64);</code> με <code>fn to_fahrenheit(&amp;self) -&gt; f64</code> και μια function <code>fn warn_if_hot(t: Celsius)</code>. Δοκίμασε να της δώσεις σκέτο <code>f64</code> και δες το error.</li>
+<li>Με το <code>User</code> της θεωρίας δοκίμασε το struct update syntax και δες ποια πεδία του αρχικού μπορείς ακόμα να χρησιμοποιήσεις.</li>
+<li><strong>Bonus:</strong> φτιάξε <code>struct Counter { count: u32 }</code> με <code>fn tick(&amp;mut self) -&gt; u32</code> που αυξάνει και επιστρέφει τη νέα τιμή, και <code>fn reset(self) -&gt; Counter</code> που επιστρέφει νέο counter από το 0. Γιατί το <code>reset</code> παίρνει <code>self</code> και όχι <code>&amp;mut self</code>; Πότε θα προτιμούσες το καθένα;</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week02/day04/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 2 – Μέρα 4&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week02/day04/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week02/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/day05/index.html">Επόμενη →</a></footer>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 12 – Μέρα 4: iOS release: certificates, provisioning, TestFlight, App Store 🍏</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week12/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week12/day05/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 12 – Μέρα 4: iOS release: certificates, provisioning, TestFlight, App Store 🍏</h1>
+<p>Το iOS είναι πιο αυστηρό από το Android: κάθε build πρέπει να είναι υπογεγραμμένο με πιστοποιητικό της Apple, να «ταιριάζει» με ένα provisioning profile, και κάθε κυκλοφορία περνάει από ανθρώπινο review. Χρειάζεσαι <strong>Mac με Xcode</strong>. Αν δεν έχεις, διάβασε τη θεωρία και κάνε την εναλλακτική άσκηση στο τέλος.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Apple Developer Program</h3>
+<ul>
+<li>Εγγραφή στο <a href="https://developer.apple.com/programs/">developer.apple.com/programs</a> με Apple Account που έχει 2FA.</li>
+<li><strong>Ετήσια συνδρομή</strong>: ήταν 99 USD τον χρόνο για πολλά χρόνια, αλλά <strong>έλεγξε το τρέχον ποσό</strong> για την Ελλάδα στη σελίδα εγγραφής. Αν λήξει, η app αφαιρείται από το store.</li>
+<li><strong>Individual</strong> ή <strong>Organization</strong>. Ο οργανισμός θέλει D-U-N-S, νομική υπόσταση και ιστοσελίδα. Ο πωλητής που βλέπει ο χρήστης είναι το όνομά σου ή της εταιρείας.</li>
+<li>Χωρίς πληρωμένο πρόγραμμα μπορείς να τρέξεις την app σε <strong>δικό σου</strong> iPhone από το Xcode (Personal Team), αλλά όχι TestFlight ή App Store.</li>
+</ul>
+<h3>2. Τα κομμάτια της υπογραφής</h3>
+<table>
+<thead>
+<tr>
+<th>Κομμάτι</th>
+<th>Τι είναι</th>
+<th>Αναλογία</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Certificate</strong> (Apple Development / Apple Distribution)</td>
+<td>κλειδί + πιστοποιητικό που λέει «αυτός είναι ο developer Χ»</td>
+<td>το upload key του Android</td>
+</tr>
+<tr>
+<td><strong>App ID</strong> (Bundle Identifier)</td>
+<td>το μοναδικό id της app, π.χ. <code>com.example.movies</code></td>
+<td>το <code>applicationId</code></td>
+</tr>
+<tr>
+<td><strong>Capabilities</strong></td>
+<td>push, iCloud, Sign in with Apple κλπ., δηλωμένα στο App ID</td>
+<td>τα permissions + Play features</td>
+</tr>
+<tr>
+<td><strong>Provisioning profile</strong></td>
+<td>«συμβόλαιο» που δένει certificate + App ID + (για development) συγκεκριμένες συσκευές</td>
+<td>δεν υπάρχει στο Android</td>
+</tr>
+</tbody></table>
+<p>Τύποι profile: <strong>Development</strong> (σε δηλωμένες συσκευές), <strong>Ad Hoc</strong> (έως 100 συσκευές ανά τύπο, χωρίς store), <strong>App Store</strong> (για TestFlight και App Store).</p>
+<p>💡 Στο Xcode, με <strong>Automatically manage signing</strong> και επιλεγμένο Team, το Xcode φτιάχνει και ανανεώνει μόνο του certificates και profiles. Ξεκίνα έτσι. Χειροκίνητη διαχείριση χρειάζεται συνήθως μόνο σε CI.</p>
+<p>⚠️ Το private key του Distribution certificate είναι όπως το Android keystore: <strong>ποτέ</strong> σε git. Στο CI μπαίνει ως secret (<code>.p12</code> σε base64 + κωδικός).</p>
+<h3>3. App Store Connect</h3>
+<p>Στο <a href="https://appstoreconnect.apple.com">appstoreconnect.apple.com</a> φτιάχνεις το <strong>app record</strong>: όνομα, primary language, bundle ID, SKU. Εκεί ζουν:</p>
+<ul>
+<li>οι εκδόσεις και τα builds,</li>
+<li>το <strong>TestFlight</strong>,</li>
+<li>τα metadata (περιγραφή, keywords, screenshots για κάθε μέγεθος οθόνης),</li>
+<li>τα <strong>App Privacy</strong> labels («nutrition labels»): τι δεδομένα συλλέγεις, όπως το Data safety του Play,</li>
+<li>η τιμή και οι χώρες διάθεσης.</li>
+</ul>
+<h3>4. Build και upload</h3>
+<p><strong>Tauri</strong> (από την εβδ. 9, σε Mac):</p>
+<pre><code class="hljs language-bash">npm run tauri ios build -- --export-method app-store-connect
+</code></pre><p>Το IPA βγαίνει στο <code>src-tauri/gen/apple/build/arm64/&lt;όνομα&gt;.ipa</code>. Upload με την εφαρμογή <strong>Transporter</strong> της Apple ή από τη γραμμή εντολών με API key του App Store Connect:</p>
+<pre><code class="hljs language-bash">xcrun altool --upload-app --<span class="hljs-built_in">type</span> ios --file <span class="hljs-string">&quot;src-tauri/gen/apple/build/arm64/Movies.ipa&quot;</span> \
+  --apiKey <span class="hljs-variable">$APPLE_API_KEY_ID</span> --apiIssuer <span class="hljs-variable">$APPLE_API_ISSUER</span>
+</code></pre><p>(Το αρχείο <code>AuthKey_&lt;id&gt;.p8</code> μπαίνει π.χ. στο <code>~/.appstoreconnect/private_keys/</code>, όχι στο repo.)</p>
+<p><strong>Native SwiftUI app</strong> (εβδ. 10): στο Xcode, Product → <strong>Archive</strong> → Organizer → <strong>Distribute App</strong> → App Store Connect.</p>
+<p>Το <code>CFBundleVersion</code> (build number) πρέπει να μεγαλώνει σε κάθε upload, όπως το <code>versionCode</code>. Στο Tauri βγαίνει από το <code>version</code> του <code>tauri.conf.json</code> ή ορίζεται με <code>bundle &gt; iOS &gt; bundleVersion</code>.</p>
+<h3>5. TestFlight</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Internal testers</th>
+<th>External testers</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Ποιοι</td>
+<td>μέλη της ομάδας σου στο App Store Connect (έως 100)</td>
+<td>οποιοσδήποτε με email ή δημόσιο link (έως 10.000)</td>
+</tr>
+<tr>
+<td>Review</td>
+<td>όχι</td>
+<td>ναι, σύντομο beta review για το πρώτο build</td>
+</tr>
+<tr>
+<td>Διάρκεια build</td>
+<td>90 ημέρες</td>
+<td>90 ημέρες</td>
+</tr>
+</tbody></table>
+<p>Οι testers εγκαθιστούν την εφαρμογή <strong>TestFlight</strong> και μετά τη δική σου app.</p>
+<h3>6. App Review και guidelines</h3>
+<p>Διάβασε τις <a href="https://developer.apple.com/app-store/review/guidelines/">App Review Guidelines</a> πριν το πρώτο submit. Συνηθισμένες απορρίψεις:</p>
+<ul>
+<li><strong>Minimum functionality</strong>: «απλώς ένα website σε WebView» απορρίπτεται. Μια Tauri/Dioxus app πρέπει να προσφέρει πραγματική λειτουργικότητα app.</li>
+<li><strong>Privacy</strong>: λείπει privacy policy, ή ζητάς permission χωρίς καθαρή εξήγηση (<code>NSCameraUsageDescription</code> κλπ. στο <code>Info.plist</code>).</li>
+<li><strong>Login</strong>: αν η app θέλει λογαριασμό, δίνεις demo λογαριασμό στους reviewers και, αν επιτρέπεις δημιουργία λογαριασμού, πρέπει να επιτρέπεις και <strong>διαγραφή</strong> του μέσα από την app.</li>
+<li><strong>Crashes</strong> ή «placeholder» κείμενα.</li>
+<li><strong>Λήψη εκτελέσιμου κώδικα</strong> που αλλάζει τη λειτουργία της app μετά το review: δεν επιτρέπεται.</li>
+</ul>
+<p>Επίσης: <strong>privacy manifest</strong> (<code>PrivacyInfo.xcprivacy</code>) για apps και SDK που χρησιμοποιούν ορισμένα APIs, και δήλωση <strong>export compliance</strong> για την κρυπτογράφηση (το HTTPS συνήθως καλύπτεται από εξαίρεση, αλλά πρέπει να το δηλώσεις). Ψάξε τις τρέχουσες απαιτήσεις στα docs της Apple, αλλάζουν.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> στείλε για review μια έκδοση με <strong>λίγες</strong> δυνατότητες που δουλεύουν τέλεια, και πρόσθετε μετά. Κάθε απόρριψη σού κοστίζει μέρες.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p><strong>Με Mac:</strong></p>
+<ol>
+<li>Άνοιξε το <code>src-tauri/gen/apple/*.xcodeproj</code> των «Ταινιών», διάλεξε Team και ενεργοποίησε Automatically manage signing.</li>
+<li>Βεβαιώσου ότι το Bundle Identifier ταιριάζει με το identifier του <code>tauri.conf.json</code>.</li>
+<li>Τρέξε την app σε πραγματικό iPhone (Development profile).</li>
+<li>Αν έχεις πληρωμένο πρόγραμμα: φτιάξε app record στο App Store Connect, <code>npm run tauri ios build -- --export-method app-store-connect</code>, ανέβασε με Transporter.</li>
+<li>Πρόσθεσε τον εαυτό σου ως internal tester στο TestFlight και εγκατέστησε την app.</li>
+</ol>
+<p><strong>Χωρίς Mac (εναλλακτική):</strong> γράψε <code>week12/day04/IOS-PLAN.md</code>:</p>
+<ol>
+<li>Ποιον λογαριασμό θα χρησιμοποιούσες (individual ή organization) και τι χρειάζεσαι (D-U-N-S, κόστος, Mac ή cloud Mac / CI με macOS runner).</li>
+<li>Τον πίνακα «κομμάτια υπογραφής» με τις τιμές για τις «Ταινίες» (bundle ID, capabilities, τύπος profile).</li>
+<li>Τα App Privacy labels για τις «Ταινίες», σε αντιστοιχία με τη Data safety της Μέρας 3.</li>
+<li>Τρία πιθανά σημεία απόρριψης από τις guidelines για τη δική σου app και πώς τα αποφεύγεις.</li>
+<li>Ένα checklist upload (build number, screenshots, privacy policy URL, demo account αν χρειάζεται).</li>
+<li><strong>Bonus:</strong> δες πώς το <code>tauri-action</code> στο GitHub Actions χτίζει iOS σε macOS runner (εβδ. 8 Μ4) και ποια secrets θα χρειαζόταν.</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri ios build -- --export-method app-store-connect</code> (μόνο σε Mac)</p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 12 – Μέρα 4&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week12/day04/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week12/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week12/day05/index.html">Επόμενη →</a></footer>
+</body>
+</html>

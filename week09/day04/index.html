@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 9 – Μέρα 4: Mobile UI: responsive layout, safe areas, lifecycle 📐</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week09/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week09/day05/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 9 – Μέρα 4: Mobile UI: responsive layout, safe areas, lifecycle 📐</h1>
+<p>Η app ανοίγει στο κινητό, αλλά μάλλον μοιάζει με «σελίδα desktop σε στενή οθόνη»: μικρά κουμπιά, κείμενο κάτω από το notch, πίνακες που ξεχειλίζουν. Σήμερα τη φέρνουμε στα μέτρα του κινητού, και μαθαίνουμε ότι στο κινητό η app σου μπορεί να <strong>παγώσει ή να σκοτωθεί</strong> ανά πάσα στιγμή.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Το viewport meta</h3>
+<p>Στο <code>index.html</code> του Vite:</p>
+<pre><code class="hljs language-html"><span class="hljs-tag">&lt;<span class="hljs-name">meta</span> <span class="hljs-attr">name</span>=<span class="hljs-string">&quot;viewport&quot;</span> <span class="hljs-attr">content</span>=<span class="hljs-string">&quot;width=device-width, initial-scale=1.0, viewport-fit=cover&quot;</span> /&gt;</span>
+</code></pre><ul>
+<li><code>width=device-width</code>: η σελίδα έχει το πλάτος της οθόνης, όχι ένα «εικονικό» 980px.</li>
+<li><code>viewport-fit=cover</code>: το περιεχόμενο απλώνεται <strong>κάτω</strong> από notch και status bar. Εσύ αποφασίζεις τι θα αφήσεις ελεύθερο με τα safe areas.</li>
+</ul>
+<h3>2. Safe areas με <code>env(safe-area-inset-*)</code></h3>
+<p>Το notch, το «νησί» του iPhone, η status bar και η μπάρα χειρονομιών καλύπτουν κομμάτια της οθόνης. Ο browser σου δίνει τις αποστάσεις ως CSS μεταβλητές:</p>
+<pre><code class="hljs language-css"><span class="hljs-selector-class">.app</span> {
+  <span class="hljs-attribute">padding-top</span>: <span class="hljs-built_in">env</span>(safe-area-inset-top);
+  <span class="hljs-attribute">padding-right</span>: <span class="hljs-built_in">env</span>(safe-area-inset-right);
+  <span class="hljs-attribute">padding-bottom</span>: <span class="hljs-built_in">env</span>(safe-area-inset-bottom);
+  <span class="hljs-attribute">padding-left</span>: <span class="hljs-built_in">env</span>(safe-area-inset-left);
+}
+
+<span class="hljs-selector-class">.bottom-bar</span> {
+  <span class="hljs-attribute">position</span>: fixed;
+  <span class="hljs-attribute">bottom</span>: <span class="hljs-number">0</span>;
+  <span class="hljs-attribute">left</span>: <span class="hljs-number">0</span>;
+  <span class="hljs-attribute">right</span>: <span class="hljs-number">0</span>;
+  <span class="hljs-comment">/* τουλάχιστον 12px, αλλά πάνω από τη μπάρα χειρονομιών αν υπάρχει */</span>
+  <span class="hljs-attribute">padding-bottom</span>: <span class="hljs-built_in">max</span>(<span class="hljs-number">12px</span>, <span class="hljs-built_in">env</span>(safe-area-inset-bottom));
+}
+</code></pre><p>Στο desktop οι τιμές είναι <code>0</code>, άρα το ίδιο CSS δουλεύει παντού.</p>
+<p>⚠️ Στο iOS τα insets λειτουργούν μόνο με <code>viewport-fit=cover</code>. Στο Android, η υποστήριξη από το WebView και η συμπεριφορά «edge-to-edge» εξαρτώνται από την έκδοση Android και του System WebView. <strong>Δοκίμασε σε πραγματική συσκευή</strong> και όχι μόνο στο desktop.</p>
+<h3>3. Responsive layout: mobile first</h3>
+<p>Γράψε πρώτα το CSS για κινητό και πρόσθεσε κανόνες για μεγαλύτερες οθόνες. Ίδια λογική με το Tailwind (<code>md:</code>, <code>lg:</code>).</p>
+<pre><code class="hljs language-css"><span class="hljs-selector-class">.movie-grid</span> {
+  <span class="hljs-attribute">display</span>: grid;
+  <span class="hljs-attribute">grid-template-columns</span>: <span class="hljs-built_in">repeat</span>(<span class="hljs-number">2</span>, <span class="hljs-number">1</span>fr);   <span class="hljs-comment">/* κινητό: 2 στήλες */</span>
+  <span class="hljs-attribute">gap</span>: <span class="hljs-number">8px</span>;
+}
+
+<span class="hljs-keyword">@media</span> (<span class="hljs-attribute">min-width</span>: <span class="hljs-number">600px</span>) {
+  <span class="hljs-selector-class">.movie-grid</span> { <span class="hljs-attribute">grid-template-columns</span>: <span class="hljs-built_in">repeat</span>(<span class="hljs-number">3</span>, <span class="hljs-number">1</span>fr); }   <span class="hljs-comment">/* tablet */</span>
+}
+
+<span class="hljs-keyword">@media</span> (<span class="hljs-attribute">min-width</span>: <span class="hljs-number">1024px</span>) {
+  <span class="hljs-selector-class">.movie-grid</span> { <span class="hljs-attribute">grid-template-columns</span>: <span class="hljs-built_in">repeat</span>(<span class="hljs-number">5</span>, <span class="hljs-number">1</span>fr); }   <span class="hljs-comment">/* desktop */</span>
+}
+</code></pre><table>
+<thead>
+<tr>
+<th>Κανόνας για κινητό</th>
+<th>Γιατί</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Κουμπιά τουλάχιστον ~44–48px ύψος</td>
+<td>το δάχτυλο δεν είναι ποντίκι</td>
+</tr>
+<tr>
+<td><code>font-size: 16px</code> σε <code>input</code></td>
+<td>το iOS κάνει zoom σε μικρότερα inputs</td>
+</tr>
+<tr>
+<td>Χωρίς <code>:hover</code> για σημαντικές λειτουργίες</td>
+<td>δεν υπάρχει hover στην αφή</td>
+</tr>
+<tr>
+<td>Λίστες αντί για πίνακες</td>
+<td>οι πίνακες δεν χωράνε σε 360px</td>
+</tr>
+<tr>
+<td><code>img { max-width: 100%; height: auto; }</code></td>
+<td>οι αφίσες δεν ξεχειλίζουν</td>
+</tr>
+</tbody></table>
+<h3>4. Desktop ή κινητό; Από το frontend</h3>
+<p>Συχνά θες άλλη διάταξη στο κινητό (π.χ. bottom tab bar αντί για sidebar). Το απλούστερο είναι CSS media queries. Αν το χρειάζεσαι στη λογική του React, ρώτα τη Rust:</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[tauri::command]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">is_mobile</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">bool</span> {
+    <span class="hljs-built_in">cfg!</span>(mobile)
+}
+</code></pre><pre><code class="hljs language-tsx"><span class="hljs-keyword">const</span> [mobile, setMobile] = <span class="hljs-title function_">useState</span>(<span class="hljs-literal">false</span>);
+<span class="hljs-title function_">useEffect</span>(<span class="hljs-function">() =&gt;</span> {
+  invoke&lt;<span class="hljs-built_in">boolean</span>&gt;(<span class="hljs-string">&quot;is_mobile&quot;</span>).<span class="hljs-title function_">then</span>(setMobile);
+}, []);
+</code></pre><p>💡 Το <code>cfg!(mobile)</code> υπολογίζεται την ώρα του compile: στο APK είναι <code>true</code>, στο <code>.exe</code> <code>false</code>. Το <code>mobile</code> είναι cfg που ορίζει το Tauri για Android και iOS.</p>
+<h3>5. Lifecycle: η app δεν «κλείνει» όπως στο desktop</h3>
+<p>Στο desktop ο χρήστης κλείνει το παράθυρο. Στο κινητό:</p>
+<ul>
+<li>πατάει Home → η app πάει στο <strong>background</strong> και μπορεί να <strong>παγώσει</strong>,</li>
+<li>το σύστημα θέλει μνήμη → <strong>σκοτώνει</strong> την app χωρίς προειδοποίηση,</li>
+<li>ο χρήστης γυρνάει → η app ξεκινάει <strong>από την αρχή</strong>, ενώ εκείνος περιμένει να βρει την ίδια οθόνη.</li>
+</ul>
+<p>Το WebView σού λέει πότε φεύγει η app από το προσκήνιο με το γνωστό event του browser:</p>
+<pre><code class="hljs language-tsx"><span class="hljs-title function_">useEffect</span>(<span class="hljs-function">() =&gt;</span> {
+  <span class="hljs-keyword">const</span> <span class="hljs-title function_">onVisibility</span> = (<span class="hljs-params"></span>) =&gt; {
+    <span class="hljs-keyword">if</span> (<span class="hljs-variable language_">document</span>.<span class="hljs-property">visibilityState</span> === <span class="hljs-string">&quot;hidden&quot;</span>) {
+      <span class="hljs-comment">// αποθήκευσε ό,τι δεν έχει αποθηκευτεί ΤΩΡΑ</span>
+      <span class="hljs-variable language_">localStorage</span>.<span class="hljs-title function_">setItem</span>(<span class="hljs-string">&quot;lastQuery&quot;</span>, queryRef.<span class="hljs-property">current</span>);
+    } <span class="hljs-keyword">else</span> {
+      <span class="hljs-comment">// επιστροφή: ανανέωσε δεδομένα αν χρειάζεται</span>
+    }
+  };
+  <span class="hljs-variable language_">document</span>.<span class="hljs-title function_">addEventListener</span>(<span class="hljs-string">&quot;visibilitychange&quot;</span>, onVisibility);
+  <span class="hljs-keyword">return</span> <span class="hljs-function">() =&gt;</span> <span class="hljs-variable language_">document</span>.<span class="hljs-title function_">removeEventListener</span>(<span class="hljs-string">&quot;visibilitychange&quot;</span>, onVisibility);
+}, []);
+</code></pre><p>✅ <strong>Καλή πρακτική:</strong> αποθήκευε <strong>αμέσως</strong> κάθε αλλαγή του χρήστη (όπως κάνουμε με τα αγαπημένα στη SQLite), όχι «στο κλείσιμο». Στο κινητό το «κλείσιμο» μπορεί να μη συμβεί ποτέ.</p>
+<p>Στη Rust, αν χρειαστείς events του κύκλου ζωής, χρησιμοποιείς <code>.build(...)</code> και <code>.run(|app, event| ...)</code> αντί για σκέτο <code>.run(...)</code> και κάνεις <code>match</code> στο <code>tauri::RunEvent</code> (έχει π.χ. <code>Ready</code>, <code>Resumed</code>, <code>Exit</code>). Είναι <code>#[non_exhaustive]</code>, άρα θέλει πάντα <code>_ =&gt; {}</code>.</p>
+<h3>6. Το κουμπί «πίσω» του Android</h3>
+<p>Το «πίσω» του Android πλοηγεί πίσω στο ιστορικό του WebView. Αν χρησιμοποιείς React Router, κάθε οθόνη να είναι <strong>route</strong> (όχι απλώς <code>useState</code> για το ποια οθόνη φαίνεται), ώστε το «πίσω» να κάνει αυτό που περιμένει ο χρήστης.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p>Δούλεψε στο <code>projects/movies/movies-desktop/</code> (αν δεν έχεις κάνει ακόμα <code>android init</code> εκεί, δούλεψε στην άσκηση της Μέρας 2).</p>
+<ol>
+<li>Στο <code>index.html</code> βάλε το viewport meta με <code>viewport-fit=cover</code>.</li>
+<li>Στο root component βάλε class <code>app</code> με τα 4 <code>env(safe-area-inset-*)</code> paddings.</li>
+<li>Μετέτρεψε τη λίστα αποτελεσμάτων σε <code>.movie-grid</code> mobile first: 2 στήλες στο κινητό, 3 από 600px, 5 από 1024px.</li>
+<li>Κάνε όλα τα κουμπιά τουλάχιστον 48px ύψος και τα <code>input</code> με <code>font-size: 16px</code>.</li>
+<li>Πρόσθεσε το command <code>is_mobile</code> (μην ξεχάσεις το <code>generate_handler!</code>) και, όταν είναι <code>true</code>, δείξε μια σταθερή <code>.bottom-bar</code> με «Αναζήτηση» / «Αγαπημένα».</li>
+<li>Πρόσθεσε τον <code>visibilitychange</code> listener: αποθήκευσε την τελευταία αναζήτηση στο <code>localStorage</code> και επανέφερέ την στο ξεκίνημα.</li>
+<li>Δοκίμασε στο desktop με DevTools σε <em>device mode</em> (Ctrl+Shift+M) και μετά σε emulator με <code>npm run tauri android dev</code>. Πάτα Home, γύρνα πίσω: η αναζήτηση είναι εκεί;</li>
+<li><strong>Bonus:</strong> στον emulator, <em>Developer options</em> → <strong>Don&#39;t keep activities</strong>. Τώρα κάθε φορά που φεύγεις η app «σκοτώνεται». Επιβιώνει η κατάστασή σου;</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri android dev</code> μέσα στο <code>projects/movies/movies-desktop</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 9 – Μέρα 4&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week09/day04/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week09/day03/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week09/day05/index.html">Επόμενη →</a></footer>
+</body>
+</html>

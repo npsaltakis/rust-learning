@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 12 – Μέρα 3: Google Play Console: internal testing μέχρι production 🏪</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week12/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week12/day04/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 12 – Μέρα 3: Google Play Console: internal testing μέχρι production 🏪</h1>
+<p>Έχεις υπογεγραμμένο AAB. Τώρα χρειάζεσαι λογαριασμό developer, μια «καρτέλα» για την app και αρκετά έγγραφα: privacy policy, Data safety, content rating. Ο δρόμος προς το production περνάει από <strong>δοκιμαστικά tracks</strong>, και για νέους προσωπικούς λογαριασμούς έχει υποχρεωτικό closed test. Σήμερα κάνουμε όλη τη διαδρομή μέχρι το internal testing.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Λογαριασμός developer</h3>
+<ul>
+<li>Εγγραφή στο <a href="https://play.google.com/console">play.google.com/console</a> με λογαριασμό Google.</li>
+<li><strong>Εφάπαξ τέλος εγγραφής</strong>: ήταν 25 USD για χρόνια, αλλά <strong>έλεγξε το τρέχον ποσό</strong> στη σελίδα εγγραφής.</li>
+<li><strong>Personal</strong> ή <strong>Organization</strong>. Ο οργανισμός θέλει αριθμό <strong>D-U-N-S</strong> (μπορεί να πάρει μέρες ή εβδομάδες) και επαλήθευση. Αν η app είναι εταιρική, άνοιξέ την σε λογαριασμό της εταιρείας, όχι στον προσωπικό σου.</li>
+<li>Επαλήθευση ταυτότητας και στοιχείων επικοινωνίας. Το όνομα και (για οργανισμούς) η διεύθυνση εμφανίζονται δημόσια στο store.</li>
+</ul>
+<h3>2. Η απαίτηση closed testing για νέους προσωπικούς λογαριασμούς</h3>
+<p>Σύμφωνα με τη σελίδα βοήθειας της Google (<a href="https://support.google.com/googleplay/android-developer/answer/14151465">App testing requirements for new personal developer accounts</a>): οι <strong>προσωπικοί</strong> λογαριασμοί που δημιουργήθηκαν μετά τις <strong>13 Νοεμβρίου 2023</strong> πρέπει, πριν ζητήσουν πρόσβαση σε production, να τρέξουν <strong>closed test</strong> με τουλάχιστον <strong>12 testers</strong> που είναι opted-in <strong>συνεχόμενα για τις τελευταίες 14 ημέρες</strong>. Μετά απαντάς σε ερωτηματολόγιο για το πώς έγινε η δοκιμή.</p>
+<p>⚠️ Οι αριθμοί αυτοί έχουν ήδη αλλάξει μία φορά (αρχικά ήταν 20 testers). <strong>Ξαναδιάβασε τη σελίδα πριν δώσεις ημερομηνία κυκλοφορίας.</strong> Υπολόγισε τουλάχιστον 2–3 εβδομάδες μόνο για αυτό το βήμα. Οι organization λογαριασμοί δεν έχουν αυτή την απαίτηση.</p>
+<h3>3. Τα tracks</h3>
+<table>
+<thead>
+<tr>
+<th>Track</th>
+<th>Ποιοι</th>
+<th>Review</th>
+<th>Χρήση</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Internal testing</strong></td>
+<td>έως 100 testers με email</td>
+<td>σχεδόν άμεσα</td>
+<td>εσύ και η ομάδα, κάθε build</td>
+</tr>
+<tr>
+<td><strong>Closed testing</strong></td>
+<td>λίστα email ή Google Group</td>
+<td>ναι</td>
+<td>beta σε επιλεγμένους· εδώ γίνεται το 12×14</td>
+</tr>
+<tr>
+<td><strong>Open testing</strong></td>
+<td>οποιοσδήποτε από τη σελίδα του store</td>
+<td>ναι</td>
+<td>δημόσια beta</td>
+</tr>
+<tr>
+<td><strong>Production</strong></td>
+<td>όλοι</td>
+<td>ναι</td>
+<td>η κανονική κυκλοφορία, με <strong>staged rollout</strong> (π.χ. 10% → 50% → 100%)</td>
+</tr>
+</tbody></table>
+<p>Ένα build «προάγεται» από track σε track χωρίς νέο upload. Τα πρώτα reviews μιας νέας app μπορεί να πάρουν μέρες.</p>
+<h3>4. Η καρτέλα του store (Store listing)</h3>
+<ul>
+<li>Όνομα (έως 30 χαρακτήρες), σύντομη περιγραφή (80), πλήρης περιγραφή (4000).</li>
+<li>Εικονίδιο 512×512 PNG, feature graphic 1024×500, τουλάχιστον 2 screenshots κινητού.</li>
+<li>Κατηγορία, email επικοινωνίας.</li>
+<li>Μπορείς να προσθέσεις μεταφράσεις (ελληνικά + αγγλικά).</li>
+</ul>
+<h3>5. App content: τα «έγγραφα»</h3>
+<ul>
+<li><strong>Privacy policy</strong>: δημόσιο URL (όχι PDF σε Drive που ζητά login). Απαιτείται για να δηλώσεις τα δεδομένα της app.</li>
+<li><strong>Data safety</strong>: τι δεδομένα συλλέγεις, αν τα μοιράζεσαι, αν είναι κρυπτογραφημένα στη μεταφορά, αν ο χρήστης μπορεί να ζητήσει διαγραφή. Συμπεριλαμβάνει <strong>και τα SDK</strong> που χρησιμοποιείς (π.χ. crash reporting, Μέρα 5).</li>
+<li><strong>Content rating</strong>: ερωτηματολόγιο IARC.</li>
+<li><strong>Target audience</strong>: ηλικίες. Αν περιλαμβάνει παιδιά, ισχύουν αυστηρότερες πολιτικές.</li>
+<li><strong>Ads</strong>, <strong>App access</strong> (αν θέλει login, δίνεις δοκιμαστικό λογαριασμό στους reviewers), <strong>Government apps</strong>, <strong>Financial features</strong> κ.ά.</li>
+</ul>
+<p>Για τις «Ταινίες»: η app καλεί το TMDB API και κρατάει αγαπημένα <strong>τοπικά</strong> σε SQLite. Αν δεν στέλνεις τίποτα σε δικό σου server και δεν έχεις analytics, η Data safety δήλωση είναι απλή. Σημείωσε όμως ότι το query αναζήτησης πάει στο TMDB.</p>
+<h3>6. Privacy και GDPR (γενικό πλαίσιο)</h3>
+<p>Αν διαθέτεις την app στην ΕΕ και επεξεργάζεσαι προσωπικά δεδομένα, ισχύει ο GDPR: νόμιμη βάση, ενημέρωση του χρήστη, ελαχιστοποίηση δεδομένων, δικαίωμα διαγραφής, συμβάσεις επεξεργασίας (DPA) με τους παρόχους σου. Το privacy policy πρέπει να λέει <strong>με απλά λόγια</strong> τι συλλέγεις, γιατί, πού πάει και πόσο κρατιέται.</p>
+<p>⚠️ Αυτό είναι γενική κατεύθυνση, όχι νομική συμβουλή. Για εταιρική app, το privacy policy και η Data safety δήλωση πρέπει να ελεγχθούν από τον νομικό σύμβουλο / DPO της εταιρείας πριν τη δημοσίευση.</p>
+<h3>7. Τεχνικές απαιτήσεις</h3>
+<ul>
+<li><strong>Target API level</strong>: το Play απαιτεί οι νέες apps και οι ενημερώσεις να στοχεύουν πρόσφατο Android API (η απαίτηση ανεβαίνει κάθε χρόνο). Έλεγξε την τρέχουσα στη σελίδα «Target API level requirements» και το <code>targetSdk</code> του project σου.</li>
+<li>Το <strong>package name</strong> (<code>applicationId</code> / identifier) δεν αλλάζει <strong>ποτέ</strong> μετά το πρώτο upload.</li>
+<li>Το πρώτο upload γίνεται <strong>χειροκίνητα</strong> από το web. Αυτοματοποίηση (Play Developer API, fastlane) μετά.</li>
+</ul>
+<p>✅ <strong>Καλή πρακτική:</strong> χρησιμοποίησε το <strong>Pre-launch report</strong> του Play Console: τρέχει την app σε πραγματικές συσκευές της Google και σου δείχνει crashes και θέματα accessibility πριν τους χρήστες.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p>Αν δεν θέλεις να πληρώσεις ακόμα λογαριασμό, κάνε τα βήματα 4–6 «στο χαρτί», σε αρχείο <code>week12/day03/STORE.md</code>.</p>
+<ol>
+<li>Δημιούργησε λογαριασμό developer (personal ή της εταιρείας). Σημείωσε αν σε αφορά η απαίτηση 12 testers / 14 ημέρες.</li>
+<li>Create app: όνομα «Ταινίες», γλώσσα ελληνικά, App, Free.</li>
+<li>Ανέβασε το AAB της Μέρας 2 στο <strong>Internal testing</strong>, πρόσθεσε το email σου ως tester και εγκατέστησε την app από το link.</li>
+<li>Γράψε σύντομη περιγραφή (80) και πλήρη περιγραφή στα ελληνικά και αγγλικά.</li>
+<li>Γράψε privacy policy για τις «Ταινίες» (τι δεδομένα, πού πάνε: TMDB, τι μένει τοπικά, επικοινωνία). Δημοσίευσέ το π.χ. σε GitHub Pages.</li>
+<li>Συμπλήρωσε (ή γράψε τις απαντήσεις για) τη Data safety φόρμα.</li>
+<li>Τράβηξε 4 screenshots από emulator με τις βασικές οθόνες.</li>
+<li>Κάνε λίστα με τουλάχιστον 12 πιθανούς testers και ένα πλάνο 14 ημερών (τι θα τους ζητήσεις να δοκιμάσουν).</li>
+<li><strong>Bonus:</strong> φτιάξε Google Group για τους testers και ένα closed testing track που δείχνει σε αυτό.</li>
+</ol>
+<p>Τρέξιμο: δεν τρέχει κώδικας σήμερα· δουλεύεις στο Play Console.</p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 12 – Μέρα 3&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week12/day03/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week12/day02/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week12/day04/index.html">Επόμενη →</a></footer>
+</body>
+</html>

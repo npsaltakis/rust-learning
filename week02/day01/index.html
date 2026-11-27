@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 2 – Μέρα 1: Ownership: stack, heap, move, Clone, Copy 🔑</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week01/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/day02/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 2 – Μέρα 1: Ownership: stack, heap, move, <code>Clone</code>, <code>Copy</code> 🔑</h1>
+<p>Αυτό είναι <strong>το</strong> μάθημα της Rust. Η PHP και η JS καθαρίζουν τη μνήμη με garbage collector την ώρα που τρέχει το πρόγραμμα. Η Rust το κάνει χωρίς GC, με κανόνες που ελέγχει ο compiler: το <strong>ownership</strong>. Αν καταλάβεις σήμερα, όλα τα υπόλοιπα «κάθονται».</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Ποιος καθαρίζει τη μνήμη;</h3>
+<table>
+<thead>
+<tr>
+<th>Γλώσσα</th>
+<th>Πώς</th>
+<th>Κόστος</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>C</td>
+<td>εσύ, με <code>malloc</code> / <code>free</code></td>
+<td>bugs: double free, use-after-free</td>
+</tr>
+<tr>
+<td>PHP</td>
+<td>reference counting + cycle collector</td>
+<td>λίγος χρόνος στο runtime</td>
+</tr>
+<tr>
+<td>JS / Java / C#</td>
+<td>garbage collector</td>
+<td>παύσεις, περισσότερη μνήμη</td>
+</tr>
+<tr>
+<td><strong>Rust</strong></td>
+<td><strong>ownership</strong>: ο compiler ξέρει πότε «πεθαίνει» κάθε τιμή και βάζει μόνος του τον καθαρισμό</td>
+<td>μηδέν στο runtime, λίγη σκέψη από σένα</td>
+</tr>
+</tbody></table>
+<h3>2. Stack και heap</h3>
+<ul>
+<li><strong>Stack</strong>: γρήγορο, σταθερό μέγεθος, «στοίβα» ανά function. Εδώ μπαίνουν <code>i32</code>, <code>f64</code>, <code>bool</code>, <code>char</code>, arrays, tuples από αυτά.</li>
+<li><strong>Heap</strong>: για δεδομένα που το μέγεθός τους αλλάζει ή δεν είναι γνωστό στο compile (<code>String</code>, <code>Vec</code>). Πιο αργή δέσμευση.</li>
+</ul>
+<p>Ένα <code>String</code> είναι <strong>και τα δύο</strong>: στο stack ένας μικρός «φάκελος» (pointer, μήκος, χωρητικότητα), στο heap τα bytes:</p>
+<pre><code class="hljs">let s = String::from(&quot;rust&quot;);
+
+     STACK (s)                 HEAP
+   ┌──────────┬─────┐        ┌───┬───┬───┬───┐
+   │ ptr      │  ───┼──────▶ │ r │ u │ s │ t │
+   │ len      │  4  │        └───┴───┴───┴───┘
+   │ capacity │  4  │
+   └──────────┴─────┘
+</code></pre><h3>3. Οι τρεις κανόνες</h3>
+<ol>
+<li>Κάθε τιμή έχει <strong>έναν owner</strong> (μια μεταβλητή).</li>
+<li>Υπάρχει <strong>μόνο ένας</strong> owner κάθε στιγμή.</li>
+<li>Όταν ο owner βγει από το scope, η τιμή <strong>καταστρέφεται</strong> (<code>drop</code>) και η μνήμη ελευθερώνεται.</li>
+</ol>
+<pre><code class="hljs language-rust">{
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;γεια&quot;</span>);   <span class="hljs-comment">// το s γίνεται owner</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{s}&quot;</span>);
+}                                   <span class="hljs-comment">// ← εδώ τρέχει αυτόματα το drop(s): free στο heap</span>
+</code></pre><p>Σαν το <code>__destruct</code> της PHP, αλλά <strong>ντετερμινιστικό</strong>: ξέρεις ακριβώς σε ποια γραμμή γίνεται. Το ίδιο κλείνει αρχεία, sockets και locks (RAII).</p>
+<h3>4. Move: η ανάθεση μεταφέρει την ιδιοκτησία</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">s1</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;rust&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">s2</span> = s1;                 <span class="hljs-comment">// MOVE: ο owner είναι πλέον το s2</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{s1}&quot;</span>);            <span class="hljs-comment">// ❌ error[E0382]: borrow of moved value: `s1`</span>
+</code></pre><pre><code class="hljs">  s1 (άκυρο ✗)                  
+   ┌──────────┬─────┐           
+   │ ptr      │  ░░ │            HEAP
+   │ len      │  ░░ │          ┌───┬───┬───┬───┐
+   │ capacity │  ░░ │    ┌───▶ │ r │ u │ s │ t │
+   └──────────┴─────┘    │     └───┴───┴───┴───┘
+  s2                     │
+   ┌──────────┬─────┐    │
+   │ ptr      │  ───┼────┘
+   │ len      │  4  │
+   │ capacity │  4  │
+   └──────────┴─────┘
+</code></pre><p>Αντιγράφεται μόνο ο «φάκελος» στο stack (φθηνό), όχι τα bytes. Αν έμεναν και τα δύο έγκυρα, στο τέλος του scope θα γινόταν <strong>δύο φορές</strong> <code>free</code> στο ίδιο heap (double free). Η Rust το απαγορεύει ακυρώνοντας το <code>s1</code>.</p>
+<h3>5. Σύγκριση με PHP και JS</h3>
+<pre><code class="hljs language-php"><span class="hljs-variable">$a</span> = <span class="hljs-string">&quot;rust&quot;</span>;  <span class="hljs-variable">$b</span> = <span class="hljs-variable">$a</span>;   <span class="hljs-comment">// PHP: copy-on-write. Μοιράζονται μνήμη μέχρι να γράψεις,</span>
+<span class="hljs-variable">$b</span> .= <span class="hljs-string">&quot;!&quot;</span>;               <span class="hljs-comment">// τότε η PHP αντιγράφει. Και τα δύο μένουν έγκυρα.</span>
+<span class="hljs-variable">$o</span> = <span class="hljs-keyword">new</span> <span class="hljs-title class_">User</span>(); <span class="hljs-variable">$p</span> = <span class="hljs-variable">$o</span>; <span class="hljs-comment">// objects: αντιγράφεται το handle, ίδιο αντικείμενο</span>
+</code></pre><pre><code class="hljs language-ts"><span class="hljs-keyword">const</span> a = { <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;rust&quot;</span> };
+<span class="hljs-keyword">const</span> b = a;             <span class="hljs-comment">// JS: ίδιο object, δύο references</span>
+b.<span class="hljs-property">name</span> = <span class="hljs-string">&quot;!&quot;</span>;            <span class="hljs-comment">// αλλάζει και το a.name</span>
+</code></pre><table>
+<thead>
+<tr>
+<th></th>
+<th><code>b = a</code> σημαίνει</th>
+<th>Και τα δύο έγκυρα;</th>
+<th>Ποιος αποφασίζει πότε ελευθερώνεται</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>PHP (string/array)</td>
+<td>«αντίγραφο» (lazy, copy-on-write)</td>
+<td>ναι</td>
+<td>refcount στο runtime</td>
+</tr>
+<tr>
+<td>PHP object / JS object</td>
+<td>κοινή αναφορά</td>
+<td>ναι, και αλλάζουν μαζί</td>
+<td>refcount / GC</td>
+</tr>
+<tr>
+<td><strong>Rust</strong></td>
+<td><strong>μεταφορά</strong></td>
+<td><strong>όχι</strong>, μόνο το <code>b</code></td>
+<td>ο compiler, στο τέλος του scope</td>
+</tr>
+</tbody></table>
+<h3>6. <code>clone()</code>: ρητό βαθύ αντίγραφο</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">s1</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;rust&quot;</span>);
+<span class="hljs-keyword">let</span> <span class="hljs-variable">s2</span> = s1.<span class="hljs-title function_ invoke__">clone</span>();         <span class="hljs-comment">// νέα δέσμευση στο heap, αντιγραφή bytes</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{s1} {s2}&quot;</span>);       <span class="hljs-comment">// ✅ και τα δύο έγκυρα</span>
+</code></pre><pre><code class="hljs">  s1 ──▶ [r|u|s|t]      s2 ──▶ [r|u|s|t]     (δύο ανεξάρτητα buffers)
+</code></pre><p>Είναι το «αντίγραφο» της PHP, αλλά <strong>ορατό</strong> στον κώδικα: βλέπεις πού πληρώνεις κόστος.</p>
+<p>⚠️ Μη βάζεις <code>.clone()</code> παντού για να «σωπάσει» ο compiler. Συνήθως η σωστή λύση είναι ένα <strong>borrow</strong> (<code>&amp;</code>), που βλέπουμε αύριο.</p>
+<h3>7. <code>Copy</code>: τύποι που αντιγράφονται μόνοι τους</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">a</span> = <span class="hljs-number">5</span>;
+<span class="hljs-keyword">let</span> <span class="hljs-variable">b</span> = a;                   <span class="hljs-comment">// αντιγραφή, όχι move</span>
+<span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{a} {b}&quot;</span>);         <span class="hljs-comment">// ✅ 5 5</span>
+</code></pre><p>Οι μικροί τύποι που ζουν ολόκληροι στο stack είναι <code>Copy</code>: όλοι οι ακέραιοι, <code>f32</code>/<code>f64</code>, <code>bool</code>, <code>char</code>, και tuples/arrays <strong>μόνο</strong> από τέτοιους τύπους (π.χ. <code>(i32, f64)</code>). Το <code>String</code>, το <code>Vec</code> και ό,τι έχει heap <strong>δεν</strong> είναι <code>Copy</code>.</p>
+<h3>8. Ownership και functions</h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">take</span>(s: <span class="hljs-type">String</span>) {          <span class="hljs-comment">// το s γίνεται owner</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{s}&quot;</span>);
+}                             <span class="hljs-comment">// drop(s)</span>
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">make_copy</span>(n: <span class="hljs-type">i32</span>) {
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{n}&quot;</span>);
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">give</span>() <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">String</span> {
+    <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;νέο&quot;</span>)       <span class="hljs-comment">// η ιδιοκτησία πάει σε όποιον καλέσει</span>
+}
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">s</span> = <span class="hljs-type">String</span>::<span class="hljs-title function_ invoke__">from</span>(<span class="hljs-string">&quot;γεια&quot;</span>);
+    <span class="hljs-title function_ invoke__">take</span>(s);                  <span class="hljs-comment">// move μέσα στη function</span>
+    <span class="hljs-comment">// println!(&quot;{s}&quot;);       ❌ το s μετακινήθηκε</span>
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">n</span> = <span class="hljs-number">7</span>;
+    <span class="hljs-title function_ invoke__">make_copy</span>(n);
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{n}&quot;</span>);          <span class="hljs-comment">// ✅ i32 είναι Copy</span>
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">g</span> = <span class="hljs-title function_ invoke__">give</span>();           <span class="hljs-comment">// το g είναι owner</span>
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{g}&quot;</span>);
+}
+</code></pre><p>Αν για να διαβάσει μια function ένα <code>String</code> πρέπει να του το δώσεις και να σου το επιστρέψει, γίνεται κουραστικό. Η λύση είναι το borrowing, στη Μέρα 2.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Από τη ρίζα: <code>cargo new week02/day01/exercise --name w02d01</code>.</li>
+<li>Γράψε το παράδειγμα του move (<code>let s2 = s1;</code> και μετά <code>println!(&quot;{s1}&quot;)</code>). Τρέξε <code>cargo check</code>, διάβασε όλο το μήνυμα (δείχνει <strong>πού</strong> έγινε το move) και τρέξε <code>rustc --explain E0382</code>.</li>
+<li>Διόρθωσέ το με δύο τρόπους: (α) <code>clone()</code>, (β) τυπώνοντας το <code>s2</code> αντί για το <code>s1</code>.</li>
+<li>Γράψε <code>fn shout(s: String) -&gt; String</code> που επιστρέφει το κείμενο με κεφαλαία και <code>!</code>. Κάλεσέ την και ξαναχρησιμοποίησε το αποτέλεσμα με shadowing (<code>let s = shout(s);</code>).</li>
+<li>Γράψε <code>fn calc_len(s: String) -&gt; (String, usize)</code> που επιστρέφει και το string πίσω μαζί με το μήκος. Νιώσε πόσο άβολο είναι.</li>
+<li>Με <code>let t = (1, 2.5);</code> και <code>let u = t;</code> τύπωσε και τα δύο. Μετά άλλαξε σε <code>let t = (1, String::from(&quot;x&quot;));</code>. Τι αλλάζει και γιατί;</li>
+<li>Μέσα σε <code>for i in 0..3</code> φτιάξε <code>let s = format!(&quot;γύρος {i}&quot;);</code>. Σκέψου (και γράψε σε σχόλιο) σε ποιο σημείο γίνεται το <code>drop</code> κάθε <code>s</code>.</li>
+<li>Δοκίμασε <code>let v = vec![1, 2, 3]; let w = v; println!(&quot;{v:?}&quot;);</code>. Ίδιο λάθος με το <code>String</code>; Γιατί;</li>
+<li><strong>Bonus:</strong> σχεδίασε σε σχόλιο ASCII (stack/heap) τι γίνεται στο <code>let a = String::from(&quot;hi&quot;); let b = a.clone(); let c = b;</code>. Πόσα buffers στο heap; Ποιες μεταβλητές είναι έγκυρες στο τέλος;</li>
+</ol>
+<p>Τρέξιμο: <code>cargo run</code> μέσα στο <code>week02/day01/exercise</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 2 – Μέρα 1&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week02/day01/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week01/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/day02/index.html">Επόμενη →</a></footer>
+</body>
+</html>

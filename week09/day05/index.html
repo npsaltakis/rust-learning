@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 9 – Μέρα 5: Mobile plugins: notifications, barcode, biometric, geolocation, haptics 🔔</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week09/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week09/weekend/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 9 – Μέρα 5: Mobile plugins: notifications, barcode, biometric, geolocation, haptics 🔔</h1>
+<p>Ένα WebView μόνο του δεν έχει πρόσβαση σε κάμερα για QR, δαχτυλικό αποτύπωμα ή δόνηση. Τα επίσημα plugins του Tauri 2 γεφυρώνουν το JS με Kotlin/Swift κώδικα. Σήμερα βλέπουμε πέντε, και πώς τα δηλώνουμε <strong>μόνο</strong> για κινητό.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Τα πέντε plugins</h3>
+<table>
+<thead>
+<tr>
+<th>Plugin</th>
+<th>npm package</th>
+<th>Rust crate</th>
+<th>Μόνο σε κινητό;</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Notifications</td>
+<td><code>@tauri-apps/plugin-notification</code></td>
+<td><code>tauri-plugin-notification</code></td>
+<td>όχι (και desktop)</td>
+</tr>
+<tr>
+<td>Barcode / QR</td>
+<td><code>@tauri-apps/plugin-barcode-scanner</code></td>
+<td><code>tauri-plugin-barcode-scanner</code></td>
+<td>ναι</td>
+</tr>
+<tr>
+<td>Biometric</td>
+<td><code>@tauri-apps/plugin-biometric</code></td>
+<td><code>tauri-plugin-biometric</code></td>
+<td>ναι</td>
+</tr>
+<tr>
+<td>Geolocation</td>
+<td><code>@tauri-apps/plugin-geolocation</code></td>
+<td><code>tauri-plugin-geolocation</code></td>
+<td>ναι</td>
+</tr>
+<tr>
+<td>Haptics</td>
+<td><code>@tauri-apps/plugin-haptics</code></td>
+<td><code>tauri-plugin-haptics</code></td>
+<td>ναι</td>
+</tr>
+</tbody></table>
+<p>⚠️ Οι τρέχουσες εκδόσεις αυτών των plugins ζητούν <strong>Rust 1.90+</strong>. Αν το build παραπονεθεί, <code>rustup update</code>.</p>
+<h3>2. Εγκατάσταση</h3>
+<pre><code class="hljs language-powershell">npm run tauri add notification
+npm run tauri add barcode<span class="hljs-literal">-scanner</span>
+npm run tauri add biometric
+npm run tauri add geolocation
+npm run tauri add haptics
+</code></pre><p>Το <code>tauri add</code> κάνει τρία πράγματα: <code>cargo add</code> στο <code>src-tauri</code>, <code>npm install</code> του JS package, και καταχώριση στο <code>lib.rs</code>. Για τα mobile-only plugins προσθέτει το crate <strong>μόνο για targets κινητού</strong>:</p>
+<pre><code class="hljs language-toml"><span class="hljs-comment"># src-tauri/Cargo.toml (το γράφει το tauri add)</span>
+<span class="hljs-section">[target.&#x27;cfg(any(target_os = &quot;android&quot;, target_os = &quot;ios&quot;))&#x27;.dependencies]</span>
+<span class="hljs-attr">tauri-plugin-barcode-scanner</span> = <span class="hljs-string">&quot;...&quot;</span>   <span class="hljs-comment"># η έκδοση που έβαλε το εργαλείο</span>
+</code></pre><p>Αν το κάνεις με το χέρι:</p>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> src<span class="hljs-literal">-tauri</span>
+cargo add tauri<span class="hljs-literal">-plugin-haptics</span> <span class="hljs-literal">--target</span> <span class="hljs-string">&#x27;cfg(any(target_os = &quot;android&quot;, target_os = &quot;ios&quot;))&#x27;</span>
+</code></pre><h3>3. Καταχώριση με <code>#[cfg(mobile)]</code></h3>
+<p>Αφού στο desktop το crate <strong>δεν υπάρχει καν</strong>, η καταχώριση πρέπει να μην γίνεται compile εκεί:</p>
+<pre><code class="hljs language-rust"><span class="hljs-meta">#[cfg_attr(mobile, tauri::mobile_entry_point)]</span>
+<span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">run</span>() {
+    tauri::Builder::<span class="hljs-title function_ invoke__">default</span>()
+        .<span class="hljs-title function_ invoke__">plugin</span>(tauri_plugin_notification::<span class="hljs-title function_ invoke__">init</span>())   <span class="hljs-comment">// παντού</span>
+        .<span class="hljs-title function_ invoke__">setup</span>(|app| {
+            <span class="hljs-meta">#[cfg(mobile)]</span>
+            {
+                app.<span class="hljs-title function_ invoke__">handle</span>().<span class="hljs-title function_ invoke__">plugin</span>(tauri_plugin_barcode_scanner::<span class="hljs-title function_ invoke__">init</span>())?;
+                app.<span class="hljs-title function_ invoke__">handle</span>().<span class="hljs-title function_ invoke__">plugin</span>(tauri_plugin_biometric::<span class="hljs-title function_ invoke__">init</span>())?;
+                app.<span class="hljs-title function_ invoke__">handle</span>().<span class="hljs-title function_ invoke__">plugin</span>(tauri_plugin_geolocation::<span class="hljs-title function_ invoke__">init</span>())?;
+                app.<span class="hljs-title function_ invoke__">handle</span>().<span class="hljs-title function_ invoke__">plugin</span>(tauri_plugin_haptics::<span class="hljs-title function_ invoke__">init</span>())?;
+            }
+            <span class="hljs-title function_ invoke__">Ok</span>(())
+        })
+        .<span class="hljs-title function_ invoke__">invoke_handler</span>(tauri::generate_handler![<span class="hljs-comment">/* τα commands σου */</span>])
+        .<span class="hljs-title function_ invoke__">run</span>(tauri::generate_context!())
+        .<span class="hljs-title function_ invoke__">expect</span>(<span class="hljs-string">&quot;error while running tauri application&quot;</span>);
+}
+</code></pre><p>Αν το <code>tauri add</code> δεν έβαλε το <code>#[cfg(mobile)]</code> (ή έβαλε την καταχώριση στον builder), διόρθωσέ το όπως παραπάνω. Χωρίς το <code>#[cfg(mobile)]</code>, το <code>cargo build</code> στο desktop αποτυγχάνει με «unresolved crate». Σαν <code>if (Platform.OS === &#39;android&#39;)</code> του React Native, αλλά την ώρα του compile.</p>
+<h3>4. Capabilities: ξεχωριστό αρχείο για κινητό</h3>
+<p>Όλα τα «επικίνδυνα» commands είναι κλειστά μέχρι να τα επιτρέψεις. Βάζουμε τα mobile δικαιώματα σε <strong>δικό τους</strong> αρχείο με <code>platforms</code>, ώστε το desktop build να μη ζητάει permissions από plugins που δεν έχει:</p>
+<pre><code class="hljs language-json"><span class="hljs-comment">// src-tauri/capabilities/mobile.json</span>
+<span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;$schema&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;../gen/schemas/mobile-schema.json&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;identifier&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;mobile-capability&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;windows&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;main&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;platforms&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">&quot;iOS&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-string">&quot;android&quot;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;permissions&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+    <span class="hljs-string">&quot;barcode-scanner:allow-scan&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-string">&quot;barcode-scanner:allow-cancel&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-string">&quot;biometric:default&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-string">&quot;geolocation:allow-check-permissions&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-string">&quot;geolocation:allow-request-permissions&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-string">&quot;geolocation:allow-get-current-position&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-string">&quot;haptics:allow-impact-feedback&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-string">&quot;haptics:allow-notification-feedback&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-string">&quot;haptics:allow-selection-feedback&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-string">&quot;haptics:allow-vibrate&quot;</span>
+  <span class="hljs-punctuation">]</span>
+<span class="hljs-punctuation">}</span>
+</code></pre><p>Το <code>&quot;notification:default&quot;</code> πάει στο κοινό <code>default.json</code>, αφού το plugin υπάρχει παντού.</p>
+<p>💡 Αν δεν ξέρεις το ακριβές όνομα ενός permission, άνοιξε το <code>src-tauri/gen/schemas/</code> μετά από ένα build: εκεί είναι όλα τα έγκυρα identifiers, και το VS Code σού κάνει autocomplete χάρη στο <code>$schema</code>.</p>
+<h3>5. Οι άδειες του λειτουργικού</h3>
+<p>Τα capabilities του Tauri λένε τι επιτρέπεται στο <strong>JS σου</strong>. Το λειτουργικό έχει τις δικές του άδειες, που ζητάει από τον χρήστη:</p>
+<table>
+<thead>
+<tr>
+<th>Plugin</th>
+<th>iOS (<code>src-tauri/Info.ios.plist</code>)</th>
+<th>Android</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>barcode-scanner</td>
+<td><code>NSCameraUsageDescription</code></td>
+<td>προστίθεται από το plugin</td>
+</tr>
+<tr>
+<td>biometric</td>
+<td><code>NSFaceIDUsageDescription</code></td>
+<td>προστίθεται από το plugin</td>
+</tr>
+<tr>
+<td>geolocation</td>
+<td><code>NSLocationWhenInUseUsageDescription</code></td>
+<td>το plugin προσθέτει coarse/fine location</td>
+</tr>
+</tbody></table>
+<h3>6. Χρήση από το React</h3>
+<pre><code class="hljs language-tsx"><span class="hljs-keyword">import</span> { scan, <span class="hljs-title class_">Format</span> } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-barcode-scanner&quot;</span>;
+<span class="hljs-keyword">import</span> { checkStatus, authenticate } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-biometric&quot;</span>;
+<span class="hljs-keyword">import</span> { checkPermissions, requestPermissions, getCurrentPosition } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-geolocation&quot;</span>;
+<span class="hljs-keyword">import</span> { impactFeedback, selectionFeedback } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-haptics&quot;</span>;
+<span class="hljs-keyword">import</span> { isPermissionGranted, requestPermission, sendNotification } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@tauri-apps/plugin-notification&quot;</span>;
+
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">function</span> <span class="hljs-title function_">scanQr</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">const</span> result = <span class="hljs-keyword">await</span> <span class="hljs-title function_">scan</span>({ <span class="hljs-attr">windowed</span>: <span class="hljs-literal">false</span>, <span class="hljs-attr">formats</span>: [<span class="hljs-title class_">Format</span>.<span class="hljs-property">QRCode</span>] });
+  <span class="hljs-keyword">await</span> <span class="hljs-title function_">impactFeedback</span>(<span class="hljs-string">&quot;medium&quot;</span>);
+  <span class="hljs-keyword">return</span> result.<span class="hljs-property">content</span>;
+}
+
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">function</span> <span class="hljs-title function_">unlockFavorites</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">const</span> status = <span class="hljs-keyword">await</span> <span class="hljs-title function_">checkStatus</span>();
+  <span class="hljs-keyword">if</span> (!status.<span class="hljs-property">isAvailable</span>) <span class="hljs-keyword">return</span> <span class="hljs-literal">true</span>;          <span class="hljs-comment">// χωρίς biometrics: άφησέ τον να περάσει</span>
+  <span class="hljs-keyword">try</span> {
+    <span class="hljs-keyword">await</span> <span class="hljs-title function_">authenticate</span>(<span class="hljs-string">&quot;Ξεκλείδωμα αγαπημένων&quot;</span>);
+    <span class="hljs-keyword">return</span> <span class="hljs-literal">true</span>;
+  } <span class="hljs-keyword">catch</span> {
+    <span class="hljs-keyword">return</span> <span class="hljs-literal">false</span>;                                  <span class="hljs-comment">// ακύρωσε ή απέτυχε</span>
+  }
+}
+
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">function</span> <span class="hljs-title function_">whereAmI</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">let</span> perms = <span class="hljs-keyword">await</span> <span class="hljs-title function_">checkPermissions</span>();
+  <span class="hljs-keyword">if</span> (perms.<span class="hljs-property">location</span> === <span class="hljs-string">&quot;prompt&quot;</span> || perms.<span class="hljs-property">location</span> === <span class="hljs-string">&quot;prompt-with-rationale&quot;</span>) {
+    perms = <span class="hljs-keyword">await</span> <span class="hljs-title function_">requestPermissions</span>([<span class="hljs-string">&quot;location&quot;</span>]);
+  }
+  <span class="hljs-keyword">if</span> (perms.<span class="hljs-property">location</span> !== <span class="hljs-string">&quot;granted&quot;</span>) <span class="hljs-keyword">return</span> <span class="hljs-literal">null</span>;
+  <span class="hljs-keyword">const</span> pos = <span class="hljs-keyword">await</span> <span class="hljs-title function_">getCurrentPosition</span>();
+  <span class="hljs-keyword">return</span> pos.<span class="hljs-property">coords</span>;
+}
+
+<span class="hljs-keyword">async</span> <span class="hljs-keyword">function</span> <span class="hljs-title function_">notify</span>(<span class="hljs-params"><span class="hljs-attr">title</span>: <span class="hljs-built_in">string</span></span>) {
+  <span class="hljs-keyword">let</span> granted = <span class="hljs-keyword">await</span> <span class="hljs-title function_">isPermissionGranted</span>();
+  <span class="hljs-keyword">if</span> (!granted) granted = (<span class="hljs-keyword">await</span> <span class="hljs-title function_">requestPermission</span>()) === <span class="hljs-string">&quot;granted&quot;</span>;
+  <span class="hljs-keyword">if</span> (granted) <span class="hljs-title function_">sendNotification</span>({ title, <span class="hljs-attr">body</span>: <span class="hljs-string">&quot;Προστέθηκε στα αγαπημένα&quot;</span> });
+}
+</code></pre><p>⚠️ Στο desktop αυτά τα imports υπάρχουν (είναι απλό JS), αλλά οι κλήσεις των mobile-only plugins <strong>αποτυγχάνουν</strong>. Κάλεσέ τες μόνο όταν <code>is_mobile</code> (Μέρα 4) είναι <code>true</code>.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> ζήτα άδεια <strong>τη στιγμή</strong> που ο χρήστης πατάει το σχετικό κουμπί, όχι στο ξεκίνημα της app. Και πάντα να υπάρχει δρόμος αν πει «όχι».</p>
+<h2>Άσκηση (40&#39;)</h2>
+<p>Στο <code>projects/movies/movies-desktop/</code>:</p>
+<ol>
+<li>Πρόσθεσε τα plugins <code>haptics</code>, <code>barcode-scanner</code> και <code>notification</code> με <code>npm run tauri add</code>.</li>
+<li>Άνοιξε το <code>src-tauri/Cargo.toml</code> και το <code>lib.rs</code>: έλεγξε ότι τα mobile-only crates είναι κάτω από <code>[target.&#39;cfg(any(...))&#39;.dependencies]</code> και η καταχώριση μέσα σε <code>#[cfg(mobile)]</code>.</li>
+<li>Φτιάξε το <code>capabilities/mobile.json</code> με τα permissions των haptics και barcode-scanner, και βάλε το <code>notification:default</code> στο <code>default.json</code>.</li>
+<li>Τρέξε <code>npm run tauri dev</code> (desktop): πρέπει να κάνει build χωρίς λάθη.</li>
+<li>Κάθε φορά που προστίθεται ταινία στα αγαπημένα: <code>impactFeedback(&quot;medium&quot;)</code> (μόνο σε κινητό) και ειδοποίηση «Προστέθηκε στα αγαπημένα».</li>
+<li>Πρόσθεσε κουμπί «📷 QR» που σκανάρει και βάζει το περιεχόμενο του QR στο πεδίο αναζήτησης. Φτιάξε ένα QR με κείμενο «Inception» σε έναν online generator.</li>
+<li>Τρέξε σε Android (<code>npm run tauri android dev</code>). Ο emulator έχει εικονική κάμερα. Για αληθινό σκανάρισμα και δόνηση χρειάζεσαι πραγματικό κινητό.</li>
+<li><strong>Bonus:</strong> πρόσθεσε το <code>biometric</code> και κλείδωσε την οθόνη «Αγαπημένα» πίσω από <code>authenticate</code>. Στον emulator όρισε δαχτυλικό από <em>Settings → Security</em> και «άγγιξέ» το από τα <em>Extended controls → Fingerprint</em>.</li>
+</ol>
+<p>Τρέξιμο: <code>npm run tauri android dev</code> μέσα στο <code>projects/movies/movies-desktop</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 9 – Μέρα 5&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week09/day05/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week09/day04/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week09/weekend/index.html">Επόμενη →</a></footer>
+</body>
+</html>

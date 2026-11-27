@@ -1,0 +1,4 @@
+# Ένας κοινός φάκελος target/ για όλες τις ασκήσεις και τα projects του repo,
+# ώστε τα crates (egui, tauri, tokio…) να γίνονται compile ΜΙΑ φορά και όχι σε κάθε μέρα.
+[build]
+target-dir = "target"

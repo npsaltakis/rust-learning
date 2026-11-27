@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="el" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εβδ. 11 – Μέρα 1: Dioxus και dx: το πρώτο app, rsx! 🧬</title>
+<link rel="stylesheet" href="../../tools/site.css">
+<script src="../../tools/theme.js"></script>
+<script src="../../tools/progress.js" defer></script>
+<script src="../../tools/copy.js" defer></script>
+<script src="../../tools/quiz.js" defer></script>
+</head>
+<body>
+<header class="top"><a href="../../week10/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week11/day02/index.html">Επόμενη →</a></header>
+<main><h1>Εβδ. 11 – Μέρα 1: Dioxus και <code>dx</code>: το πρώτο app, <code>rsx!</code> 🧬</h1>
+<p>Μέχρι τώρα είχαμε δύο δρόμους: Tauri (UI σε React, λογική σε Rust) ή native UI ανά πλατφόρμα με UniFFI. Το <strong>Dioxus</strong> κάνει τρίτο: γράφεις <strong>και το UI σε Rust</strong>, με λογική σαν το React (components, hooks, JSX-σαν σύνταξη), και ο ίδιος κώδικας τρέχει σε desktop, Android, iOS και web. Σήμερα στήνουμε το εργαλείο <code>dx</code> και τρέχουμε το πρώτο app.</p>
+<p><strong>Χρόνος:</strong> Θεωρία 20&#39; · Άσκηση 40&#39;</p>
+<h2>Θεωρία (20&#39;)</h2>
+<h3>1. Ποια έκδοση</h3>
+<p>Το μάθημα γράφτηκε με το <strong>Dioxus 0.7</strong> (η τρέχουσα σταθερή σειρά τον Νοέμβριο 2026). Η σειρά 0.8 είναι ακόμα σε alpha και έχει breaking changes, άρα <strong>μην</strong> τη χρησιμοποιήσεις εδώ. Το Dioxus αλλάζει API σε κάθε minor έκδοση (0.5 → 0.6 → 0.7), οπότε όταν ψάχνεις παραδείγματα στο internet, κοίτα <strong>ποια έκδοση</strong> δείχνουν.</p>
+<p>⚠️ Η έκδοση του <code>dx</code> (CLI) πρέπει να ταιριάζει με την έκδοση του crate <code>dioxus</code> στο <code>Cargo.toml</code> (0.7 με 0.7). Docs: <a href="https://dioxuslabs.com/learn/0.7/">dioxuslabs.com/learn/0.7</a>.</p>
+<h3>2. Πώς δουλεύει</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Tauri</th>
+<th>Dioxus (desktop / mobile)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>UI γραμμένο σε</td>
+<td>React / TS</td>
+<td>Rust (<code>rsx!</code>)</td>
+</tr>
+<tr>
+<td>Τι ζωγραφίζει</td>
+<td>system WebView</td>
+<td>system WebView (WebView2 / WKWebView / Android WebView)</td>
+</tr>
+<tr>
+<td>Επικοινωνία UI ↔ λογική</td>
+<td><code>invoke</code> + serialization</td>
+<td>καμία: όλα είναι Rust στην ίδια διεργασία</td>
+</tr>
+<tr>
+<td>State</td>
+<td><code>useState</code> στο JS</td>
+<td><code>use_signal</code> στη Rust</td>
+</tr>
+</tbody></table>
+<p>Δηλαδή το Dioxus χρησιμοποιεί κι αυτό WebView για να δείξει HTML/CSS, αλλά <strong>δεν τρέχει JavaScript δικό σου</strong>. Τα events (click, input) έρχονται στη Rust, η Rust ενημερώνει το virtual DOM και στέλνει μόνο τις αλλαγές στο WebView. Υπάρχει και πειραματικός native renderer (<code>--renderer native</code>, Blitz), που δεν τον χρησιμοποιούμε.</p>
+<h3>3. Εγκατάσταση του <code>dx</code></h3>
+<pre><code class="hljs language-powershell"><span class="hljs-comment"># Γρήγορο: έτοιμο binary με cargo-binstall</span>
+cargo install cargo<span class="hljs-literal">-binstall</span>
+cargo binstall dioxus<span class="hljs-literal">-cli</span> <span class="hljs-literal">--force</span>
+
+<span class="hljs-comment"># Εναλλακτικά από source (αργό, έως ~10 λεπτά)</span>
+cargo install dioxus<span class="hljs-literal">-cli</span>
+
+dx <span class="hljs-literal">--version</span>
+dx doctor        <span class="hljs-comment"># ελέγχει toolchain, WebView2, Android SDK/NDK</span>
+</code></pre><p>Στα Windows 11 το <strong>WebView2</strong> υπάρχει ήδη. Για Android θα χρειαστείς τα SDK/NDK που έστησες στην εβδ. 9 (<code>ANDROID_HOME</code>, <code>NDK_HOME</code>).</p>
+<h3>4. Νέο project</h3>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> projects
+dx new hello<span class="hljs-literal">-dioxus</span>
+</code></pre><p>Ο <code>dx new</code> κάνει ερωτήσεις: template (διάλεξε <strong>Bare-bones</strong>), fullstack (<strong>false</strong>), router (<strong>false</strong> για σήμερα), Tailwind (<strong>false</strong>), default platform (<strong>Desktop</strong>). Παράγει:</p>
+<pre><code class="hljs">hello-dioxus/
+├── Cargo.toml
+├── Dioxus.toml     ← όνομα app, bundle identifier, εικονίδια
+├── assets/         ← main.css, favicon, εικόνες
+└── src/main.rs
+</code></pre><pre><code class="hljs language-toml"><span class="hljs-section">[dependencies]</span>
+<span class="hljs-attr">dioxus</span> = { version = <span class="hljs-string">&quot;0.7.0&quot;</span> }   <span class="hljs-comment"># η έκδοση που έβαλε ο dx new</span>
+
+<span class="hljs-section">[features]</span>
+<span class="hljs-attr">default</span> = [<span class="hljs-string">&quot;desktop&quot;</span>]
+<span class="hljs-attr">web</span> = [<span class="hljs-string">&quot;dioxus/web&quot;</span>]
+<span class="hljs-attr">desktop</span> = [<span class="hljs-string">&quot;dioxus/desktop&quot;</span>]
+<span class="hljs-attr">mobile</span> = [<span class="hljs-string">&quot;dioxus/mobile&quot;</span>]
+</code></pre><p>Κάθε πλατφόρμα είναι ένα Cargo <strong>feature</strong>. Όταν τρέχεις <code>dx serve --desktop</code>, ο <code>dx</code> καλεί από κάτω <code>cargo build --no-default-features --features desktop</code>.</p>
+<h3>5. Το πρώτο component και το <code>rsx!</code></h3>
+<pre><code class="hljs language-rust"><span class="hljs-keyword">use</span> dioxus::prelude::*;
+
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    dioxus::<span class="hljs-title function_ invoke__">launch</span>(App);
+}
+
+<span class="hljs-meta">#[component]</span>
+<span class="hljs-keyword">fn</span> <span class="hljs-title function_">App</span>() <span class="hljs-punctuation">-&gt;</span> Element {
+    <span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">count</span> = <span class="hljs-title function_ invoke__">use_signal</span>(|| <span class="hljs-number">0</span>);
+
+    rsx! {
+        h1 { <span class="hljs-string">&quot;Μετρητής: {count}&quot;</span> }
+        button { onclick: <span class="hljs-keyword">move</span> |_| count += <span class="hljs-number">1</span>, <span class="hljs-string">&quot;+1&quot;</span> }
+        button { onclick: <span class="hljs-keyword">move</span> |_| count -= <span class="hljs-number">1</span>, <span class="hljs-string">&quot;-1&quot;</span> }
+    }
+}
+</code></pre><p>Σε React θα ήταν:</p>
+<pre><code class="hljs language-tsx"><span class="hljs-keyword">function</span> <span class="hljs-title function_">App</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">const</span> [count, setCount] = <span class="hljs-title function_">useState</span>(<span class="hljs-number">0</span>);
+  <span class="hljs-keyword">return</span> (<span class="language-xml"><span class="hljs-tag">&lt;&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">h1</span>&gt;</span>Μετρητής: {count}<span class="hljs-tag">&lt;/<span class="hljs-name">h1</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">button</span> <span class="hljs-attr">onClick</span>=<span class="hljs-string">{()</span> =&gt;</span> setCount(count + 1)}&gt;+1<span class="hljs-tag">&lt;/<span class="hljs-name">button</span>&gt;</span><span class="hljs-tag">&lt;/&gt;</span></span>);
+}
+</code></pre><table>
+<thead>
+<tr>
+<th>JSX</th>
+<th><code>rsx!</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>&lt;div className=&quot;box&quot;&gt;</code></td>
+<td><code>div { class: &quot;box&quot;, ... }</code></td>
+</tr>
+<tr>
+<td><code>{name}</code> μέσα σε κείμενο</td>
+<td><code>&quot;{name}&quot;</code> (σαν το <code>format!</code>)</td>
+</tr>
+<tr>
+<td><code>onClick={() =&gt; ...}</code></td>
+<td><code>onclick: move |_| ...</code></td>
+</tr>
+<tr>
+<td><code>&lt;Card title=&quot;x&quot; /&gt;</code></td>
+<td><code>Card { title: &quot;x&quot; }</code></td>
+</tr>
+</tbody></table>
+<ul>
+<li>Ένα component είναι function με <code>#[component]</code>, όνομα σε <strong>PascalCase</strong>, που επιστρέφει <code>Element</code>.</li>
+<li>Τα attributes γράφονται <code>όνομα: τιμή,</code> και τα παιδιά μπαίνουν μέσα στις αγκύλες.</li>
+<li>Το <code>move</code> στα closures είναι απαραίτητο: το closure ζει περισσότερο από τη function.</li>
+</ul>
+<h3>6. <code>dx serve</code> και hot reload</h3>
+<pre><code class="hljs language-powershell"><span class="hljs-built_in">cd</span> hello<span class="hljs-literal">-dioxus</span>
+dx serve <span class="hljs-literal">--desktop</span>     <span class="hljs-comment"># ανοίγει παράθυρο desktop</span>
+dx serve <span class="hljs-literal">--web</span>         <span class="hljs-comment"># αν έχεις και feature web: τρέχει στον browser</span>
+</code></pre><p>Άλλαξε ένα κείμενο μέσα στο <code>rsx!</code> και σώσε: το παράθυρο αλλάζει <strong>χωρίς</strong> recompile (hot reload του markup). Από το 0.7 υπάρχει και πειραματικό hot-patching κώδικα Rust (<code>dx serve --hotpatch</code>).</p>
+<p>💡 Σε παλιότερα tutorials (0.5/0.6) θα δεις <code>dx serve --platform desktop</code>. Στο 0.7 τα docs δείχνουν τα σύντομα flags <code>--desktop</code>, <code>--web</code>, <code>--android</code>, <code>--ios</code>. Αν κάποιο flag δεν δουλεύει, τρέξε <code>dx serve --help</code>.</p>
+<p>✅ <strong>Καλή πρακτική:</strong> τρέχε <code>dx doctor</code> όταν κάτι «δεν βρίσκεται» (SDK, NDK, WebView): λέει ακριβώς τι λείπει.</p>
+<h2>Άσκηση (40&#39;)</h2>
+<ol>
+<li>Εγκατάστησε το <code>dx</code> με <code>cargo binstall dioxus-cli --force</code> (ή <code>cargo install dioxus-cli</code>). Τρέξε <code>dx --version</code> και <code>dx doctor</code>.</li>
+<li>Μέσα στο <code>projects/</code> τρέξε <code>dx new hello-dioxus</code> με Bare-bones, χωρίς router/fullstack/Tailwind, default platform Desktop.</li>
+<li>Άνοιξε το <code>Cargo.toml</code> και εντόπισε τα features <code>desktop</code> / <code>mobile</code>. Γράψε σε σχόλιο τι κάνει το <code>default</code>.</li>
+<li>Αντικατέστησε το <code>App</code> με τον μετρητή της θεωρίας. Τρέξε <code>dx serve --desktop</code>.</li>
+<li>Πρόσθεσε κουμπί «Μηδενισμός» που κάνει <code>count.set(0)</code>.</li>
+<li>Πρόσθεσε ένα <code>p</code> που γράφει «ζυγός» ή «μονός» ανάλογα με το <code>count</code> (υπόδειξη: <code>if count() % 2 == 0 { &quot;ζυγός&quot; } else { &quot;μονός&quot; }</code> μέσα σε <code>&quot;{...}&quot;</code> δεν γίνεται· φτιάξε πρώτα <code>let label = ...;</code> πριν το <code>rsx!</code>).</li>
+<li>Με το <code>dx serve</code> ανοιχτό, άλλαξε τον τίτλο <code>h1</code> και σώσε. Παρατήρησε το hot reload.</li>
+<li><strong>Bonus:</strong> βάλε <code>class: &quot;big&quot;</code> στο <code>h1</code>, πρόσθεσε <code>.big { font-size: 3rem; }</code> στο <code>assets/main.css</code> και, πρώτη γραμμή μέσα στο <code>rsx!</code>, βάλε <code>document::Stylesheet { href: asset!(&quot;/assets/main.css&quot;) }</code> (αν το template είχε ήδη τέτοια γραμμή, κράτα την). Το <code>asset!</code> το εξηγούμε στη Μέρα 4.</li>
+</ol>
+<p>Τρέξιμο: <code>dx serve --desktop</code> μέσα στο <code>projects/hello-dioxus</code></p>
+<h2>Κλείσιμο της μέρας</h2>
+<p>Τσέκαρε τη μέρα (κουτάκι παρακάτω) και κάνε <code>git add .</code>, <code>git commit -m &quot;Εβδ. 11 – Μέρα 1&quot;</code>, <code>git push</code>.</p>
+<div class="lesson-done"><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week11/day01/README.md"> Το ολοκλήρωσα</label></div></main>
+<footer class="bottom"><a href="../../week10/quiz/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week11/day02/index.html">Επόμενη →</a></footer>
+</body>
+</html>
