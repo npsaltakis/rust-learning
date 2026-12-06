@@ -1,18 +1,22 @@
 <!doctype html>
-<html lang="el">
+<html lang="el" data-project="rust-learning">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Λεξικό όρων · Rust</title>
-<link rel="stylesheet" href="tools/site.css">
-<script src="tools/theme.js"></script>
-<link rel="stylesheet" href="tools/glossary.css">
+<link rel="stylesheet" href="tools/site.css?v=7363459264">
+<link rel="icon" href="tools/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="tools/icons/icon-192.png">
+<script src="tools/store.js?v=9e6708c2d9"></script>
+<script src="/assets/platform.js" defer></script>
+<script src="tools/theme.js?v=27add60418"></script>
+<link rel="stylesheet" href="tools/glossary.css?v=f3fb677d72">
 </head>
 <body>
 <header class="top"><a href="index.html">← Πρόγραμμα</a><span>📖 Λεξικό</span><span></span></header>
 <main class="glossary">
   <h1>📖 Λεξικό όρων</h1>
-  <input id="q" type="search" placeholder="Αναζήτηση… (π.χ. ownership, lifetime, trait, Tauri)" autofocus autocomplete="off">
+  <input id="q" type="search" placeholder="Αναζήτηση… (π.χ. ownership, lifetime, trait, Tauri)" aria-label="Αναζήτηση στο λεξικό" autofocus autocomplete="off">
   <nav class="chips"><a href="#βασικα">Βασικά</a><a href="#ownership">Ownership</a><a href="#τυποι">Τύποι</a><a href="#errors">Errors</a><a href="#collections">Collections</a><a href="#modules-crates">Modules & crates</a><a href="#traits-generics">Traits & generics</a><a href="#crates">Crates</a><a href="#iterators-closures">Iterators & closures</a><a href="#smart-pointers">Smart pointers</a><a href="#testing-εργαλεια">Testing & εργαλεία</a><a href="#concurrency">Concurrency</a><a href="#async">Async</a><a href="#δεδομενα">Δεδομένα</a><a href="#egui">egui</a><a href="#tauri">Tauri</a><a href="#distribution">Distribution</a><a href="#gui">GUI</a><a href="#mobile">Mobile</a><a href="#ffi-uniffi">FFI & UniFFI</a><a href="#dioxus">Dioxus</a><a href="#δημοσιευση">Δημοσίευση</a></nav>
   <p id="count" class="muted">116 όροι</p>
   <section class="cat" id="βασικα"><h2>Βασικά</h2><article class="term" id="rustup" data-search="`rustup` ο εγκαταστατης και διαχειριστης εκδοσεων της rust, σαν το `nvm`. ενημερωνει το toolchain (`rustup update`) και προσθετει targets για αλλες πλατφορμες, π.χ. android και ios.
@@ -867,6 +871,7 @@ info!(results = 3, αναζητηση ολοκληρωθηκε);
 </article></section>
   <p id="empty" class="muted" hidden>Δεν βρέθηκε τίποτα. Ρώτα με και το προσθέτουμε!</p>
 </main>
+<p class="copyright">© 2026 - 2027 Webtechsolutions.gr</p>
 <script>
 const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const q = document.getElementById("q");

@@ -1,31 +1,35 @@
 <!doctype html>
-<html lang="el" data-root="../../">
+<html lang="el" data-root="../../" data-project="rust-learning">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>📝 Κουίζ · Εβδ. 1: Βασικά Rust</title>
-<link rel="stylesheet" href="../../tools/site.css">
-<script src="../../tools/theme.js"></script>
-<script src="../../tools/progress.js" defer></script>
-<script src="../../tools/copy.js" defer></script>
-<script src="../../tools/quiz.js" defer></script>
+<link rel="stylesheet" href="../../tools/site.css?v=7363459264">
+<link rel="icon" href="../../tools/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../tools/icons/icon-192.png">
+<script src="../../tools/store.js?v=9e6708c2d9"></script>
+<script src="/assets/platform.js" defer></script>
+<script src="../../tools/theme.js?v=27add60418"></script>
+<script src="../../tools/readbar.js?v=70cc86046d"></script>
+<script src="../../tools/copy.js?v=7e3c4e115d" defer></script>
+<script src="../../tools/quiz.js?v=72d3d2aa8e" defer></script>
 </head>
 <body>
 <header class="top"><a href="../../week01/weekend/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/day01/index.html">Επόμενη →</a></header>
 <main><h1>📝 Κουίζ · Εβδ. 1: Βασικά Rust</h1>
 <p class="muted">14 ερωτήσεις, Σωστό/Λάθος και πολλαπλής επιλογής. Διάλεξε μια απάντηση για να δεις αν είναι σωστή και γιατί. Δεν μετράει στην πρόοδο, είναι για να δεις τι θυμάσαι.</p>
-<ol class="quiz" data-quiz="rust-learning/week01"><li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Το <code>println!</code> είναι function της standard library.</div><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Είναι macro (εξ ου και το <code>!</code>). Τα macros γράφουν κώδικα στο compile, π.χ. ελέγχουν ότι τα <code>{}</code> ταιριάζουν με τα ορίσματα.</p>
+<ol class="quiz" data-quiz="rust-learning/week01"><li class="q" data-qid="week01-1daf984dad"><div class="q-title"><span class="q-tag">Σ/Λ</span> Το <code>println!</code> είναι function της standard library.</div><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Είναι macro (εξ ου και το <code>!</code>). Τα macros γράφουν κώδικα στο compile, π.χ. ελέγχουν ότι τα <code>{}</code> ταιριάζουν με τα ορίσματα.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Ποια εντολή ελέγχει αν ο κώδικας κάνει compile, πιο γρήγορα από ένα build;</div><div class="opts"><button type="button" class="opt" data-ok="1"><code>cargo check</code></button><button type="button" class="opt"><code>cargo run</code></button><button type="button" class="opt"><code>rustup check</code></button><button type="button" class="opt"><code>cargo build --release</code></button></div><div class="expl" hidden><p>Το <code>cargo check</code> κάνει όλους τους ελέγχους (τύποι, borrow checker) χωρίς να παράγει εκτελέσιμο.</p>
+<li class="q" data-qid="week01-619c17d7d4"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Ποια εντολή ελέγχει αν ο κώδικας κάνει compile, πιο γρήγορα από ένα build;</div><div class="opts"><button type="button" class="opt" data-ok="1"><code>cargo check</code></button><button type="button" class="opt"><code>cargo run</code></button><button type="button" class="opt"><code>rustup check</code></button><button type="button" class="opt"><code>cargo build --release</code></button></div><div class="expl" hidden><p>Το <code>cargo check</code> κάνει όλους τους ελέγχους (τύποι, borrow checker) χωρίς να παράγει εκτελέσιμο.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+<li class="q" data-qid="week01-384b815b38"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
     <span class="hljs-keyword">let</span> <span class="hljs-variable">x</span> = <span class="hljs-number">5</span>;
     x = <span class="hljs-number">6</span>;
     <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{x}&quot;</span>);
 }
 </code></pre><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p><code>error[E0384]: cannot assign twice to immutable variable</code>. Χρειάζεται <code>let mut x = 5;</code>.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">x</span> = <span class="hljs-number">5</span>;
+<li class="q" data-qid="week01-bfaae95f77"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">x</span> = <span class="hljs-number">5</span>;
 <span class="hljs-keyword">let</span> <span class="hljs-variable">x</span> = x + <span class="hljs-number">1</span>;
 {
     <span class="hljs-keyword">let</span> <span class="hljs-variable">x</span> = x * <span class="hljs-number">2</span>;
@@ -34,16 +38,16 @@
 <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{x}&quot;</span>);
 </code></pre><div class="opts"><button type="button" class="opt" data-ok="1"><code>12 6</code></button><button type="button" class="opt"><code>12 12</code></button><button type="button" class="opt"><code>6 6</code></button><button type="button" class="opt">Δεν κάνει compile, το <code>x</code> δεν είναι <code>mut</code></button></div><div class="expl" hidden><p>Shadowing: κάθε <code>let</code> φτιάχνει νέα μεταβλητή. Το <code>x</code> του block ζει μόνο μέσα στο block, έξω μένει το <code>6</code>.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει το <code>println!(&quot;{}&quot;, 7 / 2);</code>;</div><div class="opts"><button type="button" class="opt" data-ok="1"><code>3</code></button><button type="button" class="opt"><code>3.5</code></button><button type="button" class="opt"><code>4</code></button><button type="button" class="opt">Δεν κάνει compile</button></div><div class="expl" hidden><p>Δύο ακέραιοι δίνουν ακέραια διαίρεση. Για <code>3.5</code> γράφεις <code>7.0 / 2.0</code>.</p>
+<li class="q" data-qid="week01-a56874d81d"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει το <code>println!(&quot;{}&quot;, 7 / 2);</code>;</div><div class="opts"><button type="button" class="opt" data-ok="1"><code>3</code></button><button type="button" class="opt"><code>3.5</code></button><button type="button" class="opt"><code>4</code></button><button type="button" class="opt">Δεν κάνει compile</button></div><div class="expl" hidden><p>Δύο ακέραιοι δίνουν ακέραια διαίρεση. Για <code>3.5</code> γράφεις <code>7.0 / 2.0</code>.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Ένα <code>char</code> στη Rust πιάνει 1 byte, όπως στη C.</div><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Το <code>char</code> είναι ένα Unicode scalar value και πιάνει 4 bytes, γι&#39; αυτό τα <code>&#39;α&#39;</code> και <code>&#39;🦀&#39;</code> είναι έγκυρα <code>char</code>.</p>
+<li class="q" data-qid="week01-0774ae9768"><div class="q-title"><span class="q-tag">Σ/Λ</span> Ένα <code>char</code> στη Rust πιάνει 1 byte, όπως στη C.</div><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Το <code>char</code> είναι ένα Unicode scalar value και πιάνει 4 bytes, γι&#39; αυτό τα <code>&#39;α&#39;</code> και <code>&#39;🦀&#39;</code> είναι έγκυρα <code>char</code>.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">square</span>(n: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span> {
+<li class="q" data-qid="week01-62811533c2"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">square</span>(n: <span class="hljs-type">i32</span>) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">i32</span> {
     n * n;
 }
 </code></pre><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Το <code>;</code> κάνει την τελευταία γραμμή statement, οπότε η function επιστρέφει <code>()</code> αντί για <code>i32</code> (E0308). Ο compiler προτείνει να σβήσεις το <code>;</code>.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">counter</span> = <span class="hljs-number">0</span>;
+<li class="q" data-qid="week01-0f72404e86"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-keyword">mut </span><span class="hljs-variable">counter</span> = <span class="hljs-number">0</span>;
 <span class="hljs-keyword">let</span> <span class="hljs-variable">result</span> = <span class="hljs-keyword">loop</span> {
     counter += <span class="hljs-number">1</span>;
     <span class="hljs-keyword">if</span> counter == <span class="hljs-number">4</span> {
@@ -53,20 +57,21 @@
 <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;{result}&quot;</span>);
 </code></pre><div class="opts"><button type="button" class="opt"><code>30</code></button><button type="button" class="opt"><code>4</code></button><button type="button" class="opt" data-ok="1"><code>40</code></button><button type="button" class="opt">Δεν κάνει compile, το <code>loop</code> δεν επιστρέφει τιμή</button></div><div class="expl" hidden><p>Το <code>break</code> μέσα σε <code>loop</code> μπορεί να επιστρέψει τιμή, εδώ <code>4 * 10</code>.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει το <code>for i in 1..4 { print!(&quot;{i}&quot;); }</code>;</div><div class="opts"><button type="button" class="opt"><code>1234</code></button><button type="button" class="opt" data-ok="1"><code>123</code></button><button type="button" class="opt"><code>0123</code></button><button type="button" class="opt"><code>234</code></button></div><div class="expl" hidden><p>Το <code>a..b</code> δεν περιλαμβάνει το <code>b</code>. Για να το περιλάβει γράφεις <code>1..=4</code>.</p>
+<li class="q" data-qid="week01-f491485f51"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει το <code>for i in 1..4 { print!(&quot;{i}&quot;); }</code>;</div><div class="opts"><button type="button" class="opt"><code>1234</code></button><button type="button" class="opt" data-ok="1"><code>123</code></button><button type="button" class="opt"><code>0123</code></button><button type="button" class="opt"><code>234</code></button></div><div class="expl" hidden><p>Το <code>a..b</code> δεν περιλαμβάνει το <code>b</code>. Για να το περιλάβει γράφεις <code>1..=4</code>.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">n</span> = <span class="hljs-number">3</span>;
+<li class="q" data-qid="week01-42a720805a"><div class="q-title"><span class="q-tag">Σ/Λ</span> Κάνει compile;</div><pre><code class="hljs language-rust"><span class="hljs-keyword">let</span> <span class="hljs-variable">n</span> = <span class="hljs-number">3</span>;
 <span class="hljs-keyword">let</span> <span class="hljs-variable">label</span> = <span class="hljs-keyword">if</span> n &gt; <span class="hljs-number">2</span> { <span class="hljs-string">&quot;μεγάλο&quot;</span> } <span class="hljs-keyword">else</span> { <span class="hljs-number">0</span> };
 </code></pre><div class="opts tf"><button type="button" class="opt">Σωστό</button><button type="button" class="opt" data-ok="1">Λάθος</button></div><div class="expl" hidden><p>Όταν το <code>if</code> χρησιμοποιείται ως expression, όλα τα σκέλη πρέπει να έχουν τον ίδιο τύπο. Εδώ το ένα είναι <code>&amp;str</code> και το άλλο ακέραιος.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι δίνει το <code>&quot;Γεια&quot;.len()</code>;</div><div class="opts"><button type="button" class="opt"><code>5</code></button><button type="button" class="opt">Δεν κάνει compile</button><button type="button" class="opt" data-ok="1"><code>8</code></button><button type="button" class="opt"><code>4</code></button></div><div class="expl" hidden><p>Το <code>len()</code> μετράει bytes σε UTF-8, και κάθε ελληνικό γράμμα είναι 2 bytes. Χαρακτήρες μετράς με <code>.chars().count()</code>.</p>
+<li class="q" data-qid="week01-779358242f"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι δίνει το <code>&quot;Γεια&quot;.len()</code>;</div><div class="opts"><button type="button" class="opt"><code>5</code></button><button type="button" class="opt">Δεν κάνει compile</button><button type="button" class="opt" data-ok="1"><code>8</code></button><button type="button" class="opt"><code>4</code></button></div><div class="expl" hidden><p>Το <code>len()</code> μετράει bytes σε UTF-8, και κάθε ελληνικό γράμμα είναι 2 bytes. Χαρακτήρες μετράς με <code>.chars().count()</code>.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Ο χρήστης πατάει <code>42</code> και Enter. Τι κάνει το <code>input.parse::&lt;i32&gt;()</code> αν ξεχάσεις το <code>trim()</code>;</div><div class="opts"><button type="button" class="opt" data-ok="1">Επιστρέφει <code>Err</code>, γιατί το string περιέχει και την αλλαγή γραμμής</button><button type="button" class="opt">Δεν κάνει compile</button><button type="button" class="opt">Επιστρέφει <code>Ok(42)</code></button><button type="button" class="opt">Επιστρέφει <code>Ok(0)</code></button></div><div class="expl" hidden><p>Το <code>read_line</code> κρατάει το <code>\r\n</code> του Enter. Πριν το <code>parse</code> κάνεις πάντα <code>trim()</code>.</p>
+<li class="q" data-qid="week01-c2b6942cf5"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Ο χρήστης πατάει <code>42</code> και Enter. Τι κάνει το <code>input.parse::&lt;i32&gt;()</code> αν ξεχάσεις το <code>trim()</code>;</div><div class="opts"><button type="button" class="opt" data-ok="1">Επιστρέφει <code>Err</code>, γιατί το string περιέχει και την αλλαγή γραμμής</button><button type="button" class="opt">Δεν κάνει compile</button><button type="button" class="opt">Επιστρέφει <code>Ok(42)</code></button><button type="button" class="opt">Επιστρέφει <code>Ok(0)</code></button></div><div class="expl" hidden><p>Το <code>read_line</code> κρατάει το <code>\r\n</code> του Enter. Πριν το <code>parse</code> κάνεις πάντα <code>trim()</code>.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει το <code>println!(&quot;{}&quot;, 300_i32 as u8);</code>;</div><div class="opts"><button type="button" class="opt"><code>255</code></button><button type="button" class="opt">Panic: overflow</button><button type="button" class="opt" data-ok="1"><code>44</code></button><button type="button" class="opt"><code>300</code></button></div><div class="expl" hidden><p>Το <code>as</code> ανάμεσα σε ακέραιους κρατάει μόνο τα bits που χωράνε: 300 − 256 = 44. Γι&#39; αυτό το <code>as</code> θέλει προσοχή.</p>
+<li class="q" data-qid="week01-8e0033892c"><div class="q-title"><span class="q-tag">Πολλαπλής</span> Τι τυπώνει το <code>println!(&quot;{}&quot;, 300_i32 as u8);</code>;</div><div class="opts"><button type="button" class="opt"><code>255</code></button><button type="button" class="opt">Panic: overflow</button><button type="button" class="opt" data-ok="1"><code>44</code></button><button type="button" class="opt"><code>300</code></button></div><div class="expl" hidden><p>Το <code>as</code> ανάμεσα σε ακέραιους κρατάει μόνο τα bits που χωράνε: 300 − 256 = 44. Γι&#39; αυτό το <code>as</code> θέλει προσοχή.</p>
 </div></li>
-<li class="q"><div class="q-title"><span class="q-tag">Σ/Λ</span> Ένα <code>const</code> πρέπει πάντα να έχει ρητό τύπο, π.χ. <code>const MAX: u32 = 100;</code>.</div><div class="opts tf"><button type="button" class="opt" data-ok="1">Σωστό</button><button type="button" class="opt">Λάθος</button></div><div class="expl" hidden><p>Σε αντίθεση με το <code>let</code>, στα <code>const</code> δεν γίνεται type inference. Η τιμή πρέπει επίσης να είναι γνωστή στο compile.</p>
+<li class="q" data-qid="week01-6d66cfb6d9"><div class="q-title"><span class="q-tag">Σ/Λ</span> Ένα <code>const</code> πρέπει πάντα να έχει ρητό τύπο, π.χ. <code>const MAX: u32 = 100;</code>.</div><div class="opts tf"><button type="button" class="opt" data-ok="1">Σωστό</button><button type="button" class="opt">Λάθος</button></div><div class="expl" hidden><p>Σε αντίθεση με το <code>let</code>, στα <code>const</code> δεν γίνεται type inference. Η τιμή πρέπει επίσης να είναι γνωστή στο compile.</p>
 </div></li></ol><div class="lesson-done"><div class="quiz-result" hidden></div><label class="done-box" title="Ολοκληρώθηκε"><input type="checkbox" data-lesson="week01/QUIZ.md"> Το ολοκλήρωσα</label></div></main>
 <footer class="bottom"><a href="../../week01/weekend/index.html">← Προηγούμενη</a><span class="nav-mid"><a href="../../index.html">📋 Πρόγραμμα</a> · <a href="../../glossary.html">📖 Λεξικό</a></span><a href="../../week02/day01/index.html">Επόμενη →</a></footer>
+<p class="copyright">© 2026 - 2027 Webtechsolutions.gr</p>
 </body>
 </html>

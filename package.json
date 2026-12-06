@@ -2,10 +2,11 @@
   "name": "rust-learning",
   "private": true,
   "type": "module",
+  "description": "Κοινό template για τα courses της πλατφόρμας: χτίζει HTML από PROGRAM.md, README.md, QUIZ.md.",
   "scripts": {
     "site": "node tools/build-site.mjs"
   },
-  "devDependencies": {
+  "dependencies": {
     "highlight.js": "^11.11.0",
     "marked": "^16.0.0",
     "marked-highlight": "^2.2.0"

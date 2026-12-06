@@ -1,0 +1,26 @@
+/* Οδηγοί βημάτων (weekNN/weekend/guide.html). Τα φτιάχνει το tools/build-site.mjs. */
+  .intro { color: var(--muted); }
+.bar { position: sticky; top: 49px; z-index: 1; background: var(--bg); padding: 10px 0; display: flex; align-items: center; gap: 12px; }
+.bar .track { flex: 1; height: 8px; border-radius: 99px; background: var(--inline-bg); overflow: hidden; }
+.bar .fill { height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+.bar span { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .9rem; min-width: 3.5em; text-align: right; }
+.step { border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 4px 18px 14px; margin: 18px 0; }
+.step.done { opacity: .65; }
+.step h2 { border: 0; margin: 14px 0 6px; font-size: 1.15rem; display: flex; gap: 10px; align-items: baseline; }
+.step h2 .n { color: var(--accent); font-variant-numeric: tabular-nums; }
+.step .goal { margin: 0 0 10px; color: var(--muted); }
+.tasks { list-style: none; padding: 0; margin: 0; }
+.tasks li { margin: 6px 0; }
+.tasks label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; line-height: 1.45; min-height: 24px; padding: 2px 0; }
+.tasks input { margin-top: 4px; flex: none; width: 16px; height: 16px; accent-color: var(--accent); }
+.tasks input:checked + span { text-decoration: line-through; color: var(--muted); }
+details { margin-top: 10px; border-left: 3px solid var(--border); padding: 2px 0 2px 12px; }
+details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: .95rem; }
+details[open] summary { margin-bottom: 6px; }
+details.q { border-left-color: #b58900; }
+details.q summary { color: var(--warn-text); }
+details.warn { border-left-color: #d1242f; }
+details.warn summary { color: var(--danger-text); }
+details p, details ul { margin: 6px 0; }
+.final { border-style: dashed; }
+.reset { margin-top: 24px; background: none; border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 8px; cursor: pointer; }

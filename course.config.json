@@ -1,0 +1,30 @@
+{
+  "slug": "rust-learning",
+  "title": "Rust · Η πορεία μου",
+  "shortTitle": "Rust",
+  "tagline": "Desktop & Mobile · 1 ώρα τη μέρα",
+  "lessonsPerWeek": 6,
+  "themeColor": "#b7410e",
+  "copyright": "© 2026 - 2027 Webtechsolutions.gr",
+  "searchExamples": "ownership, lifetime, trait, Tauri",
+  "glossaryExamples": "ownership, lifetime, trait, Tauri",
+  "parts": [
+    { "title": "Μέρος 1 · Η γλώσσα", "to": 5 },
+    { "title": "Μέρος 2 · Desktop", "to": 8 },
+    { "title": "Μέρος 3 · Android & iOS", "to": 12 }
+  ],
+  "phases": [
+    { "name": "Βασικά Rust", "from": 1, "to": 1, "icon": "🦀" },
+    { "name": "Ownership & borrowing", "from": 2, "to": 2, "icon": "🔑" },
+    { "name": "Errors, traits, generics", "from": 3, "to": 3, "icon": "🧩" },
+    { "name": "Ποιότητα & προχωρημένα", "from": 4, "to": 4, "icon": "🧪" },
+    { "name": "Concurrency, async, δεδομένα", "from": 5, "to": 5, "icon": "⚡" },
+    { "name": "Native GUI με egui", "from": 6, "to": 6, "icon": "🖼️" },
+    { "name": "Tauri desktop", "from": 7, "to": 7, "icon": "🖥️" },
+    { "name": "Desktop σε production", "from": 8, "to": 8, "icon": "📦" },
+    { "name": "Tauri mobile", "from": 9, "to": 9, "icon": "📱" },
+    { "name": "Native mobile με UniFFI", "from": 10, "to": 10, "icon": "🔗" },
+    { "name": "Dioxus παντού", "from": 11, "to": 11, "icon": "🧬" },
+    { "name": "Δημοσίευση στα stores", "from": 12, "to": 12, "icon": "🚀" }
+  ]
+}
